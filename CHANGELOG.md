@@ -2,6 +2,12 @@
 
 All notable changes to **Garnew** are documented in this file.
 
+## [1.1.1] - 2026-12-25
+
+### Added
+- **Buy Me a Coffee section in Settings:** Added a warm Material 3 support card (*Kup kawę / Buy me a coffee*) with direct **Suppi.pl** and **Ko-fi** buttons at the top of Settings Hub.
+- **Automatic Releases on `main`:** Pushing to `main` automatically reads `versionName` from `app/build.gradle.kts` and publishes signed GitHub Release & Galaxy Store artifacts without manual `v*` tagging.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added

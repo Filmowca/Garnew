@@ -2,17 +2,23 @@ name: Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag without leading v (e.g. 1.0.0)'
+        description: 'Optional version override (defaults to versionName in app/build.gradle.kts)'
         required: false
-        default: '1.0.0'
+        default: ''
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   release:
@@ -38,13 +44,19 @@ jobs:
       - name: Resolve release version
         id: meta
         run: |
+          GRADLE_VER=$(grep -E 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
           if [[ "${{ github.ref_type }}" == "tag" ]]; then
             TAG="${{ github.ref_name }}"
             VER="${TAG#v}"
+            VER="${VER#.}"
+          elif [[ -n "${{ inputs.version }}" ]]; then
+            VER="${{ inputs.version }}"
+            TAG="v${VER}"
           else
-            VER="${{ inputs.version || '1.0.0' }}"
+            VER="${GRADLE_VER:-1.1.1}"
             TAG="v${VER}"
           fi
+          echo "Resolved release: tag=${TAG}, version=${VER}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
 
@@ -116,21 +128,23 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release (Signed GitHub Edition)
-        if: steps.signing.outputs.signed == 'true' && startsWith(github.ref, 'refs/tags/v')
+        if: steps.signing.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: Garnew ${{ steps.meta.outputs.tag }}
+          make_latest: true
           generate_release_notes: true
           files: |
             release-assets/garnew-v${{ steps.meta.outputs.version }}-github-release.apk
 
       - name: Publish GitHub Release (Fallback Debug Build)
-        if: steps.signing.outputs.signed != 'true' && startsWith(github.ref, 'refs/tags/v')
+        if: steps.signing.outputs.signed != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: Garnew ${{ steps.meta.outputs.tag }} (Debug Fallback)
+          make_latest: true
           generate_release_notes: true
           files: |
             release-assets/garnew-v${{ steps.meta.outputs.version }}-github-debug.apk
