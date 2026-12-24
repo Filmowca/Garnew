@@ -2,6 +2,23 @@
 
 All notable changes to **Garnew** are documented in this file.
 
+## [1.1.0] - 2026-12-24
+
+### Added
+- **Android Health Connect (Opt-In, Read-Only):** Optional local read-only integration (`HealthConnectDataSource`) for Weight, Body Fat, Blood Pressure, Sleep, RHR, HRV, Steps, Exercise & Hydration merged cleanly with Garmin telemetry, plus required `HealthConnectRationaleActivity` and Android 13–15+ manifest intents.
+- **Weight & Body Composition Trend (`WeightTrendEngine`):** Happy Scale / Libra–style 7-day EMA smoothed weight curve, weekly change rate, touch-scrubbable Canvas chart, 2-second quick weight logger, and Privacy Mode blur.
+- **Adaptive Hydration & Caffeine Decay (`HydrationAndCaffeineEngine`):** Workout-adjusted daily water target with 1-tap `+250 ml` tile and pharmacokinetic caffeine half-life decay curve (4–6 h) showing projected bedtime mg and feeding `> 50 mg` nights into `HabitCorrelationEngine`.
+- **Chronotype, Social Jetlag & 24h Energy Window (`CircadianEngine`):** Weekday vs weekend mid-sleep chronotype (*Early Lark / Balanced / Night Owl*), Social Jetlag pill, and 24-hour gradient Energy Window bar with live "Now" dot.
+- **Optional 100% Offline Cycle Tracking (`CycleEngine`):** Disabled by default (opt-in in Profile), covered by Privacy Mode, and widens `HealthRadarEngine` luteal RHR/HRV tolerances to prevent false illness alerts.
+- **Garnew Wrapped (`WrappedSummaryEngine` + `WrappedScreen`):** 5-slide animated Weekly (7D) / Monthly (30D) Stories recap with horizontal pager, progress bars, organic shapes, and PNG Share Card export.
+- **Visual Breathing Exercise (`BreathingExerciseScreen`):** Full-screen organic Soft Scallop breathing guide (`Box 4-4-4-4`, `Sleep 4-7-8`, `Reset 4-6`), gentle eyes-closed `VibrationEffect` cues, and automatic Journal habit logging.
+- **Native 1-Page A4 Health Summary PDF (`HealthPdfReportGenerator`):** Zero-dependency `android.graphics.pdf.PdfDocument` export with summary stats, vector RHR/HRV graph, illness episodes & pain logs, optional weight/cycle exclusions, and SAF export or Share Sheet.
+- **Supplements & Watch Quick-Check:** Daily supplement check-off chips fed directly into `HabitCorrelationEngine`, plus quiet supplement reminder channel with one-tap watch *Mark taken* action.
+- **Interactive Body Pain Map (`BodyPainMapSheet`):** Front/Back Compose Canvas silhouette with 9 tappable body regions, severity 1–3, and recurring 30-day pain pattern warnings linked to Gear Tracker items in `TrainingLoadEngine`.
+- **3 Android Quick Settings Tiles:** `Garnew: +250 ml` (live subtitle progress without opening the app), `Garnew: Breathe` (Android 14+ PendingIntent safe), and `Garnew: Privacy`.
+- **3 Jetpack Glance Home Screen Widgets:** Overview (`4×2`), compact Readiness Ring (`2×2`), and interactive Quick Actions bar (`4×1` with live `+250 ml` `ActionCallback`, Check-in & Breathe).
+- **Room v3 (`MIGRATION_2_3`) & Backup `schemaVersion = 2`:** Safe migration preserving existing user data and backward-compatible JSON backup import for `schemaVersion = 1` files.
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

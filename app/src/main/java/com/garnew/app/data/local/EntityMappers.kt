@@ -1,21 +1,37 @@
 package com.garnew.app.data.local
 
 import com.garnew.app.data.local.entity.ActivityEntity
+import com.garnew.app.data.local.entity.BodyMetricEntity
+import com.garnew.app.data.local.entity.CaffeineLogEntity
 import com.garnew.app.data.local.entity.CustomTagEntity
+import com.garnew.app.data.local.entity.CycleLogEntity
 import com.garnew.app.data.local.entity.DailyMetricEntity
 import com.garnew.app.data.local.entity.GearEntity
+import com.garnew.app.data.local.entity.HydrationLogEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
+import com.garnew.app.data.local.entity.PainLogEntity
+import com.garnew.app.data.local.entity.SupplementEntity
+import com.garnew.app.data.local.entity.SupplementIntakeEntity
 import com.garnew.app.domain.model.ActivityRecord
 import com.garnew.app.domain.model.ActivitySeriesPoint
 import com.garnew.app.domain.model.ActivitySplit
+import com.garnew.app.domain.model.BodyMetric
+import com.garnew.app.domain.model.BodyRegion
+import com.garnew.app.domain.model.CaffeineLog
 import com.garnew.app.domain.model.CustomTag
+import com.garnew.app.domain.model.CycleLog
 import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.GearCategory
 import com.garnew.app.domain.model.GearItem
 import com.garnew.app.domain.model.GpsPoint
+import com.garnew.app.domain.model.HydrationLog
 import com.garnew.app.domain.model.IllnessEpisode
 import com.garnew.app.domain.model.JournalEntry
+import com.garnew.app.domain.model.PainLog
+import com.garnew.app.domain.model.SupplementIntake
+import com.garnew.app.domain.model.SupplementItem
+import com.garnew.app.domain.model.SupplementTimeOfDay
 import com.garnew.app.domain.model.TagCategory
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -223,4 +239,74 @@ fun IllnessEpisode.toEntity(): IllnessEpisodeEntity = IllnessEpisodeEntity(
     note = note,
     followUpScheduledAtEpochMs = followUpScheduledAtEpochMs,
     isActive = isActive
+)
+
+fun BodyMetricEntity.toDomain(): BodyMetric = BodyMetric(
+    date = LocalDate.parse(dateIso),
+    weightKg = weightKg,
+    bodyFatPct = bodyFatPct,
+    muscleMassKg = muscleMassKg,
+    systolicMmHg = systolicMmHg,
+    diastolicMmHg = diastolicMmHg,
+    source = source
+)
+
+fun BodyMetric.toEntity(): BodyMetricEntity = BodyMetricEntity(
+    dateIso = date.toString(),
+    weightKg = weightKg,
+    bodyFatPct = bodyFatPct,
+    muscleMassKg = muscleMassKg,
+    systolicMmHg = systolicMmHg,
+    diastolicMmHg = diastolicMmHg,
+    source = source
+)
+
+fun HydrationLogEntity.toDomain(): HydrationLog = HydrationLog(
+    id = id,
+    date = LocalDate.parse(dateIso),
+    timestampEpochMs = timestampEpochMs,
+    amountMl = amountMl,
+    source = source
+)
+
+fun CaffeineLogEntity.toDomain(): CaffeineLog = CaffeineLog(
+    id = id,
+    date = LocalDate.parse(dateIso),
+    timestampEpochMs = timestampEpochMs,
+    amountMg = amountMg,
+    label = label
+)
+
+fun CycleLogEntity.toDomain(): CycleLog = CycleLog(
+    date = LocalDate.parse(dateIso),
+    isPeriodDay = isPeriodDay,
+    flowLevel = flowLevel,
+    note = note
+)
+
+fun SupplementEntity.toDomain(): SupplementItem = SupplementItem(
+    id = id,
+    name = name,
+    dosage = dosage,
+    timeOfDay = runCatching { SupplementTimeOfDay.valueOf(timeOfDay) }.getOrDefault(SupplementTimeOfDay.EVENING),
+    reminderEnabled = reminderEnabled,
+    reminderHour = reminderHour,
+    reminderMinute = reminderMinute
+)
+
+fun SupplementIntakeEntity.toDomain(): SupplementIntake = SupplementIntake(
+    date = LocalDate.parse(dateIso),
+    supplementId = supplementId,
+    taken = taken,
+    takenAtEpochMs = takenAtEpochMs
+)
+
+fun PainLogEntity.toDomain(): PainLog = PainLog(
+    id = id,
+    date = LocalDate.parse(dateIso),
+    region = runCatching { BodyRegion.valueOf(region) }.getOrDefault(BodyRegion.KNEES),
+    severity = severity.coerceIn(1, 3),
+    activityId = activityId,
+    gearId = gearId,
+    note = note
 )

@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.garnew.app.R
 import com.garnew.app.domain.model.ActivityRecord
+import com.garnew.app.domain.model.BodyRegion
 import com.garnew.app.domain.model.HrZoneDistribution
 import com.garnew.app.ui.components.GarnewCard
 import com.garnew.app.ui.components.GpsRouteCanvas
@@ -69,6 +70,7 @@ fun ActivityDetailScreen(
     privacyModeEnabled: Boolean,
     resolveText: (String) -> String,
     onSaveRpe: (activityId: String, rpe: Int, feeling: Int) -> Unit,
+    onLogPain: (region: BodyRegion, severity: Int) -> Unit = { _, _ -> },
     onShareCard: (activity: ActivityRecord, resolvedTitle: String, transparent: Boolean, primaryArgb: Int, surfaceArgb: Int, onSurfaceArgb: Int) -> Unit,
     onBack: () -> Unit
 ) {
@@ -76,6 +78,7 @@ fun ActivityDetailScreen(
     val view = LocalView.current
     val scheme = MaterialTheme.colorScheme
     var showShareSheet by remember { mutableStateOf(false) }
+    var showPainSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -252,6 +255,13 @@ fun ActivityDetailScreen(
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    FilterChip(
+                        selected = false,
+                        onClick = { showPainSheet = true },
+                        label = { Text("+ " + stringResource(R.string.pain_map_btn)) },
+                        shape = CircleShape
+                    )
                 }
             }
 
@@ -441,6 +451,13 @@ fun ActivityDetailScreen(
                     Spacer(modifier = Modifier.height(20.dp))
                 }
             }
+        }
+
+        if (showPainSheet) {
+            BodyPainMapSheet(
+                onSavePain = onLogPain,
+                onDismiss = { showPainSheet = false }
+            )
         }
     }
 }

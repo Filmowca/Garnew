@@ -72,6 +72,11 @@
       m_last_run_meta: "34 min · 146 bpm · RPE 6",
       m_compare_badge: "Efficiency +8.4%",
       m_details: "Details",
+      m_water_label: "Hydration",
+      m_caf_label: "Caffeine · 28 mg at bedtime",
+      m_wrapped_btn: "✨ Wrapped",
+      m_wrapped_title: "Garnew Wrapped (7D)",
+      m_wrapped_body: "Avg Readiness 82% · Best day: Saturday · 38.4 km · Best night: 8h 12m · Walk: +11% Readiness.",
       m_sheet_title: "Today's insight",
       m_sheet_body:
         "Overnight HRV (62 ms) and resting heart rate (54 bpm) sit in your healthy 30-day range. Ideal window for 30 min aerobic Zone 2 work.",
@@ -149,6 +154,11 @@
       m_last_run_meta: "34 min · 146 bpm · RPE 6",
       m_compare_badge: "Efektywność +8,4%",
       m_details: "Szczegóły",
+      m_water_label: "Nawodnienie",
+      m_caf_label: "Kofeina · 28 mg przed snem",
+      m_wrapped_btn: "✨ Wrapped",
+      m_wrapped_title: "Garnew Wrapped (7D)",
+      m_wrapped_body: "Śr. Gotowość 82% · Najlepszy dzień: Sobota · 38,4 km · Rekord snu: 8h 12m · Spacer: +11% Gotowość.",
       m_sheet_title: "Dzisiejsze podsumowanie",
       m_sheet_body:
         "Nocne HRV (62 ms) i tętno spoczynkowe (54 bpm) mieszczą się w Twojej 30-dniowej bazie. Idealny moment na 30 min w Strefie 2.",
@@ -160,6 +170,8 @@
   let activeTab = "today";
   let recoveryMode = false;
   let privacyMode = false;
+  let waterMl = 1250;
+  let showWrapped = false;
   let selectedTags = new Set([0, 1]);
   let showSheet = false;
   let periodDays = 7;
@@ -335,6 +347,26 @@
           </div>
         </div>
 
+        <div class="app-card" style="padding:10px 14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-size:.78rem;font-weight:800">💧 ${waterMl} / 2200 ml</span>
+            <button type="button" id="addWaterBtn" class="pill-btn active" style="padding:3px 9px;font-size:.7rem">+250 ml</button>
+          </div>
+          ${wavyBarSvg(Math.min(100, Math.round((waterMl / 2200) * 100)), "#6ba3d6")}
+        </div>
+
+        <div class="app-card" style="padding:10px 14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <span style="font-size:.76rem;font-weight:800">☕ ${t("m_caf_label")}</span>
+            <button type="button" id="wrappedOpenBtn" class="pill-btn" style="padding:2px 8px;font-size:.68rem;border:1px solid var(--border)">${t("m_wrapped_btn")}</button>
+          </div>
+          <svg viewBox="0 0 240 44" style="width:100%;height:40px;display:block">
+            <line x1="0" y1="28" x2="240" y2="28" stroke="var(--muted)" stroke-dasharray="4 4" stroke-width="1" opacity="0.5"/>
+            <polyline fill="none" stroke="var(--good)" stroke-width="2.5" stroke-linecap="round" points="6,10 60,18 120,24 180,30 220,34"/>
+            <circle cx="204" cy="32" r="4.5" fill="var(--good)" stroke="#fff" stroke-width="1.5"/>
+          </svg>
+        </div>
+
         <div class="app-card" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
           <span style="font-size:.76rem;font-weight:800">🔥 ${t("m_streak")}</span>
           <span class="micro-caption">🌙 ${t("m_bedtime")}</span>
@@ -492,14 +524,14 @@
       `;
     }
 
-    if (showSheet) {
+    if (showSheet || showWrapped) {
       html += `
         <div class="sheet-backdrop">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <strong style="font-size:.9rem">${t("m_sheet_title")}</strong>
+            <strong style="font-size:.9rem">${showWrapped ? t("m_wrapped_title") : t("m_sheet_title")}</strong>
             <button type="button" id="closeSheetBtn" class="pill-btn active">${t("m_close")}</button>
           </div>
-          <p style="font-size:.78rem;color:var(--muted);margin:0">${t("m_sheet_body")}</p>
+          <p style="font-size:.78rem;color:var(--muted);margin:0">${showWrapped ? t("m_wrapped_body") : t("m_sheet_body")}</p>
         </div>
       `;
     }
@@ -507,11 +539,15 @@
     screenEl.innerHTML = html;
 
     const heroCard = document.getElementById("heroReadinessCard");
-    if (heroCard) heroCard.addEventListener("click", () => { showSheet = true; renderPhone(); });
+    if (heroCard) heroCard.addEventListener("click", () => { showSheet = true; showWrapped = false; renderPhone(); });
+    const addWaterBtn = document.getElementById("addWaterBtn");
+    if (addWaterBtn) addWaterBtn.addEventListener("click", () => { waterMl = Math.min(3500, waterMl + 250); renderPhone(); });
+    const wrappedBtn = document.getElementById("wrappedOpenBtn");
+    if (wrappedBtn) wrappedBtn.addEventListener("click", () => { showWrapped = true; showSheet = false; renderPhone(); });
     const wtCard = document.getElementById("whatTodayCard");
     if (wtCard) wtCard.addEventListener("click", () => switchTab("sport"));
     const closeSheet = document.getElementById("closeSheetBtn");
-    if (closeSheet) closeSheet.addEventListener("click", () => { showSheet = false; renderPhone(); });
+    if (closeSheet) closeSheet.addEventListener("click", () => { showSheet = false; showWrapped = false; renderPhone(); });
     const recBtn = document.getElementById("recoveryToggleBtn");
     if (recBtn) recBtn.addEventListener("click", () => { recoveryMode = !recoveryMode; renderPhone(); });
     const p7 = document.getElementById("p7Btn");

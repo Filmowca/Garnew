@@ -17,8 +17,10 @@
 - The token is transmitted **only** directly from your device over HTTPS to official Garmin servers (`https://apis.garmin.com/`) to fetch your own wellness summaries and activities.
 - The token is **never** sent to the developer or any third party, and is **never** included in plain-text JSON backups exported via Android Storage Access Framework (SAF).
 
-### 3. Manual Backups, Local `.FIT`/`.GPX` Import & Updates
-- **JSON Backups & `.FIT`/`.GPX` Import (SAF):** Backups and local workout imports (`.FIT` and `.GPX` files) are processed 100% locally on your device only when you explicitly choose a file via the Android system file picker (`CreateDocument` / `OpenDocument`). Garnew requests zero broad storage permissions.
+### 3. Manual Backups, Health Connect, Local `.FIT`/`.GPX`, PDF & Updates
+- **Android Health Connect (Opt-In, Read-Only):** If you explicitly connect Health Connect, Garnew reads only the health categories you grant (weight, body fat, blood pressure, sleep, RHR, HRV, steps, exercise, hydration) strictly on-device to merge with your local database. Health Connect data is never uploaded, sold, shared, or sent to any server or AI.
+- **Offline Cycle, Weight & PDF Reports:** Optional Cycle Tracking is disabled by default; cycle logs, weight trends, pain maps, and A4 PDF Health Summaries (`PdfDocument`) are created 100% locally on your device, covered by Privacy Mode, and support excluding sensitive sections before exporting.
+- **JSON Backups & `.FIT`/`.GPX` Import (SAF):** Backups (`schemaVersion = 2`, backward-compatible with `v1`) and local workout imports (`.FIT` and `.GPX`) are processed 100% locally only when you explicitly choose a file via the Android system file picker (`CreateDocument` / `OpenDocument`). Garnew requests zero broad storage permissions.
 - **Privacy Mode & Share Cards:** Enabling Privacy Mode blurs sensitive numbers and automatically hides the start and end (~15%) of GPS tracks both on screen and in locally generated PNG Share Cards.
 - **In-App Updater (GitHub edition only):** When you manually tap *Check for updates*, Garnew queries the public GitHub Releases API (`https://api.github.com/repos/Filmowca/Garnew/releases/latest`) to check for a newer signed APK. The Samsung Galaxy Store edition does not include the updater and makes no GitHub API requests.
 
@@ -43,8 +45,10 @@ Garnew (including Readiness, Fitness Age, Aging Pace, Health Radar, Recovery Mod
 - Token jest wysyłany **wyłącznie bezpośrednio z Twojego telefonu** po szyfrowanym połączeniu HTTPS na oficjalne serwery Garmina (`https://apis.garmin.com/`), aby pobrać Twoje własne dane.
 - Token **nigdy** nie trafia do twórcy aplikacji ani osób trzecich i **nigdy** nie jest zapisywany w jawnym tekście w plikach kopii zapasowej JSON (SAF).
 
-### 3. Ręczne kopie zapasowe, lokalny import `.FIT`/`.GPX` i aktualizacje
-- **Kopia zapasowa JSON i import `.FIT`/`.GPX` (SAF):** Zarówno kopie zapasowe, jak i lokalny import plików treningowych `.FIT` oraz `.GPX` działają w 100% offline wyłącznie po wybraniu pliku przez systemowy picker Androida (`CreateDocument` / `OpenDocument`) — aplikacja nie prosi o uprawnienia dostępu do pamięci.
+### 3. Ręczne kopie zapasowe, Health Connect, `.FIT`/`.GPX`, PDF i aktualizacje
+- **Android Health Connect (Opcjonalne, tylko odczyt):** Jeśli świadomie połączysz Health Connect, Garnew odczytuje wyłącznie wybrane kategorie (waga, tkanka tłuszczowa, ciśnienie, sen, RHR, HRV, kroki, treningi, nawodnienie) w 100% lokalnie na urządzeniu. Dane z Health Connect nigdy nie są wysyłane na zewnętrzne serwery ani do AI.
+- **Moduł cyklu offline, waga i raporty PDF:** Opcjonalne śledzenie cyklu jest domyślnie wyłączone; wpisy cyklu, trend wagi, mapa bólu oraz 1-stronicowe raporty PDF A4 (`PdfDocument`) działają w 100% lokalnie, są objęte Trybem Prywatności i pozwalają wykluczyć dane wrażliwe przed eksportem.
+- **Kopia zapasowa JSON i import `.FIT`/`.GPX` (SAF):** Kopie zapasowe (`schemaVersion = 2`, kompatybilne wstecz z `v1`) oraz import `.FIT`/`.GPX` działają w 100% offline przez systemowy picker Androida bez uprawnień dostępu do pamięci.
 - **Tryb Prywatności i karty udostępniania:** Włączenie Trybu Prywatności rozmywa wrażliwe liczby i automatycznie ucina początek oraz koniec (~15%) śladu GPS na ekranie i na lokalnie generowanych kartach PNG.
 - **Aktualizacje w aplikacji (wyłącznie edycja GitHub):** Po kliknięciu *Sprawdź aktualizacje* aplikacja odpytuje publiczne API GitHub Releases (`https://api.github.com/repos/Filmowca/Garnew/releases/latest`). Edycja na Samsung Galaxy Store nie zawiera modułu aktualizatora.
 

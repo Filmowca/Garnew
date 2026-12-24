@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.garnew.app.R
 import com.garnew.app.domain.model.EarlySymptomSignal
 import com.garnew.app.domain.model.HabitCorrelation
+import com.garnew.app.domain.model.SupplementTimeOfDay
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.text.CanonicalTags
 import com.garnew.app.ui.components.ExpressiveFilterChip
@@ -83,6 +84,10 @@ fun JournalScreen(
     state: GarnewUiState,
     onSaveCheckInForDate: (date: LocalDate, habits: List<String>, symptoms: List<String>, note: String, isSickDay: Boolean) -> Unit,
     onAddCustomTag: (label: String, category: TagCategory) -> Unit,
+    onToggleSupplement: (String) -> Unit = {},
+    onAddSupplement: (name: String, dosage: String, timeOfDay: SupplementTimeOfDay) -> Unit = { _, _, _ -> },
+    onAddCaffeine: (Int, String) -> Unit = { _, _ -> },
+    onTogglePeriodToday: () -> Unit = {},
     onDialogOpenChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -108,6 +113,7 @@ fun JournalScreen(
     var note by remember { mutableStateOf("") }
     var showNoteField by remember { mutableStateOf(false) }
     var showAddTagDialog by remember { mutableStateOf(false) }
+    var showAddSuppDialog by remember { mutableStateOf(false) }
     var inspectedCorrelation by remember { mutableStateOf<HabitCorrelation?>(null) }
     var inspectedSignal by remember { mutableStateOf<EarlySymptomSignal?>(null) }
 
@@ -304,6 +310,55 @@ fun JournalScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(stringResource(R.string.save))
+                }
+            }
+        }
+
+        // 2B. SUPPLEMENTS CHECK-OFF CARD (1-tap morphing chips -> auto-fed to HabitCorrelationEngine)
+        if (state.supplements.isNotEmpty() || state.preferences.cycleTrackingEnabled) {
+            item {
+                GarnewCard(entranceIndex = 2, cornerRadius = 26.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.supplements_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        TextButton(onClick = { showAddSuppDialog = true }) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(stringResource(R.string.add))
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        state.supplements.forEach { supp ->
+                            val taken = supp.id in state.todayTakenSupplementIds
+                            val label = if (supp.dosage.isNotBlank()) "${supp.name} (${supp.dosage})" else supp.name
+                            ExpressiveFilterChip(
+                                label = label,
+                                icon = iconForTagKey(CanonicalTags.HABIT_MAGNESIUM),
+                                selected = taken,
+                                onClick = { onToggleSupplement(supp.id) }
+                            )
+                        }
+                        if (state.preferences.cycleTrackingEnabled) {
+                            ExpressiveFilterChip(
+                                label = stringResource(R.string.cycle_log_period_btn),
+                                icon = iconForTagKey(CanonicalTags.SYM_SORE_THROAT),
+                                selected = state.isTodayPeriodLogged,
+                                selectedContainer = sem.alertContainer,
+                                selectedContent = sem.onAlertContainer,
+                                onClick = onTogglePeriodToday
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -559,6 +614,59 @@ fun JournalScreen(
             onConfirm = { label, category ->
                 onAddCustomTag(label, category)
                 showAddTagDialog = false
+            }
+        )
+    }
+
+    if (showAddSuppDialog) {
+        var sName by remember { mutableStateOf("") }
+        var sDosage by remember { mutableStateOf("") }
+        var sTime by remember { mutableStateOf(SupplementTimeOfDay.EVENING) }
+        AlertDialog(
+            onDismissRequest = { showAddSuppDialog = false },
+            title = { Text(stringResource(R.string.supplement_add_btn)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = sName,
+                        onValueChange = { sName = it },
+                        label = { Text(stringResource(R.string.supplement_name_label)) },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = sDosage,
+                        onValueChange = { sDosage = it },
+                        label = { Text(stringResource(R.string.supplement_dosage_label)) },
+                        singleLine = true
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            SupplementTimeOfDay.MORNING to R.string.supp_time_morning,
+                            SupplementTimeOfDay.NOON to R.string.supp_time_noon,
+                            SupplementTimeOfDay.EVENING to R.string.supp_time_evening
+                        ).forEach { (tod, res) ->
+                            FilterChip(
+                                selected = sTime == tod,
+                                onClick = { sTime = tod },
+                                label = { Text(stringResource(res)) }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (sName.isNotBlank()) {
+                            onAddSupplement(sName.trim(), sDosage.trim(), sTime)
+                            showAddSuppDialog = false
+                        }
+                    },
+                    enabled = sName.isNotBlank()
+                ) { Text(stringResource(R.string.add)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddSuppDialog = false }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }

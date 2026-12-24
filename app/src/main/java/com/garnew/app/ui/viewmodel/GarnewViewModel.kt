@@ -10,27 +10,40 @@ import androidx.lifecycle.viewModelScope
 import com.garnew.app.BuildConfig
 import com.garnew.app.R
 import com.garnew.app.data.preferences.UserPreferences
+import com.garnew.app.data.report.HealthPdfReportGenerator
 import com.garnew.app.data.repository.GarnewRepository
+import com.garnew.app.data.source.HealthConnectAvailability
 import com.garnew.app.data.text.AndroidGarnewTextProvider
 import com.garnew.app.data.updater.ApkInstallResult
 import com.garnew.app.data.updater.AvailableUpdate
 import com.garnew.app.data.updater.GitHubReleaseUpdater
 import com.garnew.app.data.updater.UpdateCheckResult
 import com.garnew.app.domain.engine.BaselineEngine
+import com.garnew.app.domain.engine.CircadianEngine
+import com.garnew.app.domain.engine.CycleEngine
 import com.garnew.app.domain.engine.FitnessAgeEngine
 import com.garnew.app.domain.engine.FormComparatorEngine
 import com.garnew.app.domain.engine.HabitCorrelationEngine
 import com.garnew.app.domain.engine.HealthRadarEngine
 import com.garnew.app.domain.engine.HeartRateZoneCalculator
+import com.garnew.app.domain.engine.HydrationAndCaffeineEngine
 import com.garnew.app.domain.engine.InsightsTranslatorEngine
 import com.garnew.app.domain.engine.ReadinessEngine
 import com.garnew.app.domain.engine.StreakAndBadgeEngine
 import com.garnew.app.domain.engine.TrainingLoadEngine
+import com.garnew.app.domain.engine.WeightTrendEngine
+import com.garnew.app.domain.engine.WrappedSummaryEngine
 import com.garnew.app.domain.model.ActivityRecord
 import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.BaselineSnapshot
+import com.garnew.app.domain.model.BodyMetric
+import com.garnew.app.domain.model.BodyRegion
+import com.garnew.app.domain.model.CaffeineLog
+import com.garnew.app.domain.model.CircadianResult
 import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.CustomTag
+import com.garnew.app.domain.model.CycleLog
+import com.garnew.app.domain.model.CycleStatusResult
 import com.garnew.app.domain.model.DailyInsights
 import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.DataSourceMode
@@ -45,14 +58,25 @@ import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.HealthRadarResult
 import com.garnew.app.domain.model.HrZoneConfig
 import com.garnew.app.domain.model.HrZoneDistribution
+import com.garnew.app.domain.model.HydrationCaffeineResult
+import com.garnew.app.domain.model.HydrationLog
 import com.garnew.app.domain.model.IllnessEpisode
 import com.garnew.app.domain.model.JournalEntry
+import com.garnew.app.domain.model.PainLog
 import com.garnew.app.domain.model.ReadinessResult
+import com.garnew.app.domain.model.RecurringPainWarning
 import com.garnew.app.domain.model.StreakSummary
+import com.garnew.app.domain.model.SupplementIntake
+import com.garnew.app.domain.model.SupplementItem
+import com.garnew.app.domain.model.SupplementTimeOfDay
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.model.ThemeMode
 import com.garnew.app.domain.model.TrainingLoadResult
 import com.garnew.app.domain.model.TrendInsights
+import com.garnew.app.domain.model.WeightTrendResult
+import com.garnew.app.domain.model.WrappedPeriod
+import com.garnew.app.domain.model.WrappedSummaryResult
+import com.garnew.app.domain.text.CanonicalTags
 import com.garnew.app.notification.GarnewNotificationManager
 import com.garnew.app.ui.share.ShareCardGenerator
 import com.garnew.app.widget.GarnewGlanceWidget
@@ -106,6 +130,19 @@ data class GarnewUiState(
     val streakSummary: StreakSummary? = null,
     val gearStatuses: List<GearStatus> = emptyList(),
     val defaultComparisonPair: Pair<ActivityRecord, ActivityRecord>? = null,
+    val weightTrend: WeightTrendResult? = null,
+    val hydrationCaffeine: HydrationCaffeineResult? = null,
+    val circadian: CircadianResult? = null,
+    val cycleStatus: CycleStatusResult? = null,
+    val isTodayPeriodLogged: Boolean = false,
+    val supplements: List<SupplementItem> = emptyList(),
+    val todayTakenSupplementIds: Set<String> = emptySet(),
+    val painLogs: List<PainLog> = emptyList(),
+    val recurringPainWarnings: List<RecurringPainWarning> = emptyList(),
+    val wrappedWeekly: WrappedSummaryResult? = null,
+    val wrappedMonthly: WrappedSummaryResult? = null,
+    val healthConnectAvailability: HealthConnectAvailability = HealthConnectAvailability.UNAVAILABLE,
+    val healthConnectConnected: Boolean = false,
     val updater: UpdaterUiState = UpdaterUiState(),
     val showSupportPrompt: Boolean = false,
     val showSupportDontShowCheckbox: Boolean = false
@@ -125,6 +162,12 @@ class GarnewViewModel @Inject constructor(
     private val formComparatorEngine: FormComparatorEngine,
     private val streakAndBadgeEngine: StreakAndBadgeEngine,
     private val hrZoneCalculator: HeartRateZoneCalculator,
+    private val weightTrendEngine: WeightTrendEngine,
+    private val hydrationAndCaffeineEngine: HydrationAndCaffeineEngine,
+    private val circadianEngine: CircadianEngine,
+    private val cycleEngine: CycleEngine,
+    private val wrappedSummaryEngine: WrappedSummaryEngine,
+    private val pdfReportGenerator: HealthPdfReportGenerator,
     private val shareCardGenerator: ShareCardGenerator,
     private val notificationManager: GarnewNotificationManager,
     private val workScheduler: WorkScheduler,
@@ -142,6 +185,7 @@ class GarnewViewModel @Inject constructor(
     private val updaterStateFlow = MutableStateFlow(UpdaterUiState())
     private val supportPromptDismissedThisSession = MutableStateFlow(false)
     private val localeRefreshCounter = MutableStateFlow(0)
+    private val healthConnectConnectedFlow = MutableStateFlow(false)
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -149,6 +193,7 @@ class GarnewViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             repository.ensureInitialized()
+            healthConnectConnectedFlow.value = repository.hasHealthConnectPermissions()
             val prefs = repository.getSnapshotPreferences()
             workScheduler.schedulePeriodicSync()
             workScheduler.scheduleMorningSummary(
@@ -158,6 +203,49 @@ class GarnewViewModel @Inject constructor(
             )
             GarnewGlanceWidget.refreshAll(appContext)
         }
+    }
+
+    private data class WellnessSuiteBundle(
+        val gear: List<GearItem>,
+        val bodyMetrics: List<BodyMetric>,
+        val hydrationLogs: List<HydrationLog>,
+        val caffeineLogs: List<CaffeineLog>,
+        val cycleLogs: List<CycleLog>,
+        val supplements: List<SupplementItem>,
+        val supplementIntakes: List<SupplementIntake>,
+        val painLogs: List<PainLog>
+    )
+
+    private val wellnessPart1Flow = combine(
+        repository.gearItemsFlow,
+        repository.bodyMetricsFlow,
+        repository.hydrationLogsFlow,
+        repository.caffeineLogsFlow
+    ) { gear, body, hydro, caf ->
+        arrayOf(gear, body, hydro, caf)
+    }
+
+    private val wellnessPart2Flow = combine(
+        repository.cycleLogsFlow,
+        repository.supplementsFlow,
+        repository.supplementIntakesFlow,
+        repository.painLogsFlow
+    ) { cycle, supps, intakes, pain ->
+        arrayOf(cycle, supps, intakes, pain)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private val wellnessBundleFlow = combine(wellnessPart1Flow, wellnessPart2Flow) { p1, p2 ->
+        WellnessSuiteBundle(
+            gear = p1[0] as List<GearItem>,
+            bodyMetrics = p1[1] as List<BodyMetric>,
+            hydrationLogs = p1[2] as List<HydrationLog>,
+            caffeineLogs = p1[3] as List<CaffeineLog>,
+            cycleLogs = p2[0] as List<CycleLog>,
+            supplements = p2[1] as List<SupplementItem>,
+            supplementIntakes = p2[2] as List<SupplementIntake>,
+            painLogs = p2[3] as List<PainLog>
+        )
     }
 
     private data class CoreDataBundle(
@@ -198,23 +286,23 @@ class GarnewViewModel @Inject constructor(
 
     val uiState: StateFlow<GarnewUiState> = combine(
         coreDataFlow,
-        repository.gearItemsFlow,
+        wellnessBundleFlow,
         repository.preferencesFlow,
-        controlFlow
-    ) { core, gearItems, prefs, ctrl ->
+        controlFlow,
+        healthConnectConnectedFlow
+    ) { core, suite, prefs, ctrl, hcConnected ->
         val sortedMetrics = core.metrics.sortedBy { it.date }
         val today = LocalDate.now()
         val todayMetric = sortedMetrics.lastOrNull()
         val todayJournal = core.journals.firstOrNull { it.date == today }
         val sickDates = core.journals.filter { it.isSickDay }.map { it.date }.toSet()
+        val hcAvail = repository.checkHealthConnectAvailability()
 
         val localizedTags = core.tags.map { tag ->
             tag.copy(label = if (tag.isDefault) text.resolveTagLabel(tag.id) else tag.label)
         }
         val localizedActivities = core.activities.map { act ->
-            act.copy(
-                name = text.resolveDynamicText(act.name)
-            )
+            act.copy(name = text.resolveDynamicText(act.name))
         }
         val localizedEpisodes = core.episodes.map { ep ->
             ep.copy(
@@ -222,8 +310,21 @@ class GarnewViewModel @Inject constructor(
                 note = text.resolveDynamicText(ep.note)
             )
         }
+        val localizedSupplements = suite.supplements.map { s ->
+            s.copy(name = text.resolveDynamicText(s.name))
+        }
 
-        val gearStatuses = computeGearStatuses(gearItems, core.activities)
+        val gearStatuses = computeGearStatuses(suite.gear, core.activities)
+        val weightTrend = weightTrendEngine.compute(suite.bodyMetrics)
+        val circadian = circadianEngine.analyze(sortedMetrics)
+        val cycleStatus = if (prefs.cycleTrackingEnabled) {
+            cycleEngine.evaluate(suite.cycleLogs, prefs.cycleTypicalLengthDays, today)
+        } else null
+        val isTodayPeriod = suite.cycleLogs.any { it.date == today && it.isPeriodDay }
+        val todayTakenSuppIds = suite.supplementIntakes
+            .filter { it.date == today && it.taken }
+            .map { it.supplementId }
+            .toSet()
 
         val now = System.currentTimeMillis()
         val eligibleForSupport = prefs.onboardingCompleted &&
@@ -243,6 +344,15 @@ class GarnewViewModel @Inject constructor(
                 customTags = localizedTags,
                 illnessEpisodes = localizedEpisodes,
                 gearStatuses = gearStatuses,
+                weightTrend = weightTrend,
+                circadian = circadian,
+                cycleStatus = cycleStatus,
+                isTodayPeriodLogged = isTodayPeriod,
+                supplements = localizedSupplements,
+                todayTakenSupplementIds = todayTakenSuppIds,
+                painLogs = suite.painLogs,
+                healthConnectAvailability = hcAvail,
+                healthConnectConnected = hcConnected,
                 trendPeriodDays = ctrl.periodDays,
                 updater = ctrl.updater,
                 showSupportPrompt = eligibleForSupport,
@@ -251,7 +361,13 @@ class GarnewViewModel @Inject constructor(
         }
 
         val baseline = baselineEngine.compute(sortedMetrics, sickDates)
-        val radar = baseline?.let { healthRadarEngine.evaluate(it, prefs.isRecoveryModeActive) }
+        val radar = baseline?.let {
+            healthRadarEngine.evaluate(
+                baseline = it,
+                isRecoveryModeActive = prefs.isRecoveryModeActive,
+                isLutealPhase = cycleStatus?.isLutealToleranceActive == true
+            )
+        }
         val readiness = if (baseline != null && radar != null) {
             readinessEngine.compute(
                 metrics = sortedMetrics,
@@ -269,11 +385,37 @@ class GarnewViewModel @Inject constructor(
             today = today
         )
 
+        val suggestedBedtime = readiness?.sleepDebt?.suggestedBedtime ?: java.time.LocalTime.of(22, 45)
+        val hydroCaf = hydrationAndCaffeineEngine.analyze(
+            hydrationLogs = suite.hydrationLogs,
+            caffeineLogs = suite.caffeineLogs,
+            todayActivities = localizedActivities,
+            baseWaterGoalMl = prefs.waterBaseGoalMl,
+            halfLifeHours = prefs.caffeineHalfLifeHours,
+            suggestedBedtime = suggestedBedtime,
+            today = today
+        )
+
+        // Feed high bedtime caffeine (>50mg) and supplement intakes into HabitCorrelationEngine!
+        val syntheticHabits = mutableMapOf<LocalDate, MutableSet<String>>()
+        val syntheticLabels = mutableMapOf<String, String>()
+        hydroCaf.highBedtimeCaffeineDates.forEach { d ->
+            syntheticHabits.getOrPut(d) { mutableSetOf() }.add(CanonicalTags.HABIT_LATE_CAFFEINE)
+        }
+        val suppNameById = localizedSupplements.associate { it.id to it.name }
+        suite.supplementIntakes.filter { it.taken }.forEach { intake ->
+            val key = "supp_corr_${intake.supplementId}"
+            syntheticHabits.getOrPut(intake.date) { mutableSetOf() }.add(key)
+            suppNameById[intake.supplementId]?.let { syntheticLabels[key] = it }
+        }
+
         val habitAnalysis = habitCorrelationEngine.analyze(
             metrics = sortedMetrics,
             journalEntries = core.journals,
             availableTags = localizedTags,
-            sleepGoalHours = prefs.profile.sleepGoalHours
+            sleepGoalHours = prefs.profile.sleepGoalHours,
+            syntheticDailyHabits = syntheticHabits,
+            syntheticLabels = syntheticLabels
         )
 
         val dailyInsights = if (baseline != null && readiness != null && radar != null) {
@@ -307,12 +449,42 @@ class GarnewViewModel @Inject constructor(
             today = today
         )
 
+        val recurringPain = trainingLoadEngine.detectRecurringPainPatterns(
+            painLogs = suite.painLogs,
+            activities = localizedActivities,
+            gearItems = suite.gear.map { it.copy(name = text.resolveDynamicText(it.name)) },
+            today = today
+        )
+
         val streakSummary = streakAndBadgeEngine.evaluate(
             dailyMetrics = sortedMetrics,
             journalEntries = core.journals,
             sleepGoalHours = prefs.profile.sleepGoalHours,
             isRecoveryModeActive = prefs.isRecoveryModeActive,
             today = today
+        )
+
+        val wrappedWeekly = wrappedSummaryEngine.build(
+            period = WrappedPeriod.WEEKLY_7D,
+            dailyMetrics = sortedMetrics,
+            activities = localizedActivities,
+            readiness = readiness,
+            fitnessAge = fitnessAge,
+            trainingLoad = trainingLoad,
+            streakSummary = streakSummary,
+            habitAnalysis = habitAnalysis,
+            locale = text.currentLocale()
+        )
+        val wrappedMonthly = wrappedSummaryEngine.build(
+            period = WrappedPeriod.MONTHLY_30D,
+            dailyMetrics = sortedMetrics,
+            activities = localizedActivities,
+            readiness = readiness,
+            fitnessAge = fitnessAge,
+            trainingLoad = trainingLoad,
+            streakSummary = streakSummary,
+            habitAnalysis = habitAnalysis,
+            locale = text.currentLocale()
         )
 
         val defaultPair = formComparatorEngine.findDefaultPair(localizedActivities)
@@ -341,6 +513,19 @@ class GarnewViewModel @Inject constructor(
             streakSummary = streakSummary,
             gearStatuses = gearStatuses,
             defaultComparisonPair = defaultPair,
+            weightTrend = weightTrend,
+            hydrationCaffeine = hydroCaf,
+            circadian = circadian,
+            cycleStatus = cycleStatus,
+            isTodayPeriodLogged = isTodayPeriod,
+            supplements = localizedSupplements,
+            todayTakenSupplementIds = todayTakenSuppIds,
+            painLogs = suite.painLogs,
+            recurringPainWarnings = recurringPain,
+            wrappedWeekly = wrappedWeekly,
+            wrappedMonthly = wrappedMonthly,
+            healthConnectAvailability = hcAvail,
+            healthConnectConnected = hcConnected,
             updater = ctrl.updater,
             showSupportPrompt = eligibleForSupport,
             showSupportDontShowCheckbox = prefs.supportPromptShownCount >= 1
@@ -891,4 +1076,149 @@ class GarnewViewModel @Inject constructor(
     }
 
     fun getInstallPermissionIntent(): Intent = updater.createInstallPermissionIntent()
+
+    // --- v1.1.0 Wellness Suite Actions ---
+    fun logWeight(weightKg: Double, bodyFatPct: Double?) {
+        viewModelScope.launch {
+            repository.logWeight(LocalDate.now(), weightKg, bodyFatPct)
+            _messages.emit(text.string(R.string.weight_saved_msg))
+        }
+    }
+
+    fun addWater250ml() {
+        viewModelScope.launch {
+            repository.addWaterMl(250)
+            _messages.emit(text.string(R.string.water_added_msg))
+            GarnewGlanceWidget.refreshAll(appContext)
+        }
+    }
+
+    fun addCaffeine(amountMg: Int, label: String) {
+        viewModelScope.launch {
+            repository.addCaffeineMg(amountMg, label)
+            _messages.emit(text.string(R.string.caffeine_logged_msg, amountMg))
+        }
+    }
+
+    fun toggleTodayPeriodDay() {
+        val next = !uiState.value.isTodayPeriodLogged
+        viewModelScope.launch {
+            repository.toggleCyclePeriodDay(LocalDate.now(), next)
+            _messages.emit(text.string(R.string.cycle_logged_msg))
+        }
+    }
+
+    fun updateWellnessPrefs(
+        waterBaseGoalMl: Int? = null,
+        caffeineHalfLifeHours: Double? = null,
+        cycleTrackingEnabled: Boolean? = null,
+        cycleTypicalLengthDays: Int? = null
+    ) {
+        viewModelScope.launch {
+            repository.updateWellnessPreferences(
+                waterBaseGoalMl = waterBaseGoalMl,
+                caffeineHalfLifeHours = caffeineHalfLifeHours,
+                cycleTrackingEnabled = cycleTrackingEnabled,
+                cycleTypicalLengthDays = cycleTypicalLengthDays
+            )
+            _messages.emit(text.string(R.string.msg_profile_updated))
+        }
+    }
+
+    fun toggleSupplementTaken(supplementId: String) {
+        val currentlyTaken = supplementId in uiState.value.todayTakenSupplementIds
+        viewModelScope.launch {
+            repository.toggleSupplementTaken(supplementId, LocalDate.now(), !currentlyTaken)
+        }
+    }
+
+    fun addSupplement(name: String, dosage: String, timeOfDay: SupplementTimeOfDay) {
+        viewModelScope.launch {
+            repository.addSupplement(name, dosage, timeOfDay)
+            _messages.emit(text.string(R.string.msg_tag_added, name.trim()))
+        }
+    }
+
+    fun deleteSupplement(id: String) {
+        viewModelScope.launch {
+            repository.deleteSupplement(id)
+        }
+    }
+
+    fun logPain(region: BodyRegion, severity: Int, activityId: String? = null, gearId: String? = null) {
+        viewModelScope.launch {
+            repository.logPain(region, severity, LocalDate.now(), activityId, gearId)
+            _messages.emit(text.string(R.string.pain_saved_msg))
+        }
+    }
+
+    fun completeBreathingSession() {
+        viewModelScope.launch {
+            repository.logBreathingSession(LocalDate.now())
+            _messages.emit(text.string(R.string.breathe_done_msg))
+        }
+    }
+
+    fun onHealthConnectPermissionsResult() {
+        viewModelScope.launch {
+            val granted = repository.hasHealthConnectPermissions()
+            healthConnectConnectedFlow.value = granted
+            repository.setHealthConnectEnabled(granted)
+            if (granted) {
+                syncHealthConnectNow()
+            }
+        }
+    }
+
+    fun syncHealthConnectNow() {
+        viewModelScope.launch {
+            isSyncingFlow.value = true
+            val res = repository.syncHealthConnect(30)
+            healthConnectConnectedFlow.value = repository.hasHealthConnectPermissions()
+            isSyncingFlow.value = false
+            if (res.success) {
+                _messages.emit(text.string(R.string.hc_synced_msg, res.mergedDays, res.weightRecords))
+                GarnewGlanceWidget.refreshAll(appContext)
+            } else {
+                _messages.emit(res.errorMessage ?: text.string(R.string.hc_status_unavailable))
+            }
+        }
+    }
+
+    fun exportHealthPdf(uri: Uri, periodDays: Int, excludeWeight: Boolean, excludeCycle: Boolean) {
+        viewModelScope.launch {
+            val s = uiState.value
+            val input = HealthPdfReportGenerator.ReportInput(
+                periodDays = periodDays,
+                metrics = s.dailyMetrics,
+                weightTrend = s.weightTrend,
+                episodes = s.illnessEpisodes,
+                painLogs = s.painLogs,
+                excludeWeight = excludeWeight,
+                excludeCycle = excludeCycle,
+                disclaimerText = text.medicalDisclaimer()
+            )
+            pdfReportGenerator.exportToUri(uri, input).fold(
+                onSuccess = { _messages.emit(text.string(R.string.pdf_exported_msg)) },
+                onFailure = { _messages.emit(text.string(R.string.pdf_error_msg)) }
+            )
+        }
+    }
+
+    fun shareHealthPdf(periodDays: Int, excludeWeight: Boolean, excludeCycle: Boolean) {
+        val s = uiState.value
+        val input = HealthPdfReportGenerator.ReportInput(
+            periodDays = periodDays,
+            metrics = s.dailyMetrics,
+            weightTrend = s.weightTrend,
+            episodes = s.illnessEpisodes,
+            painLogs = s.painLogs,
+            excludeWeight = excludeWeight,
+            excludeCycle = excludeCycle,
+            disclaimerText = text.medicalDisclaimer()
+        )
+        pdfReportGenerator.sharePdf(input).onFailure {
+            viewModelScope.launch { _messages.emit(text.string(R.string.pdf_error_msg)) }
+        }
+    }
 }

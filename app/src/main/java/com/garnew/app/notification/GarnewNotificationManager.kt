@@ -32,12 +32,14 @@ class GarnewNotificationManager @Inject constructor(
         const val CHANNEL_MORNING = "garnew_morning_summary"
         const val CHANNEL_RADAR = "garnew_health_radar"
         const val CHANNEL_SPORT = "garnew_sport_gear"
+        const val CHANNEL_SUPPLEMENTS = "garnew_supplements"
 
         const val NOTIF_ID_MORNING = 1001
         const val NOTIF_ID_RADAR = 1002
         const val NOTIF_ID_FOLLOW_UP = 1003
         const val NOTIF_ID_POST_WORKOUT_RPE = 1004
         const val NOTIF_ID_GEAR_ALERT = 1005
+        const val NOTIF_ID_SUPPLEMENT = 1006
 
         const val ACTION_RADAR_FEEL_OK = "com.garnew.app.action.RADAR_FEEL_OK"
         const val ACTION_RADAR_STRESS_FATIGUE = "com.garnew.app.action.RADAR_STRESS_FATIGUE"
@@ -45,7 +47,9 @@ class GarnewNotificationManager @Inject constructor(
         const val ACTION_WORKOUT_RPE_EASY = "com.garnew.app.action.WORKOUT_RPE_EASY"
         const val ACTION_WORKOUT_RPE_MODERATE = "com.garnew.app.action.WORKOUT_RPE_MODERATE"
         const val ACTION_WORKOUT_RPE_HARD = "com.garnew.app.action.WORKOUT_RPE_HARD"
+        const val ACTION_SUPP_TAKEN = "com.garnew.app.action.SUPP_TAKEN"
         const val EXTRA_ACTIVITY_ID = "extra_activity_id"
+        const val EXTRA_SUPPLEMENT_ID = "extra_supplement_id"
     }
 
     fun createChannels() {
@@ -75,9 +79,18 @@ class GarnewNotificationManager @Inject constructor(
             description = text.string(R.string.notif_channel_sport_desc)
         }
 
+        val suppChannel = NotificationChannel(
+            CHANNEL_SUPPLEMENTS,
+            text.string(R.string.notif_channel_supp_name),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = text.string(R.string.notif_channel_supp_desc)
+        }
+
         manager.createNotificationChannel(morningChannel)
         manager.createNotificationChannel(radarChannel)
         manager.createNotificationChannel(sportChannel)
+        manager.createNotificationChannel(suppChannel)
     }
 
     fun showMorningSummaryNotification(title: String, body: String) {
@@ -201,6 +214,35 @@ class GarnewNotificationManager @Inject constructor(
             .build()
 
         NotificationManagerCompat.from(context).notify(NOTIF_ID_GEAR_ALERT, notification)
+    }
+
+    fun showSupplementReminderNotification(supplementId: String, name: String, dosage: String) {
+        if (!canPostNotifications()) return
+        val intent = Intent(context, HealthRadarActionReceiver::class.java).apply {
+            action = ACTION_SUPP_TAKEN
+            putExtra(EXTRA_SUPPLEMENT_ID, supplementId)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            350 + (supplementId.hashCode() and 0xFF),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val body = if (dosage.isNotBlank()) "$name ($dosage)" else name
+        val notification = NotificationCompat.Builder(context, CHANNEL_SUPPLEMENTS)
+            .setSmallIcon(R.drawable.ic_notification_garnew)
+            .setContentTitle("Garnew • ${text.string(R.string.supplements_title)}")
+            .setContentText(body)
+            .setContentIntent(openAppPendingIntent(16))
+            .setAutoCancel(true)
+            .addAction(NotificationCompat.Action.Builder(0, text.string(R.string.notif_supp_action_taken), pi).build())
+            .build()
+
+        NotificationManagerCompat.from(context).notify(NOTIF_ID_SUPPLEMENT, notification)
+    }
+
+    fun cancelSupplementNotification() {
+        NotificationManagerCompat.from(context).cancel(NOTIF_ID_SUPPLEMENT)
     }
 
     fun cancelRpeNotification() {

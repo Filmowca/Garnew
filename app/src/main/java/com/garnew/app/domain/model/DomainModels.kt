@@ -465,3 +465,208 @@ data class ConnectionTestResult(
     val success: Boolean,
     val message: String
 )
+
+// =============================================================================
+// v1.1.0 Models: Body Weight Trend, Hydration/Caffeine, Circadian, Cycle,
+// Supplements, Body Pain Map, Garnew Wrapped & Breathing
+// =============================================================================
+
+data class BodyMetric(
+    val date: LocalDate,
+    val weightKg: Double,
+    val bodyFatPct: Double? = null,
+    val muscleMassKg: Double? = null,
+    val systolicMmHg: Int? = null,
+    val diastolicMmHg: Int? = null,
+    val source: String = "MANUAL"
+)
+
+data class WeightTrendPoint(
+    val date: LocalDate,
+    val rawKg: Double,
+    val trendKg: Double
+)
+
+data class WeightTrendResult(
+    val latestRawKg: Double,
+    val latestTrendKg: Double,
+    val weeklyRateKg: Double,
+    val latestBodyFatPct: Double?,
+    val latestMuscleMassKg: Double?,
+    val points: List<WeightTrendPoint>
+)
+
+data class HydrationLog(
+    val id: Long = 0L,
+    val date: LocalDate,
+    val timestampEpochMs: Long,
+    val amountMl: Int,
+    val source: String = "MANUAL"
+)
+
+data class CaffeineLog(
+    val id: Long = 0L,
+    val date: LocalDate,
+    val timestampEpochMs: Long,
+    val amountMg: Int,
+    val label: String
+)
+
+data class CaffeineCurvePoint(
+    val hourOfDay: Double, // 0.0 .. 24.0
+    val remainingMg: Double
+)
+
+data class HydrationCaffeineResult(
+    val waterTodayMl: Int,
+    val waterBaseGoalMl: Int,
+    val waterWorkoutBonusMl: Int,
+    val waterTargetMl: Int,
+    val waterProgressFraction: Float,
+    val caffeineTodayTotalMg: Int,
+    val caffeineActiveNowMg: Int,
+    val caffeineAtBedtimeMg: Int,
+    val bedtimeHourDecimal: Double,
+    val bedtimeCaffeineWarning: Boolean, // true when > 50 mg at bedtime
+    val halfLifeHours: Double,
+    val curvePoints: List<CaffeineCurvePoint>,
+    val highBedtimeCaffeineDates: Set<LocalDate>
+)
+
+enum class Chronotype {
+    EARLY_LARK,
+    BALANCED,
+    NIGHT_OWL
+}
+
+data class EnergyWindowPhase(
+    val startHour: Double,
+    val endHour: Double,
+    val type: String // PEAK, DIP, WIND_DOWN, SLEEP
+)
+
+data class CircadianResult(
+    val chronotype: Chronotype,
+    val weekdayMidSleepMin: Int, // minutes past midnight (e.g. 195 = 03:15)
+    val weekendMidSleepMin: Int,
+    val socialJetlagMin: Int,
+    val socialJetlagLevel: HealthRadarLevel,
+    val peakStartHour: Double,
+    val peakEndHour: Double,
+    val dipStartHour: Double,
+    val dipEndHour: Double,
+    val windDownStartHour: Double,
+    val phases: List<EnergyWindowPhase>
+)
+
+enum class CyclePhase {
+    MENSTRUAL,
+    FOLLICULAR,
+    OVULATORY,
+    LUTEAL
+}
+
+data class CycleLog(
+    val date: LocalDate,
+    val isPeriodDay: Boolean = true,
+    val flowLevel: Int = 2,
+    val note: String = ""
+)
+
+data class CycleStatusResult(
+    val dayOfCycle: Int,
+    val cycleLengthDays: Int,
+    val phase: CyclePhase,
+    val daysUntilNextPeriod: Int,
+    val predictedNextPeriodDate: LocalDate,
+    val isLutealToleranceActive: Boolean
+)
+
+enum class SupplementTimeOfDay {
+    MORNING,
+    NOON,
+    EVENING
+}
+
+data class SupplementItem(
+    val id: String,
+    val name: String,
+    val dosage: String = "",
+    val timeOfDay: SupplementTimeOfDay = SupplementTimeOfDay.EVENING,
+    val reminderEnabled: Boolean = false,
+    val reminderHour: Int = 20,
+    val reminderMinute: Int = 0
+)
+
+data class SupplementIntake(
+    val date: LocalDate,
+    val supplementId: String,
+    val taken: Boolean = true,
+    val takenAtEpochMs: Long = 0L
+)
+
+enum class BodyRegion {
+    NECK,
+    SHOULDERS,
+    UPPER_BACK,
+    LOWER_BACK,
+    HIPS,
+    THIGHS,
+    KNEES,
+    CALVES,
+    ANKLES_FEET
+}
+
+data class PainLog(
+    val id: Long = 0L,
+    val date: LocalDate,
+    val region: BodyRegion,
+    val severity: Int, // 1=Mild, 2=Moderate, 3=Severe
+    val activityId: String? = null,
+    val gearId: String? = null,
+    val note: String = ""
+)
+
+data class RecurringPainWarning(
+    val region: BodyRegion,
+    val count30d: Int,
+    val associatedGearName: String?,
+    val associatedSportType: String?
+)
+
+enum class WrappedPeriod {
+    WEEKLY_7D,
+    MONTHLY_30D
+}
+
+data class WrappedSummaryResult(
+    val period: WrappedPeriod,
+    val avgReadiness: Int,
+    val bestDayOfWeek: String,
+    val activeDaysCount: Int,
+    val streakDays: Int,
+    val shieldedDays: Int,
+    val fitnessAge: Double,
+    val fitnessAgeDeltaFormatted: String,
+    val agingPaceFormatted: String,
+    val bestPillarName: String,
+    val totalDistanceKm: Double,
+    val totalWorkoutMinutes: Int,
+    val workoutCount: Int,
+    val strongestWorkout: ActivityRecord?,
+    val acwr: Double,
+    val trainingStatus: TrainingStatus,
+    val bestSleepMinutes: Int,
+    val topHabitDiscovery: HabitCorrelation?
+)
+
+enum class BreathingProtocol(
+    val inhaleSec: Int,
+    val holdInSec: Int,
+    val exhaleSec: Int,
+    val holdOutSec: Int
+) {
+    BOX_4_4_4_4(4, 4, 4, 4),
+    SLEEP_4_7_8(4, 7, 8, 0),
+    RESET_4_6(4, 0, 6, 0)
+}

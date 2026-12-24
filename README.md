@@ -69,6 +69,11 @@ Visual showcase frames live in [`docs/screenshots/framed/`](docs/screenshots/fra
 - **Garmin Watch-Friendly Notifications & Glance Widget:** Morning Brief (with “What today?”), interactive Health Radar alerts, interactive Post-Workout RPE quick actions (*Easy / Moderate / Hard*), Gear wear alerts, and wallpaper-adaptive Jetpack Glance widget.
 - **45-Day Demo Mode + Official Garmin Personal API + JSON SAF Backup:** Explore immediately with 45 days of coherent demo data (~20 GPS workouts + 2 gear items), connect your own Garmin Personal API token (AES-256-GCM **Android Keystore**), or export/import full JSON backups (API key never exported).
 - **Full Bilingual Support (EN / PL):** English default + polished Polish, switchable per-app via **System / English / Polski**.
+- **Android Health Connect (Opt-In, Read-Only):** Optional local read-only sync for weight, body fat, blood pressure, sleep, RHR, HRV, steps, hydration & third-party workouts merged cleanly with Garmin watch telemetry.
+- **Weight Trend, Hydration & Caffeine Decay:** Happy Scale–style 7-day EMA weight trend (blurred in Privacy Mode), adaptive workout-adjusted water goal (`+250 ml` 1-tap), and pharmacokinetic caffeine decay curve ($t_{1/2}$ configurable 4–6 h) linked to `HabitCorrelationEngine`.
+- **Chronotype, Social Jetlag & 24h Energy Window:** Weekday vs weekend mid-sleep chronotype, Social Jetlag pill, and 24-hour Focus Peak / Dip / Wind-down gradient bar.
+- **Optional 100% Offline Cycle Tracking:** Disabled by default; stored exclusively on-device, covered by Privacy Mode, and adjusts `HealthRadarEngine` luteal tolerances to prevent false illness alerts.
+- **Garnew Wrapped, Visual Breathing, PDF Export & Body Pain Map:** 5-slide animated Weekly/Monthly Stories recap, 2-minute haptic Breathing Exercise (`4-4-4-4`, `4-7-8`, `4-6`), native 1-page A4 **Health Summary PDF** (`PdfDocument`), Supplements check-off with watch actions, interactive Front/Back **Body Pain Map** with recurring-pain alerts, **3 Quick Settings Tiles** (`+250 ml`, `Breathe`, `Privacy`), and **3 Jetpack Glance Widgets** (`4×2`, `2×2`, `4×1`).
 
 ---
 
@@ -82,6 +87,8 @@ Garnew runs **100% locally on your device**. Android cloud auto-backup is disabl
 | `ACCESS_NETWORK_STATE` | GitHub & Galaxy | Checks connectivity cleanly before background WorkManager syncs to preserve battery. |
 | `POST_NOTIFICATIONS` | GitHub & Galaxy | Optional Morning Summary, Health Radar alerts (with watch quick actions), and 48h Recovery Mode check-in. |
 | `RECEIVE_BOOT_COMPLETED` | GitHub & Galaxy | Allows Android WorkManager to reschedule your periodic background sync and morning brief after a device reboot. |
+| `VIBRATE` | GitHub & Galaxy | Optional gentle eyes-closed haptic phase cues during the 2-minute Breathing Exercise. |
+| `android.permission.health.READ_*` *(Opt-In)* | GitHub & Galaxy | Optional read-only access to Android Health Connect (weight, body fat, blood pressure, sleep, RHR, HRV, steps, exercise, hydration) — processed 100% locally on your phone when you explicitly connect. |
 | `REQUEST_INSTALL_PACKAGES` | **GitHub only** *(removed in Galaxy)* | Used solely by the manual In-App Updater to hand off a verified signed APK to Android's package installer. |
 
 Read the full bilingual **[Privacy Policy](PRIVACY_POLICY.md)**.

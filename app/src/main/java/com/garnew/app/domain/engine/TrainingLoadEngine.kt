@@ -3,13 +3,16 @@ package com.garnew.app.domain.engine
 import com.garnew.app.domain.model.ActivityRecord
 import com.garnew.app.domain.model.BaselineSnapshot
 import com.garnew.app.domain.model.DailyMetric
+import com.garnew.app.domain.model.GearItem
 import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.HealthRadarResult
 import com.garnew.app.domain.model.HeatmapDay
 import com.garnew.app.domain.model.HrZoneConfig
+import com.garnew.app.domain.model.PainLog
 import com.garnew.app.domain.model.PersonalRecord
 import com.garnew.app.domain.model.RacePredictions
 import com.garnew.app.domain.model.ReadinessResult
+import com.garnew.app.domain.model.RecurringPainWarning
 import com.garnew.app.domain.model.TrainingLoadResult
 import com.garnew.app.domain.model.TrainingStatus
 import com.garnew.app.domain.model.WhatTodaySuggestion
@@ -251,6 +254,46 @@ class TrainingLoadEngine @Inject constructor(
         }
 
         return prs
+    }
+
+    /**
+     * Detects recurring body pain patterns: if the same [BodyRegion] appears >= 3 times
+     * within the last 30 days, associates it with the most frequent linked Gear item or sport type.
+     */
+    fun detectRecurringPainPatterns(
+        painLogs: List<PainLog>,
+        activities: List<ActivityRecord>,
+        gearItems: List<GearItem>,
+        today: LocalDate = LocalDate.now()
+    ): List<RecurringPainWarning> {
+        val cutoff = today.minusDays(30)
+        val recent = painLogs.filter { !it.date.isBefore(cutoff) }
+        val gearById = gearItems.associateBy { it.id }
+        val actById = activities.associateBy { it.id }
+
+        return recent.groupBy { it.region }
+            .filter { (_, logs) -> logs.size >= 3 }
+            .map { (region, logs) ->
+                val topGearId = logs.mapNotNull { it.gearId }
+                    .groupingBy { it }
+                    .eachCount()
+                    .maxByOrNull { it.value }
+                    ?.key
+                val topSport = logs.mapNotNull { it.activityId?.let { id -> actById[id]?.type } }
+                    .groupingBy { it }
+                    .eachCount()
+                    .maxByOrNull { it.value }
+                    ?.key
+                    ?: topGearId?.let { gearById[it]?.defaultActivityType }
+
+                RecurringPainWarning(
+                    region = region,
+                    count30d = logs.size,
+                    associatedGearName = topGearId?.let { gearById[it]?.name },
+                    associatedSportType = topSport
+                )
+            }
+            .sortedByDescending { it.count30d }
     }
 
     companion object {

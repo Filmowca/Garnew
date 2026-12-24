@@ -20,6 +20,10 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_START_ROUTE = "extra_start_route"
+    }
+
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* handled by system */ }
@@ -28,6 +32,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
+        val initialRoute = intent?.getStringExtra(EXTRA_START_ROUTE)
 
         setContent {
             val viewModel: GarnewViewModel = hiltViewModel()
@@ -37,7 +42,10 @@ class MainActivity : AppCompatActivity() {
                 colorPalette = state.preferences.colorPalette,
                 amoledTrueBlack = state.preferences.amoledTrueBlack
             ) {
-                GarnewAppRoot(viewModel = viewModel)
+                GarnewAppRoot(
+                    viewModel = viewModel,
+                    initialExternalRoute = initialRoute
+                )
             }
         }
     }

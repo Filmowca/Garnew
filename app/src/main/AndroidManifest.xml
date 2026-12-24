@@ -6,6 +6,22 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Optional, opt-in, read-only Android Health Connect permissions -->
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
+    <uses-permission android:name="android.permission.health.READ_BLOOD_PRESSURE" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_HYDRATION" />
+
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
 
     <application
         android:name=".GarnewApp"
@@ -29,6 +45,27 @@
             </intent-filter>
         </activity>
 
+        <!-- Android Health Connect required privacy rationale & permission usage screen -->
+        <activity
+            android:name=".HealthConnectRationaleActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Garnew">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".HealthConnectRationaleActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Per-App Language persistence on Android 8–12 -->
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
@@ -39,7 +76,41 @@
                 android:value="true" />
         </service>
 
-        <!-- Interactive Health Radar & Post-Workout RPE notification quick actions -->
+        <!-- Quick Settings Tiles (Android 8+) -->
+        <service
+            android:name=".tile.AddWaterTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_water"
+            android:label="@string/tile_water_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tile.QuickBreatheTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_breathe"
+            android:label="@string/tile_breathe_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tile.PrivacyModeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_privacy"
+            android:label="@string/tile_privacy_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Interactive Health Radar, Post-Workout RPE & Supplement notification quick actions -->
         <receiver
             android:name=".notification.HealthRadarActionReceiver"
             android:exported="false">
@@ -50,10 +121,11 @@
                 <action android:name="com.garnew.app.action.WORKOUT_RPE_EASY" />
                 <action android:name="com.garnew.app.action.WORKOUT_RPE_MODERATE" />
                 <action android:name="com.garnew.app.action.WORKOUT_RPE_HARD" />
+                <action android:name="com.garnew.app.action.SUPP_TAKEN" />
             </intent-filter>
         </receiver>
 
-        <!-- FileProvider for Share Cards (both flavors) & In-App Updater APKs (GitHub flavor only) -->
+        <!-- FileProvider for Share Cards, PDF Reports (both flavors) & In-App Updater APKs (GitHub only) -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -64,7 +136,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Material You Home Screen Widget (Jetpack Glance) -->
+        <!-- Material You Home Screen Widgets (Jetpack Glance — 3 variants) -->
         <receiver
             android:name=".widget.GarnewGlanceWidgetReceiver"
             android:exported="true"
@@ -75,6 +147,30 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/garnew_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.GarnewReadinessMiniWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_mini_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/garnew_widget_mini_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.GarnewQuickActionsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_actions_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/garnew_widget_actions_info" />
         </receiver>
 
         <!-- Disable default WorkManager initializer in favor of HiltWorkerFactory -->

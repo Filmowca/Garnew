@@ -2,31 +2,45 @@ package com.garnew.app.data.source
 
 import com.garnew.app.R
 import com.garnew.app.data.local.dao.ActivityDao
+import com.garnew.app.data.local.dao.BodyMetricDao
+import com.garnew.app.data.local.dao.CaffeineDao
 import com.garnew.app.data.local.dao.CustomTagDao
 import com.garnew.app.data.local.dao.DailyMetricDao
 import com.garnew.app.data.local.dao.GearDao
+import com.garnew.app.data.local.dao.HydrationDao
 import com.garnew.app.data.local.dao.IllnessEpisodeDao
 import com.garnew.app.data.local.dao.JournalDao
+import com.garnew.app.data.local.dao.PainLogDao
+import com.garnew.app.data.local.dao.SupplementDao
 import com.garnew.app.data.local.encodeGpsPoints
 import com.garnew.app.data.local.encodeSeries
 import com.garnew.app.data.local.encodeSplits
 import com.garnew.app.data.local.encodeTags
 import com.garnew.app.data.local.entity.ActivityEntity
+import com.garnew.app.data.local.entity.BodyMetricEntity
+import com.garnew.app.data.local.entity.CaffeineLogEntity
 import com.garnew.app.data.local.entity.CustomTagEntity
 import com.garnew.app.data.local.entity.DailyMetricEntity
 import com.garnew.app.data.local.entity.GearEntity
+import com.garnew.app.data.local.entity.HydrationLogEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
+import com.garnew.app.data.local.entity.PainLogEntity
+import com.garnew.app.data.local.entity.SupplementEntity
+import com.garnew.app.data.local.entity.SupplementIntakeEntity
 import com.garnew.app.data.text.AndroidGarnewTextProvider
 import com.garnew.app.domain.model.ActivitySeriesPoint
 import com.garnew.app.domain.model.ActivitySplit
+import com.garnew.app.domain.model.BodyRegion
 import com.garnew.app.domain.model.ConnectionTestResult
 import com.garnew.app.domain.model.GearCategory
 import com.garnew.app.domain.model.GpsPoint
+import com.garnew.app.domain.model.SupplementTimeOfDay
 import com.garnew.app.domain.model.SyncResult
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.text.CanonicalTags
 import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.PI
@@ -48,14 +62,22 @@ class DemoGarminDataSource @Inject constructor(
     private val customTagDao: CustomTagDao,
     private val illnessEpisodeDao: IllnessEpisodeDao,
     private val gearDao: GearDao,
+    private val bodyMetricDao: BodyMetricDao,
+    private val hydrationDao: HydrationDao,
+    private val caffeineDao: CaffeineDao,
+    private val supplementDao: SupplementDao,
+    private val painLogDao: PainLogDao,
     private val text: AndroidGarnewTextProvider
 ) : GarminDataSource {
 
     override suspend fun syncDays(days: Int): SyncResult {
         ensureDefaultTags()
         ensureDefaultGear()
+        ensureDefaultSupplements()
         if (dailyMetricDao.count() == 0) {
             generateAndStore(days = days.coerceAtLeast(45), seed = 2026042L)
+        } else if (bodyMetricDao.getAll().isEmpty()) {
+            seedV11DemoSupplementsAndBody(days = 45, seed = 2026042L)
         }
         val count = dailyMetricDao.count()
         return SyncResult(
@@ -71,8 +93,15 @@ class DemoGarminDataSource @Inject constructor(
         journalDao.clearAll()
         illnessEpisodeDao.clearAll()
         gearDao.clearAll()
+        bodyMetricDao.clearAll()
+        hydrationDao.clearAll()
+        caffeineDao.clearAll()
+        supplementDao.clearAllIntakes()
+        supplementDao.clearAll()
+        painLogDao.clearAll()
         ensureDefaultTags()
         ensureDefaultGear()
+        ensureDefaultSupplements()
         generateAndStore(days = 45, seed = seed)
         return SyncResult(
             success = true,
@@ -421,6 +450,177 @@ class DemoGarminDataSource @Inject constructor(
         activityDao.upsertAll(activities)
         journalDao.upsertAll(journalEntities)
         illnessEpisodeDao.upsertAll(episodes)
+        seedV11DemoSupplementsAndBody(days = days, seed = seed)
+    }
+
+    suspend fun ensureDefaultSupplements() {
+        if (supplementDao.count() > 0) return
+        supplementDao.upsertAll(
+            listOf(
+                SupplementEntity(
+                    id = SUPP_MAGNESIUM,
+                    name = CanonicalTags.DEMO_SUPP_MAGNESIUM,
+                    dosage = "400 mg",
+                    timeOfDay = SupplementTimeOfDay.EVENING.name,
+                    reminderEnabled = true,
+                    reminderHour = 21,
+                    reminderMinute = 0
+                ),
+                SupplementEntity(
+                    id = SUPP_VITD3,
+                    name = CanonicalTags.DEMO_SUPP_VITD3,
+                    dosage = "2000 IU",
+                    timeOfDay = SupplementTimeOfDay.MORNING.name,
+                    reminderEnabled = true,
+                    reminderHour = 8,
+                    reminderMinute = 30
+                ),
+                SupplementEntity(
+                    id = SUPP_CREATINE,
+                    name = CanonicalTags.DEMO_SUPP_CREATINE,
+                    dosage = "5 g",
+                    timeOfDay = SupplementTimeOfDay.NOON.name,
+                    reminderEnabled = false,
+                    reminderHour = 13,
+                    reminderMinute = 0
+                )
+            )
+        )
+    }
+
+    private suspend fun seedV11DemoSupplementsAndBody(days: Int, seed: Long) {
+        ensureDefaultSupplements()
+        val random = Random(seed + 911L)
+        val today = LocalDate.now()
+        val startDate = today.minusDays((days - 1).toLong())
+        val zone = ZoneId.systemDefault()
+
+        val bodyList = mutableListOf<BodyMetricEntity>()
+        val waterList = mutableListOf<HydrationLogEntity>()
+        val cafList = mutableListOf<CaffeineLogEntity>()
+        val intakeList = mutableListOf<SupplementIntakeEntity>()
+
+        for (i in 0 until days) {
+            val date = startDate.plusDays(i.toLong())
+            // Gentle downward trend (77.8 -> 76.2 kg) with realistic daily ±0.45 kg water fluctuations
+            val trendBase = 77.8 - (i.toDouble() / days) * 1.6
+            val rawWeight = ((trendBase + random.nextDouble(-0.42, 0.48)) * 10.0).roundToInt() / 10.0
+            val fatPct = ((16.8 - (i.toDouble() / days) * 0.5 + random.nextDouble(-0.2, 0.2)) * 10.0).roundToInt() / 10.0
+            if (i % 2 == 0 || i >= days - 7) {
+                bodyList += BodyMetricEntity(
+                    dateIso = date.toString(),
+                    weightKg = rawWeight,
+                    bodyFatPct = fatPct,
+                    muscleMassKg = ((rawWeight * (1.0 - fatPct / 100.0) * 0.82) * 10.0).roundToInt() / 10.0,
+                    source = "DEMO"
+                )
+            }
+
+            // Hydration logs (today partially filled so user can tap +250 ml!)
+            val glasses = if (i == days - 1) 5 else (6 + random.nextInt(0, 4))
+            for (g in 0 until glasses) {
+                val ts = date.atTime(8 + g * 2, 15).atZone(zone).toInstant().toEpochMilli()
+                waterList += HydrationLogEntity(
+                    dateIso = date.toString(),
+                    timestampEpochMs = ts,
+                    amountMl = 250,
+                    source = "DEMO"
+                )
+            }
+
+            // Caffeine logs: morning coffee daily + occasional late 16:30 coffee matching HABIT_COFFEE_15 days
+            val morningTs = date.atTime(8, 30).atZone(zone).toInstant().toEpochMilli()
+            cafList += CaffeineLogEntity(
+                dateIso = date.toString(),
+                timestampEpochMs = morningTs,
+                amountMg = 120,
+                label = "Coffee"
+            )
+            if (i == days - 1) {
+                val earlyAfternoonTs = date.atTime(13, 15).atZone(zone).toInstant().toEpochMilli()
+                cafList += CaffeineLogEntity(
+                    dateIso = date.toString(),
+                    timestampEpochMs = earlyAfternoonTs,
+                    amountMg = 75,
+                    label = "Espresso"
+                )
+            } else if (i % 6 == 4) {
+                val lateTs = date.atTime(16, 45).atZone(zone).toInstant().toEpochMilli()
+                cafList += CaffeineLogEntity(
+                    dateIso = date.toString(),
+                    timestampEpochMs = lateTs,
+                    amountMg = 120,
+                    label = "Coffee"
+                )
+            }
+
+            // Supplement intakes across 45 days (creates real correlation data!)
+            if (i % 4 == 1 || i % 3 == 0) {
+                intakeList += SupplementIntakeEntity(
+                    id = "${date}_$SUPP_MAGNESIUM",
+                    dateIso = date.toString(),
+                    supplementId = SUPP_MAGNESIUM,
+                    taken = true,
+                    takenAtEpochMs = date.atTime(21, 5).atZone(zone).toInstant().toEpochMilli()
+                )
+            }
+            if (i % 2 == 0) {
+                intakeList += SupplementIntakeEntity(
+                    id = "${date}_$SUPP_VITD3",
+                    dateIso = date.toString(),
+                    supplementId = SUPP_VITD3,
+                    taken = true,
+                    takenAtEpochMs = date.atTime(8, 35).atZone(zone).toInstant().toEpochMilli()
+                )
+            }
+            if (i % 3 == 1 && i < days - 1) {
+                intakeList += SupplementIntakeEntity(
+                    id = "${date}_$SUPP_CREATINE",
+                    dateIso = date.toString(),
+                    supplementId = SUPP_CREATINE,
+                    taken = true,
+                    takenAtEpochMs = date.atTime(13, 10).atZone(zone).toInstant().toEpochMilli()
+                )
+            }
+        }
+
+        // 3 Body Pain Map logs (including recurring Knees linked to running shoes so pattern detector fires!)
+        val painLogs = listOf(
+            PainLogEntity(
+                dateIso = today.minusDays(18).toString(),
+                region = BodyRegion.KNEES.name,
+                severity = 1,
+                gearId = GEAR_RUNNING_SHOES,
+                note = "Mild stiffness after longer park loop"
+            ),
+            PainLogEntity(
+                dateIso = today.minusDays(10).toString(),
+                region = BodyRegion.KNEES.name,
+                severity = 2,
+                gearId = GEAR_RUNNING_SHOES,
+                note = "Right knee felt tight at km 5"
+            ),
+            PainLogEntity(
+                dateIso = today.minusDays(3).toString(),
+                region = BodyRegion.KNEES.name,
+                severity = 1,
+                gearId = GEAR_RUNNING_SHOES,
+                note = "Light ache after run"
+            ),
+            PainLogEntity(
+                dateIso = today.minusDays(6).toString(),
+                region = BodyRegion.CALVES.name,
+                severity = 1,
+                gearId = GEAR_RUNNING_SHOES,
+                note = "Tight calves"
+            )
+        )
+
+        bodyMetricDao.upsertAll(bodyList)
+        hydrationDao.insertAll(waterList)
+        caffeineDao.insertAll(cafList)
+        supplementDao.upsertIntakes(intakeList)
+        painLogDao.insertAll(painLogs)
     }
 
     private fun buildRichActivity(
@@ -548,6 +748,9 @@ class DemoGarminDataSource @Inject constructor(
     companion object {
         const val GEAR_RUNNING_SHOES = "gear_demo_shoes"
         const val GEAR_GRAVEL_BIKE = "gear_demo_bike"
+        const val SUPP_MAGNESIUM = "supp_demo_magnesium"
+        const val SUPP_VITD3 = "supp_demo_vitd3"
+        const val SUPP_CREATINE = "supp_demo_creatine"
 
         val DEFAULT_TAGS: List<CustomTagEntity> = listOf(
             CustomTagEntity(CanonicalTags.HABIT_LATE_DINNER, CanonicalTags.HABIT_LATE_DINNER, TagCategory.HABIT.name, false, true),

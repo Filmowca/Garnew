@@ -21,11 +21,19 @@ class HealthRadarEngine @Inject constructor(
 
     fun evaluate(
         baseline: BaselineSnapshot,
-        isRecoveryModeActive: Boolean
+        isRecoveryModeActive: Boolean,
+        isLutealPhase: Boolean = false
     ): HealthRadarResult {
+        // In the luteal phase, resting HR naturally rises ~2-3 bpm and HRV dips slightly;
+        // widening z-score thresholds prevents false illness alerts.
+        val rhrWarn = if (isLutealPhase) 1.85 else 1.0
+        val rhrSevere = if (isLutealPhase) 2.35 else 1.5
+        val hrvWarn = if (isLutealPhase) -1.5 else -1.0
+        val hrvSevere = if (isLutealPhase) -2.0 else -1.5
+
         val checks = listOf(
-            checkLowerIsWorse(baseline.hrv, warnThresholdZ = -1.0, severeThresholdZ = -1.5),
-            checkHigherIsWorse(baseline.rhr, warnThresholdZ = 1.0, severeThresholdZ = 1.5),
+            checkLowerIsWorse(baseline.hrv, warnThresholdZ = hrvWarn, severeThresholdZ = hrvSevere),
+            checkHigherIsWorse(baseline.rhr, warnThresholdZ = rhrWarn, severeThresholdZ = rhrSevere),
             checkHigherIsWorse(baseline.respirationRate, warnThresholdZ = 1.1, severeThresholdZ = 1.6),
             checkHigherIsWorse(baseline.nightStress, warnThresholdZ = 1.1, severeThresholdZ = 1.7),
             checkLowerIsWorse(baseline.spo2, warnThresholdZ = -1.3, severeThresholdZ = -2.0)

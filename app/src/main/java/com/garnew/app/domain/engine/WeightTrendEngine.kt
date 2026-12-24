@@ -1,0 +1,58 @@
+package com.garnew.app.domain.engine
+
+import com.garnew.app.domain.model.BodyMetric
+import com.garnew.app.domain.model.WeightTrendPoint
+import com.garnew.app.domain.model.WeightTrendResult
+import java.time.temporal.ChronoUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.roundToInt
+
+/**
+ * Happy Scale / Libra-style exponential moving average (7-day EMA) weight trend engine.
+ * Smooths out daily water-retention fluctuations and calculates the weekly rate of change (kg/week).
+ */
+@Singleton
+class WeightTrendEngine @Inject constructor() {
+
+    fun compute(metrics: List<BodyMetric>): WeightTrendResult? {
+        if (metrics.isEmpty()) return null
+        val sorted = metrics.sortedBy { it.date }
+        val alpha = 2.0 / (7.0 + 1.0) // 7-day EMA smoothing factor = 0.25
+
+        var ema = sorted.first().weightKg
+        val points = sorted.map { m ->
+            ema = alpha * m.weightKg + (1.0 - alpha) * ema
+            WeightTrendPoint(
+                date = m.date,
+                rawKg = round1(m.weightKg),
+                trendKg = round2(ema)
+            )
+        }
+
+        val latest = points.last()
+        val refPoint = points.lastOrNull {
+            ChronoUnit.DAYS.between(it.date, latest.date) >= 7L
+        } ?: points.first()
+
+        val daysSpan = ChronoUnit.DAYS.between(refPoint.date, latest.date).coerceAtLeast(1L)
+        val weeklyRate = if (points.size >= 2) {
+            round2(((latest.trendKg - refPoint.trendKg) / daysSpan.toDouble()) * 7.0)
+        } else {
+            0.0
+        }
+
+        val lastMetric = sorted.last()
+        return WeightTrendResult(
+            latestRawKg = latest.rawKg,
+            latestTrendKg = round1(latest.trendKg),
+            weeklyRateKg = weeklyRate,
+            latestBodyFatPct = lastMetric.bodyFatPct,
+            latestMuscleMassKg = lastMetric.muscleMassKg,
+            points = points
+        )
+    }
+
+    private fun round1(v: Double): Double = (v * 10.0).roundToInt() / 10.0
+    private fun round2(v: Double): Double = (v * 100.0).roundToInt() / 100.0
+}

@@ -4,17 +4,30 @@ import android.content.Context
 import android.net.Uri
 import com.garnew.app.R
 import com.garnew.app.data.local.dao.ActivityDao
+import com.garnew.app.data.local.dao.BodyMetricDao
+import com.garnew.app.data.local.dao.CaffeineDao
 import com.garnew.app.data.local.dao.CustomTagDao
+import com.garnew.app.data.local.dao.CycleDao
 import com.garnew.app.data.local.dao.DailyMetricDao
 import com.garnew.app.data.local.dao.GearDao
+import com.garnew.app.data.local.dao.HydrationDao
 import com.garnew.app.data.local.dao.IllnessEpisodeDao
 import com.garnew.app.data.local.dao.JournalDao
+import com.garnew.app.data.local.dao.PainLogDao
+import com.garnew.app.data.local.dao.SupplementDao
 import com.garnew.app.data.local.entity.ActivityEntity
+import com.garnew.app.data.local.entity.BodyMetricEntity
+import com.garnew.app.data.local.entity.CaffeineLogEntity
 import com.garnew.app.data.local.entity.CustomTagEntity
+import com.garnew.app.data.local.entity.CycleLogEntity
 import com.garnew.app.data.local.entity.DailyMetricEntity
 import com.garnew.app.data.local.entity.GearEntity
+import com.garnew.app.data.local.entity.HydrationLogEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
+import com.garnew.app.data.local.entity.PainLogEntity
+import com.garnew.app.data.local.entity.SupplementEntity
+import com.garnew.app.data.local.entity.SupplementIntakeEntity
 import com.garnew.app.data.preferences.UserPreferencesRepository
 import com.garnew.app.data.text.AndroidGarnewTextProvider
 import com.garnew.app.domain.model.AppLanguage
@@ -34,12 +47,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Pretty-printed, versioned JSON backup (`schemaVersion = 1`) via Android SAF.
+ * Pretty-printed, versioned JSON backup (`schemaVersion = 2`, backward-compatible with `v1`) via Android SAF.
  * SECURITY: Never exports the encrypted Garmin Personal API key in plain text.
  */
 @Serializable
 data class GarnewBackupPayload(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val exportedAtIso: String,
     val profileBirthDateIso: String,
     val profileGender: String,
@@ -52,6 +65,10 @@ data class GarnewBackupPayload(
     val hrMaxBpm: Int = 188,
     val hrLthrBpm: Int = 170,
     val hrCustomUpperBounds: List<Int> = emptyList(),
+    val waterBaseGoalMl: Int = 2200,
+    val caffeineHalfLifeHours: Double = 5.0,
+    val cycleTrackingEnabled: Boolean = false,
+    val cycleTypicalLengthDays: Int = 28,
     val supportPromptDismissedForever: Boolean = false,
     val supportPromptShownCount: Int = 0,
     val lastSupportPromptEpochMs: Long = 0L,
@@ -60,7 +77,14 @@ data class GarnewBackupPayload(
     val journalEntries: List<BackupJournalEntry>,
     val customTags: List<BackupCustomTag>,
     val illnessEpisodes: List<BackupIllnessEpisode>,
-    val gearItems: List<BackupGearItem> = emptyList()
+    val gearItems: List<BackupGearItem> = emptyList(),
+    val bodyMetrics: List<BackupBodyMetric> = emptyList(),
+    val hydrationLogs: List<BackupHydrationLog> = emptyList(),
+    val caffeineLogs: List<BackupCaffeineLog> = emptyList(),
+    val cycleLogs: List<BackupCycleLog> = emptyList(),
+    val supplements: List<BackupSupplement> = emptyList(),
+    val supplementIntakes: List<BackupSupplementIntake> = emptyList(),
+    val painLogs: List<BackupPainLog> = emptyList()
 )
 
 @Serializable
@@ -155,6 +179,72 @@ data class BackupIllnessEpisode(
     val isActive: Boolean
 )
 
+@Serializable
+data class BackupBodyMetric(
+    val dateIso: String,
+    val weightKg: Double,
+    val bodyFatPct: Double? = null,
+    val muscleMassKg: Double? = null,
+    val systolicMmHg: Int? = null,
+    val diastolicMmHg: Int? = null,
+    val source: String = "MANUAL"
+)
+
+@Serializable
+data class BackupHydrationLog(
+    val dateIso: String,
+    val timestampEpochMs: Long,
+    val amountMl: Int,
+    val source: String = "MANUAL"
+)
+
+@Serializable
+data class BackupCaffeineLog(
+    val dateIso: String,
+    val timestampEpochMs: Long,
+    val amountMg: Int,
+    val label: String
+)
+
+@Serializable
+data class BackupCycleLog(
+    val dateIso: String,
+    val isPeriodDay: Boolean = true,
+    val flowLevel: Int = 2,
+    val note: String = ""
+)
+
+@Serializable
+data class BackupSupplement(
+    val id: String,
+    val name: String,
+    val dosage: String = "",
+    val timeOfDay: String = "EVENING",
+    val reminderEnabled: Boolean = false,
+    val reminderHour: Int = 20,
+    val reminderMinute: Int = 0,
+    val isArchived: Boolean = false
+)
+
+@Serializable
+data class BackupSupplementIntake(
+    val id: String,
+    val dateIso: String,
+    val supplementId: String,
+    val taken: Boolean = true,
+    val takenAtEpochMs: Long = 0L
+)
+
+@Serializable
+data class BackupPainLog(
+    val dateIso: String,
+    val region: String,
+    val severity: Int,
+    val activityId: String? = null,
+    val gearId: String? = null,
+    val note: String = ""
+)
+
 @Singleton
 class BackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -164,6 +254,12 @@ class BackupManager @Inject constructor(
     private val customTagDao: CustomTagDao,
     private val illnessEpisodeDao: IllnessEpisodeDao,
     private val gearDao: GearDao,
+    private val bodyMetricDao: BodyMetricDao,
+    private val hydrationDao: HydrationDao,
+    private val caffeineDao: CaffeineDao,
+    private val cycleDao: CycleDao,
+    private val supplementDao: SupplementDao,
+    private val painLogDao: PainLogDao,
     private val preferencesRepository: UserPreferencesRepository,
     private val text: AndroidGarnewTextProvider,
     private val json: Json
@@ -171,7 +267,7 @@ class BackupManager @Inject constructor(
     suspend fun exportToUri(uri: Uri): Result<String> = runCatching {
         val prefs = preferencesRepository.getSnapshot()
         val payload = GarnewBackupPayload(
-            schemaVersion = 1,
+            schemaVersion = 2,
             exportedAtIso = Instant.now().toString(),
             profileBirthDateIso = prefs.profile.birthDate.toString(),
             profileGender = prefs.profile.gender.name,
@@ -184,6 +280,10 @@ class BackupManager @Inject constructor(
             hrMaxBpm = prefs.hrZoneConfig.maxHr,
             hrLthrBpm = prefs.hrZoneConfig.lthr,
             hrCustomUpperBounds = prefs.hrZoneConfig.customUpperBounds,
+            waterBaseGoalMl = prefs.waterBaseGoalMl,
+            caffeineHalfLifeHours = prefs.caffeineHalfLifeHours,
+            cycleTrackingEnabled = prefs.cycleTrackingEnabled,
+            cycleTypicalLengthDays = prefs.cycleTypicalLengthDays,
             supportPromptDismissedForever = prefs.supportPromptDismissedForever,
             supportPromptShownCount = prefs.supportPromptShownCount,
             lastSupportPromptEpochMs = prefs.lastSupportPromptEpochMs,
@@ -278,6 +378,27 @@ class BackupManager @Inject constructor(
                     initialDistanceKm = it.initialDistanceKm,
                     isArchived = it.isArchived
                 )
+            },
+            bodyMetrics = bodyMetricDao.getAll().map {
+                BackupBodyMetric(it.dateIso, it.weightKg, it.bodyFatPct, it.muscleMassKg, it.systolicMmHg, it.diastolicMmHg, it.source)
+            },
+            hydrationLogs = hydrationDao.getAll().map {
+                BackupHydrationLog(it.dateIso, it.timestampEpochMs, it.amountMl, it.source)
+            },
+            caffeineLogs = caffeineDao.getAll().map {
+                BackupCaffeineLog(it.dateIso, it.timestampEpochMs, it.amountMg, it.label)
+            },
+            cycleLogs = if (prefs.cycleTrackingEnabled) {
+                cycleDao.getAll().map { BackupCycleLog(it.dateIso, it.isPeriodDay, it.flowLevel, it.note) }
+            } else emptyList(),
+            supplements = supplementDao.getAll().map {
+                BackupSupplement(it.id, it.name, it.dosage, it.timeOfDay, it.reminderEnabled, it.reminderHour, it.reminderMinute, it.isArchived)
+            },
+            supplementIntakes = supplementDao.getAllIntakes().map {
+                BackupSupplementIntake(it.id, it.dateIso, it.supplementId, it.taken, it.takenAtEpochMs)
+            },
+            painLogs = painLogDao.getAll().map {
+                BackupPainLog(it.dateIso, it.region, it.severity, it.activityId, it.gearId, it.note)
             }
         )
 
@@ -326,6 +447,12 @@ class BackupManager @Inject constructor(
             shownCount = payload.supportPromptShownCount,
             lastShownEpochMs = payload.lastSupportPromptEpochMs
         )
+        preferencesRepository.updateWellnessPreferences(
+            waterBaseGoalMl = payload.waterBaseGoalMl,
+            caffeineHalfLifeHours = payload.caffeineHalfLifeHours,
+            cycleTrackingEnabled = payload.cycleTrackingEnabled,
+            cycleTypicalLengthDays = payload.cycleTypicalLengthDays
+        )
 
         dailyMetricDao.clearAll()
         activityDao.clearAll()
@@ -333,6 +460,13 @@ class BackupManager @Inject constructor(
         customTagDao.clearAll()
         illnessEpisodeDao.clearAll()
         gearDao.clearAll()
+        bodyMetricDao.clearAll()
+        hydrationDao.clearAll()
+        caffeineDao.clearAll()
+        cycleDao.clearAll()
+        supplementDao.clearAllIntakes()
+        supplementDao.clearAll()
+        painLogDao.clearAll()
 
         dailyMetricDao.upsertAll(payload.dailyMetrics.map {
             DailyMetricEntity(
@@ -426,6 +560,27 @@ class BackupManager @Inject constructor(
                 isArchived = it.isArchived,
                 createdAtEpochMs = System.currentTimeMillis()
             )
+        })
+        bodyMetricDao.upsertAll(payload.bodyMetrics.map {
+            BodyMetricEntity(it.dateIso, it.weightKg, it.bodyFatPct, it.muscleMassKg, it.systolicMmHg, it.diastolicMmHg, it.source)
+        })
+        hydrationDao.insertAll(payload.hydrationLogs.map {
+            HydrationLogEntity(dateIso = it.dateIso, timestampEpochMs = it.timestampEpochMs, amountMl = it.amountMl, source = it.source)
+        })
+        caffeineDao.insertAll(payload.caffeineLogs.map {
+            CaffeineLogEntity(dateIso = it.dateIso, timestampEpochMs = it.timestampEpochMs, amountMg = it.amountMg, label = it.label)
+        })
+        cycleDao.upsertAll(payload.cycleLogs.map {
+            CycleLogEntity(it.dateIso, it.isPeriodDay, it.flowLevel, it.note)
+        })
+        supplementDao.upsertAll(payload.supplements.map {
+            SupplementEntity(it.id, it.name, it.dosage, it.timeOfDay, it.reminderEnabled, it.reminderHour, it.reminderMinute, it.isArchived)
+        })
+        supplementDao.upsertIntakes(payload.supplementIntakes.map {
+            SupplementIntakeEntity(it.id, it.dateIso, it.supplementId, it.taken, it.takenAtEpochMs)
+        })
+        painLogDao.insertAll(payload.painLogs.map {
+            PainLogEntity(dateIso = it.dateIso, region = it.region, severity = it.severity, activityId = it.activityId, gearId = it.gearId, note = it.note)
         })
 
         val activeEpisode = payload.illnessEpisodes.any { it.isActive }

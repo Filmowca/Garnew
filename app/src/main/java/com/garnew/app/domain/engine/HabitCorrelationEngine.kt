@@ -34,7 +34,9 @@ class HabitCorrelationEngine @Inject constructor(
         metrics: List<DailyMetric>,
         journalEntries: List<JournalEntry>,
         availableTags: List<CustomTag>,
-        sleepGoalHours: Double = 7.5
+        sleepGoalHours: Double = 7.5,
+        syntheticDailyHabits: Map<LocalDate, Set<String>> = emptyMap(),
+        syntheticLabels: Map<String, String> = emptyMap()
     ): HabitAnalysisResult {
         if (metrics.size < 6) {
             return HabitAnalysisResult(emptyList(), emptyList(), emptyList())
@@ -74,16 +76,21 @@ class HabitCorrelationEngine @Inject constructor(
             availableTags
                 .filter { it.category == TagCategory.HABIT && !it.isHidden }
                 .map { if (it.isDefault) CanonicalTags.canonicalize(it.id) else CanonicalTags.canonicalize(it.label) } +
-                normalizedJournals.flatMap { it.habits }
+                normalizedJournals.flatMap { it.habits } +
+                syntheticDailyHabits.values.flatten()
             ).distinct()
 
         val correlations = mutableListOf<HabitCorrelation>()
         val pending = mutableListOf<PendingHabitProgress>()
 
         for (tagKey in habitTagKeys) {
-            val displayLabel = text.resolveTagLabel(tagKey)
-            val withTag = validPairs.filter { (d, _) -> tagKey in journalByDate[d]?.habits.orEmpty() }
-            val withoutTag = validPairs.filter { (d, _) -> tagKey !in journalByDate[d]?.habits.orEmpty() }
+            val displayLabel = syntheticLabels[tagKey] ?: text.resolveTagLabel(tagKey)
+            val withTag = validPairs.filter { (d, _) ->
+                tagKey in journalByDate[d]?.habits.orEmpty() || tagKey in syntheticDailyHabits[d].orEmpty()
+            }
+            val withoutTag = validPairs.filter { (d, _) ->
+                tagKey !in journalByDate[d]?.habits.orEmpty() && tagKey !in syntheticDailyHabits[d].orEmpty()
+            }
 
             if (withTag.size >= MIN_SAMPLE_DAYS && withoutTag.size >= MIN_SAMPLE_DAYS) {
                 val withMetrics = withTag.map { it.second }

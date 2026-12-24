@@ -33,11 +33,13 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -84,9 +86,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.health.connect.client.PermissionController
 import com.garnew.app.BuildConfig
 import com.garnew.app.R
 import com.garnew.app.config.SupportLinks
+import com.garnew.app.data.source.HealthConnectAvailability
+import com.garnew.app.data.source.HealthConnectDataSource
 import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.DataSourceMode
@@ -481,6 +486,7 @@ fun ProfileSettingsScreen(
     state: GarnewUiState,
     onUpdateProfile: (LocalDate, Gender, Double) -> Unit,
     onUpdateHrZoneConfig: (HrZoneConfig) -> Unit,
+    onUpdateWellnessPrefs: (waterBaseGoalMl: Int?, caffeineHalfLifeHours: Double?, cycleTrackingEnabled: Boolean?, cycleTypicalLengthDays: Int?) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val prefs = state.preferences
@@ -492,6 +498,9 @@ fun ProfileSettingsScreen(
     var hrMethod by remember(prefs.hrZoneConfig.method) { mutableStateOf(prefs.hrZoneConfig.method) }
     var maxHrText by remember(prefs.hrZoneConfig.maxHr) { mutableStateOf(prefs.hrZoneConfig.maxHr.toString()) }
     var lthrText by remember(prefs.hrZoneConfig.lthr) { mutableStateOf(prefs.hrZoneConfig.lthr.toString()) }
+    var waterGoalMl by remember(prefs.waterBaseGoalMl) { mutableIntStateOf(prefs.waterBaseGoalMl) }
+    var cafHalfLife by remember(prefs.caffeineHalfLifeHours) { mutableDoubleStateOf(prefs.caffeineHalfLifeHours) }
+    var cycleEnabled by remember(prefs.cycleTrackingEnabled) { mutableStateOf(prefs.cycleTrackingEnabled) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -631,6 +640,62 @@ fun ProfileSettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(stringResource(R.string.profile_save_btn))
+                }
+            }
+        }
+
+        // Hydration Goal, Caffeine Half-life & Optional Offline Cycle Tracking (Opt-In)
+        item {
+            GarnewCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(stringResource(R.string.water_goal_label), style = MaterialTheme.typography.titleSmall)
+                    Text("$waterGoalMl ml", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                }
+                Slider(
+                    value = waterGoalMl.toFloat(),
+                    onValueChange = { waterGoalMl = ((it / 100f).roundToInt() * 100).coerceIn(1200, 4500) },
+                    onValueChangeFinished = { onUpdateWellnessPrefs(waterGoalMl, null, null, null) },
+                    valueRange = 1200f..4500f
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.caffeine_half_life_label, cafHalfLife),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = cafHalfLife.toFloat(),
+                    onValueChange = { cafHalfLife = (it * 2f).roundToInt() / 2.0 },
+                    onValueChangeFinished = { onUpdateWellnessPrefs(null, cafHalfLife, null, null) },
+                    valueRange = 4.0f..6.0f,
+                    steps = 3
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.cycle_opt_in_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = stringResource(R.string.cycle_opt_in_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = cycleEnabled,
+                        onCheckedChange = {
+                            cycleEnabled = it
+                            onUpdateWellnessPrefs(null, null, it, null)
+                        }
+                    )
                 }
             }
         }
@@ -875,6 +940,8 @@ fun DataSourceSettingsScreen(
     onTestAndSyncApi: () -> Unit,
     onRegenerateDemo: () -> Unit,
     onImportActivityFile: (Uri) -> Unit,
+    onHealthConnectPermissionsResult: () -> Unit = {},
+    onSyncHealthConnect: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val prefs = state.preferences
@@ -884,6 +951,11 @@ fun DataSourceSettingsScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) onImportActivityFile(uri)
+    }
+    val hcPermissionLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) { _ ->
+        onHealthConnectPermissionsResult()
     }
 
     LazyColumn(
@@ -1018,6 +1090,59 @@ fun DataSourceSettingsScreen(
                 )
             }
         }
+
+        // Optional Android Health Connect Card (Read-Only, Opt-In)
+        item {
+            GarnewCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.hc_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.hc_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                when (state.healthConnectAvailability) {
+                    HealthConnectAvailability.AVAILABLE -> {
+                        Text(
+                            text = if (state.healthConnectConnected) stringResource(R.string.hc_status_connected)
+                            else stringResource(R.string.hc_status_disconnected),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            FilledTonalButton(
+                                onClick = {
+                                    runCatching { hcPermissionLauncher.launch(HealthConnectDataSource.READ_PERMISSIONS) }
+                                },
+                                shape = CircleShape,
+                                modifier = Modifier.weight(1f)
+                            ) { Text(stringResource(R.string.hc_connect_btn)) }
+                            if (state.healthConnectConnected) {
+                                Button(
+                                    onClick = onSyncHealthConnect,
+                                    enabled = !state.isSyncing,
+                                    shape = CircleShape,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text(stringResource(R.string.hc_sync_btn)) }
+                            }
+                        }
+                    }
+                    else -> {
+                        Text(
+                            text = stringResource(R.string.hc_status_unavailable),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1029,6 +1154,8 @@ fun BackupAndUpdatesSettingsScreen(
     state: GarnewUiState,
     onExportBackup: (Uri) -> Unit,
     onImportBackup: (Uri) -> Unit,
+    onExportPdf: (uri: Uri, periodDays: Int, excludeWeight: Boolean, excludeCycle: Boolean) -> Unit = { _, _, _, _ -> },
+    onSharePdf: (periodDays: Int, excludeWeight: Boolean, excludeCycle: Boolean) -> Unit = { _, _, _ -> },
     onCheckForUpdate: () -> Unit,
     onDownloadAndInstallUpdate: () -> Unit,
     onOpenInstallPermissionSettings: () -> Unit,
@@ -1041,6 +1168,10 @@ fun BackupAndUpdatesSettingsScreen(
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) onImportBackup(uri) }
+
+    val pdfExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri -> if (uri != null) onExportPdf(uri, 30, false, true) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -1106,6 +1237,36 @@ fun BackupAndUpdatesSettingsScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.backup_import_btn))
                     }
+                }
+            }
+        }
+
+        // Health Summary A4 PDF Export Card
+        item {
+            GarnewCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.pdf_export_title), style = MaterialTheme.typography.titleMedium)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.pdf_export_sub),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    FilledTonalButton(
+                        onClick = { pdfExportLauncher.launch("garnew-health-summary-${LocalDate.now()}.pdf") },
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f)
+                    ) { Text(stringResource(R.string.pdf_export_btn)) }
+                    OutlinedButton(
+                        onClick = { onSharePdf(30, false, true) },
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f)
+                    ) { Text(stringResource(R.string.pdf_share_btn)) }
                 }
             }
         }

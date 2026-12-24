@@ -58,4 +58,11 @@
 -keep class com.garnew.app.widget.** { *; }
 -keep class * extends androidx.glance.appwidget.GlanceAppWidget { *; }
 -keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { *; }
 -dontwarn androidx.glance.**
+
+# --- Quick Settings Tiles & Android Health Connect ---
+-keep class com.garnew.app.tile.** { *; }
+-keep class com.garnew.app.HealthConnectRationaleActivity { *; }
+-keep,includedescriptorclasses class com.garnew.app.domain.model.**$$serializer { *; }
+-dontwarn androidx.health.connect.**

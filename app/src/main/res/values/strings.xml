@@ -709,4 +709,150 @@
     <string name="notif_rpe_hard">Hard</string>
     <string name="notif_gear_title">Gear alert: %1$s</string>
     <string name="notif_gear_body">Reached %1$d / %2$d km — check wear soon.</string>
+
+    <!-- v1.1.0: Health Connect -->
+    <string name="hc_title">Android Health Connect</string>
+    <string name="hc_subtitle">Read-only sync for weight, sleep, HRV, steps, hydration &amp; workouts.</string>
+    <string name="hc_status_connected">Connected (read-only)</string>
+    <string name="hc_status_disconnected">Optional — not connected</string>
+    <string name="hc_status_unavailable">Health Connect is not installed on this device.</string>
+    <string name="hc_connect_btn">Connect Health Connect</string>
+    <string name="hc_sync_btn">Sync Health Connect now</string>
+    <string name="hc_synced_msg">Health Connect synced (%1$d days, %2$d weight logs).</string>
+    <string name="hc_rationale_title">Health Connect Privacy</string>
+    <string name="hc_rationale_body">Garnew reads selected Health Connect records strictly locally on your phone to compute trends, baselines, and wellness summaries. Zero data is sent to any external server, ad network, or AI.</string>
+
+    <!-- v1.1.0: Weight & Body Composition -->
+    <string name="weight_title">Weight trend</string>
+    <string name="weight_trend_caption">7-day smoothed trend</string>
+    <string name="weight_rate_format">%1$s kg/wk</string>
+    <string name="weight_add_title">Log weight</string>
+    <string name="weight_kg_label">Weight (kg)</string>
+    <string name="weight_fat_label">Body fat %% (optional)</string>
+    <string name="weight_saved_msg">Weight logged.</string>
+    <string name="weight_raw_format">Raw: %1$.1f kg</string>
+
+    <!-- v1.1.0: Hydration & Caffeine -->
+    <string name="water_title">Hydration</string>
+    <string name="water_progress_format">%1$d / %2$d ml</string>
+    <string name="water_plus_250">+250 ml</string>
+    <string name="water_bonus_format">+%1$d ml workout</string>
+    <string name="water_added_msg">+250 ml logged.</string>
+    <string name="water_goal_label">Base water goal (ml)</string>
+    <string name="caffeine_title">Caffeine decay</string>
+    <string name="caffeine_now_format">%1$d mg now</string>
+    <string name="caffeine_bedtime_format">%1$d mg at bedtime</string>
+    <string name="caffeine_half_life_label">Caffeine half-life (%1$.1f h)</string>
+    <string name="caffeine_espresso">Espresso (75 mg)</string>
+    <string name="caffeine_coffee">Coffee (120 mg)</string>
+    <string name="caffeine_tea">Tea (45 mg)</string>
+    <string name="caffeine_energy">Energy (80 mg)</string>
+    <string name="caffeine_logged_msg">+%1$d mg caffeine logged.</string>
+    <string name="tag_habit_late_caffeine">High bedtime caffeine</string>
+    <string name="tag_habit_breathing">Breathing session</string>
+
+    <!-- v1.1.0: Circadian, Chronotype & Energy Window -->
+    <string name="circadian_title">Energy window</string>
+    <string name="chronotype_lark">Early Lark</string>
+    <string name="chronotype_balanced">Balanced</string>
+    <string name="chronotype_owl">Night Owl</string>
+    <string name="social_jetlag_format">Social jetlag: %1$d min</string>
+    <string name="energy_peak_label">Focus peak</string>
+    <string name="energy_dip_label">Afternoon dip</string>
+    <string name="energy_winddown_label">Wind-down</string>
+    <string name="circadian_detail_body">Weekday mid-sleep: %1$s • Weekend mid-sleep: %2$s. Keeping weekend sleep within 30 min reduces circadian fatigue.</string>
+
+    <!-- v1.1.0: Optional Offline Cycle Tracking -->
+    <string name="cycle_title">Cycle tracking</string>
+    <string name="cycle_opt_in_title">Enable Cycle Tracking (100% offline)</string>
+    <string name="cycle_opt_in_sub">Off by default. Stored locally only, covered by Privacy Mode, adjusts Health Radar luteal baseline.</string>
+    <string name="cycle_day_format">Day %1$d</string>
+    <string name="cycle_phase_menstrual">Menstrual phase</string>
+    <string name="cycle_phase_follicular">Follicular phase</string>
+    <string name="cycle_phase_ovulatory">Ovulatory phase</string>
+    <string name="cycle_phase_luteal">Luteal phase</string>
+    <string name="cycle_luteal_radar_note">Luteal phase active — RHR &amp; HRV tolerances gently adjusted to prevent false alerts.</string>
+    <string name="cycle_next_format">Next in %1$d d</string>
+    <string name="cycle_log_period_btn">Log period day</string>
+    <string name="cycle_logged_msg">Period day updated.</string>
+
+    <!-- v1.1.0: Garnew Wrapped -->
+    <string name="wrapped_banner_title">Garnew Wrapped ready</string>
+    <string name="wrapped_banner_sub">Tap to replay your visual recap</string>
+    <string name="wrapped_weekly">7 Days</string>
+    <string name="wrapped_monthly">30 Days</string>
+    <string name="wrapped_slide_rhythm">Your rhythm</string>
+    <string name="wrapped_slide_age">Fitness Age</string>
+    <string name="wrapped_slide_sport">Sport &amp; effort</string>
+    <string name="wrapped_slide_habit">Best night &amp; habit</string>
+    <string name="wrapped_slide_final">Your Garnew Card</string>
+    <string name="wrapped_best_day_format">Best day: %1$s</string>
+    <string name="wrapped_active_days_format">%1$d active days</string>
+    <string name="wrapped_best_sleep_format">Best night: %1$s</string>
+
+    <!-- v1.1.0: Breathing Exercise -->
+    <string name="breathe_title">Breathe</string>
+    <string name="breathe_box">Box 4-4-4-4</string>
+    <string name="breathe_sleep">Sleep 4-7-8</string>
+    <string name="breathe_reset">Reset 4-6</string>
+    <string name="breathe_phase_inhale">Inhale</string>
+    <string name="breathe_phase_hold">Hold</string>
+    <string name="breathe_phase_exhale">Exhale</string>
+    <string name="breathe_start">Start</string>
+    <string name="breathe_pause">Pause</string>
+    <string name="breathe_done_msg">Breathing session logged in your Journal.</string>
+    <string name="breathe_quick_chip">2-min Breathe</string>
+
+    <!-- v1.1.0: Health Summary PDF Export -->
+    <string name="pdf_export_title">Health Summary PDF</string>
+    <string name="pdf_export_sub">Clean 1-page A4 report for personal review or sharing with a doctor.</string>
+    <string name="pdf_export_btn">Export PDF (A4)</string>
+    <string name="pdf_share_btn">Share PDF</string>
+    <string name="pdf_exclude_weight">Exclude weight</string>
+    <string name="pdf_exclude_cycle">Exclude cycle</string>
+    <string name="pdf_exported_msg">PDF report exported.</string>
+    <string name="pdf_error_msg">Could not create PDF report.</string>
+
+    <!-- v1.1.0: Supplements -->
+    <string name="supplements_title">Supplements</string>
+    <string name="supplement_add_btn">Add supplement</string>
+    <string name="supplement_name_label">Supplement name</string>
+    <string name="supplement_dosage_label">Dosage (e.g. 400 mg)</string>
+    <string name="supp_time_morning">Morning</string>
+    <string name="supp_time_noon">Noon</string>
+    <string name="supp_time_evening">Evening</string>
+    <string name="demo_supp_magnesium">Magnesium</string>
+    <string name="demo_supp_vitd3">Vitamin D3</string>
+    <string name="demo_supp_creatine">Creatine</string>
+    <string name="notif_channel_supp_name">Supplements</string>
+    <string name="notif_channel_supp_desc">Quiet supplement reminders with one-tap watch check-off.</string>
+    <string name="notif_supp_action_taken">Mark taken</string>
+
+    <!-- v1.1.0: Body Pain Map -->
+    <string name="pain_map_title">Body Pain Map</string>
+    <string name="pain_map_btn">Body Map</string>
+    <string name="pain_front">Front</string>
+    <string name="pain_back">Back</string>
+    <string name="pain_mild">Mild</string>
+    <string name="pain_moderate">Moderate</string>
+    <string name="pain_severe">Strong</string>
+    <string name="pain_saved_msg">Body area logged.</string>
+    <string name="pain_region_neck">Neck</string>
+    <string name="pain_region_shoulders">Shoulders</string>
+    <string name="pain_region_upper_back">Upper back</string>
+    <string name="pain_region_lower_back">Lower back</string>
+    <string name="pain_region_hips">Hips</string>
+    <string name="pain_region_thighs">Thighs</string>
+    <string name="pain_region_knees">Knees</string>
+    <string name="pain_region_calves">Calves</string>
+    <string name="pain_region_ankles">Ankles / Feet</string>
+    <string name="pain_warning_format">%1$s recurred %2$dx (30d) after %3$s</string>
+
+    <!-- v1.1.0: Quick Settings Tiles & Glance Widgets -->
+    <string name="tile_water_label">Garnew: +250 ml</string>
+    <string name="tile_breathe_label">Garnew: Breathe</string>
+    <string name="tile_privacy_label">Garnew: Privacy</string>
+    <string name="widget_mini_name">Garnew Readiness Ring (2×2)</string>
+    <string name="widget_actions_name">Garnew Quick Actions (4×1)</string>
+    <string name="widget_checkin_btn">Check-in</string>
 </resources>

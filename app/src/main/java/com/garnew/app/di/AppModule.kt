@@ -5,11 +5,17 @@ import androidx.room.Room
 import com.garnew.app.BuildConfig
 import com.garnew.app.data.local.GarnewDatabase
 import com.garnew.app.data.local.dao.ActivityDao
+import com.garnew.app.data.local.dao.BodyMetricDao
+import com.garnew.app.data.local.dao.CaffeineDao
 import com.garnew.app.data.local.dao.CustomTagDao
+import com.garnew.app.data.local.dao.CycleDao
 import com.garnew.app.data.local.dao.DailyMetricDao
 import com.garnew.app.data.local.dao.GearDao
+import com.garnew.app.data.local.dao.HydrationDao
 import com.garnew.app.data.local.dao.IllnessEpisodeDao
 import com.garnew.app.data.local.dao.JournalDao
+import com.garnew.app.data.local.dao.PainLogDao
+import com.garnew.app.data.local.dao.SupplementDao
 import com.garnew.app.data.remote.GarminPersonalApiService
 import com.garnew.app.data.text.AndroidGarnewTextProvider
 import com.garnew.app.domain.text.GarnewTextProvider
@@ -51,7 +57,10 @@ object AppModule {
             context,
             GarnewDatabase::class.java,
             "garnew_wellness.db"
-        ).fallbackToDestructiveMigration().build()
+        )
+            .addMigrations(GarnewDatabase.MIGRATION_2_3)
+            .fallbackToDestructiveMigration()
+            .build()
 
     @Provides
     fun provideDailyMetricDao(db: GarnewDatabase): DailyMetricDao = db.dailyMetricDao()
@@ -70,6 +79,24 @@ object AppModule {
 
     @Provides
     fun provideGearDao(db: GarnewDatabase): GearDao = db.gearDao()
+
+    @Provides
+    fun provideBodyMetricDao(db: GarnewDatabase): BodyMetricDao = db.bodyMetricDao()
+
+    @Provides
+    fun provideHydrationDao(db: GarnewDatabase): HydrationDao = db.hydrationDao()
+
+    @Provides
+    fun provideCaffeineDao(db: GarnewDatabase): CaffeineDao = db.caffeineDao()
+
+    @Provides
+    fun provideCycleDao(db: GarnewDatabase): CycleDao = db.cycleDao()
+
+    @Provides
+    fun provideSupplementDao(db: GarnewDatabase): SupplementDao = db.supplementDao()
+
+    @Provides
+    fun providePainLogDao(db: GarnewDatabase): PainLogDao = db.painLogDao()
 
     @Provides
     @Singleton

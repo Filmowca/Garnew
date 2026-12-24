@@ -48,6 +48,7 @@ import com.garnew.app.ui.screens.AboutSettingsScreen
 import com.garnew.app.ui.screens.ActivityDetailScreen
 import com.garnew.app.ui.screens.AppearanceSettingsScreen
 import com.garnew.app.ui.screens.BackupAndUpdatesSettingsScreen
+import com.garnew.app.ui.screens.BreathingExerciseScreen
 import com.garnew.app.ui.screens.DataSourceSettingsScreen
 import com.garnew.app.ui.screens.GearTrackerScreen
 import com.garnew.app.ui.screens.HealthScreen
@@ -60,6 +61,7 @@ import com.garnew.app.ui.screens.SettingsSection
 import com.garnew.app.ui.screens.SportScreen
 import com.garnew.app.ui.screens.TagsSettingsScreen
 import com.garnew.app.ui.screens.TodayScreen
+import com.garnew.app.ui.screens.WrappedScreen
 import com.garnew.app.ui.viewmodel.GarnewViewModel
 
 enum class GarnewTab(
@@ -76,11 +78,14 @@ enum class GarnewTab(
 private const val SETTINGS_HUB_ROUTE = "settings"
 private const val ACTIVITY_DETAIL_ROUTE = "activity/{activityId}"
 private const val GEAR_TRACKER_ROUTE = "settings/gear"
+const val BREATHING_ROUTE = "breathing"
+const val WRAPPED_ROUTE = "wrapped"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GarnewAppRoot(
-    viewModel: GarnewViewModel = hiltViewModel()
+    viewModel: GarnewViewModel = hiltViewModel(),
+    initialExternalRoute: String? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -107,10 +112,21 @@ fun GarnewAppRoot(
         }
     }
 
+    LaunchedEffect(initialExternalRoute) {
+        if (!initialExternalRoute.isNullOrBlank()) {
+            navController.navigate(initialExternalRoute) {
+                launchSingleTop = true
+            }
+        }
+    }
+
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: GarnewTab.TODAY.route
     val isMainTab = GarnewTab.entries.any { it.route == currentRoute }
-    val hasOwnScaffold = currentRoute == ACTIVITY_DETAIL_ROUTE || currentRoute == GEAR_TRACKER_ROUTE
+    val hasOwnScaffold = currentRoute == ACTIVITY_DETAIL_ROUTE ||
+        currentRoute == GEAR_TRACKER_ROUTE ||
+        currentRoute == BREATHING_ROUTE ||
+        currentRoute == WRAPPED_ROUTE
 
     fun navigateToTab(tab: GarnewTab) {
         navController.navigate(tab.route) {
@@ -210,6 +226,10 @@ fun GarnewAppRoot(
                     state = state,
                     onSyncNow = viewModel::syncNow,
                     onToggleQuickHabit = viewModel::toggleTodayHabitQuick,
+                    onAddWater250 = viewModel::addWater250ml,
+                    onAddCaffeine = viewModel::addCaffeine,
+                    onOpenBreathing = { navController.navigate(BREATHING_ROUTE) },
+                    onOpenWrapped = { navController.navigate(WRAPPED_ROUTE) },
                     onOpenSport = { navigateToTab(GarnewTab.SPORT) },
                     onOpenHealth = { navigateToTab(GarnewTab.HEALTH) },
                     onOpenJournal = { navigateToTab(GarnewTab.JOURNAL) },
@@ -221,6 +241,7 @@ fun GarnewAppRoot(
                     trainingLoad = state.trainingLoad,
                     activities = state.activities,
                     gearStatuses = state.gearStatuses,
+                    recurringPainWarnings = state.recurringPainWarnings,
                     privacyModeEnabled = privacyEnabled,
                     resolveText = viewModel::resolveDynamicText,
                     compareActivities = viewModel::compareActivities,
@@ -237,6 +258,13 @@ fun GarnewAppRoot(
                     onQuickLogSymptoms = viewModel::quickLogSymptomsAndRecovery,
                     onSelectPeriodDays = viewModel::setTrendPeriodDays,
                     onShareFitnessAge = viewModel::shareFitnessAgeCard,
+                    onLogWeight = viewModel::logWeight,
+                    onTogglePeriodToday = viewModel::toggleTodayPeriodDay,
+                    onLogPain = { region, sev -> viewModel.logPain(region, sev) },
+                    onOpenBreathing = { navController.navigate(BREATHING_ROUTE) },
+                    onOpenWrapped = { navController.navigate(WRAPPED_ROUTE) },
+                    onExportPdf = viewModel::exportHealthPdf,
+                    onSharePdf = viewModel::shareHealthPdf,
                     onDialogOpenChange = { isChildDialogOpen = it }
                 )
             }
@@ -245,7 +273,29 @@ fun GarnewAppRoot(
                     state = state,
                     onSaveCheckInForDate = viewModel::saveCheckInForDate,
                     onAddCustomTag = viewModel::addCustomTag,
+                    onToggleSupplement = viewModel::toggleSupplementTaken,
+                    onAddSupplement = viewModel::addSupplement,
+                    onAddCaffeine = viewModel::addCaffeine,
+                    onTogglePeriodToday = viewModel::toggleTodayPeriodDay,
                     onDialogOpenChange = { isChildDialogOpen = it }
+                )
+            }
+            composable(BREATHING_ROUTE) {
+                BreathingExerciseScreen(
+                    onSessionCompleted = {
+                        viewModel.completeBreathingSession()
+                        navController.popBackStack()
+                    },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(WRAPPED_ROUTE) {
+                WrappedScreen(
+                    weekly = state.wrappedWeekly,
+                    monthly = state.wrappedMonthly,
+                    resolveText = viewModel::resolveDynamicText,
+                    onShareFitnessAgeCard = viewModel::shareFitnessAgeCard,
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(
@@ -263,6 +313,9 @@ fun GarnewAppRoot(
                     privacyModeEnabled = privacyEnabled,
                     resolveText = viewModel::resolveDynamicText,
                     onSaveRpe = viewModel::saveActivityRpe,
+                    onLogPain = { region, sev ->
+                        viewModel.logPain(region, sev, activityId = activity?.id, gearId = activity?.gearId)
+                    },
                     onShareCard = viewModel::shareWorkoutCard,
                     onBack = { navController.popBackStack() }
                 )
@@ -297,7 +350,8 @@ fun GarnewAppRoot(
                 ProfileSettingsScreen(
                     state = state,
                     onUpdateProfile = viewModel::updateProfile,
-                    onUpdateHrZoneConfig = viewModel::updateHrZoneConfig
+                    onUpdateHrZoneConfig = viewModel::updateHrZoneConfig,
+                    onUpdateWellnessPrefs = viewModel::updateWellnessPrefs
                 )
             }
             composable(SettingsSection.TAGS.route) {
@@ -322,7 +376,9 @@ fun GarnewAppRoot(
                     onSaveApiToken = viewModel::saveApiToken,
                     onTestAndSyncApi = viewModel::testAndSyncApi,
                     onRegenerateDemo = viewModel::regenerateDemoData,
-                    onImportActivityFile = viewModel::importActivityFile
+                    onImportActivityFile = viewModel::importActivityFile,
+                    onHealthConnectPermissionsResult = viewModel::onHealthConnectPermissionsResult,
+                    onSyncHealthConnect = viewModel::syncHealthConnectNow
                 )
             }
             composable(SettingsSection.BACKUP_UPDATES.route) {
@@ -330,6 +386,8 @@ fun GarnewAppRoot(
                     state = state,
                     onExportBackup = viewModel::exportBackup,
                     onImportBackup = viewModel::importBackup,
+                    onExportPdf = viewModel::exportHealthPdf,
+                    onSharePdf = viewModel::shareHealthPdf,
                     onCheckForUpdate = viewModel::checkForAppUpdate,
                     onDownloadAndInstallUpdate = viewModel::downloadAndInstallUpdate,
                     onOpenInstallPermissionSettings = {

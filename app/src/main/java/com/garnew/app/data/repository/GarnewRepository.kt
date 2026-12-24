@@ -4,35 +4,60 @@ import android.net.Uri
 import com.garnew.app.data.backup.BackupManager
 import com.garnew.app.data.importer.LocalActivityImporter
 import com.garnew.app.data.local.dao.ActivityDao
+import com.garnew.app.data.local.dao.BodyMetricDao
+import com.garnew.app.data.local.dao.CaffeineDao
 import com.garnew.app.data.local.dao.CustomTagDao
+import com.garnew.app.data.local.dao.CycleDao
 import com.garnew.app.data.local.dao.DailyMetricDao
 import com.garnew.app.data.local.dao.GearDao
+import com.garnew.app.data.local.dao.HydrationDao
 import com.garnew.app.data.local.dao.IllnessEpisodeDao
 import com.garnew.app.data.local.dao.JournalDao
+import com.garnew.app.data.local.dao.PainLogDao
+import com.garnew.app.data.local.dao.SupplementDao
 import com.garnew.app.data.local.encodeTags
+import com.garnew.app.data.local.entity.BodyMetricEntity
+import com.garnew.app.data.local.entity.CaffeineLogEntity
 import com.garnew.app.data.local.entity.CustomTagEntity
+import com.garnew.app.data.local.entity.CycleLogEntity
 import com.garnew.app.data.local.entity.GearEntity
+import com.garnew.app.data.local.entity.HydrationLogEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
+import com.garnew.app.data.local.entity.PainLogEntity
+import com.garnew.app.data.local.entity.SupplementEntity
+import com.garnew.app.data.local.entity.SupplementIntakeEntity
 import com.garnew.app.data.local.toDomain
 import com.garnew.app.data.preferences.UserPreferences
 import com.garnew.app.data.preferences.UserPreferencesRepository
 import com.garnew.app.data.source.DemoGarminDataSource
 import com.garnew.app.data.source.GarminDataSource
 import com.garnew.app.data.source.GarminPersonalApiDataSource
+import com.garnew.app.data.source.HealthConnectAvailability
+import com.garnew.app.data.source.HealthConnectDataSource
+import com.garnew.app.data.source.HealthConnectSyncSummary
 import com.garnew.app.domain.model.ActivityRecord
 import com.garnew.app.domain.model.AppLanguage
+import com.garnew.app.domain.model.BodyMetric
+import com.garnew.app.domain.model.BodyRegion
+import com.garnew.app.domain.model.CaffeineLog
 import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.ConnectionTestResult
 import com.garnew.app.domain.model.CustomTag
+import com.garnew.app.domain.model.CycleLog
 import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.GearCategory
 import com.garnew.app.domain.model.GearItem
 import com.garnew.app.domain.model.Gender
 import com.garnew.app.domain.model.HrZoneConfig
+import com.garnew.app.domain.model.HydrationLog
 import com.garnew.app.domain.model.IllnessEpisode
 import com.garnew.app.domain.model.JournalEntry
+import com.garnew.app.domain.model.PainLog
+import com.garnew.app.domain.model.SupplementIntake
+import com.garnew.app.domain.model.SupplementItem
+import com.garnew.app.domain.model.SupplementTimeOfDay
 import com.garnew.app.domain.model.SyncResult
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.model.ThemeMode
@@ -52,9 +77,16 @@ class GarnewRepository @Inject constructor(
     private val customTagDao: CustomTagDao,
     private val illnessEpisodeDao: IllnessEpisodeDao,
     private val gearDao: GearDao,
+    private val bodyMetricDao: BodyMetricDao,
+    private val hydrationDao: HydrationDao,
+    private val caffeineDao: CaffeineDao,
+    private val cycleDao: CycleDao,
+    private val supplementDao: SupplementDao,
+    private val painLogDao: PainLogDao,
     private val preferencesRepository: UserPreferencesRepository,
     private val demoDataSource: DemoGarminDataSource,
     private val apiDataSource: GarminPersonalApiDataSource,
+    private val healthConnectDataSource: HealthConnectDataSource,
     private val localActivityImporter: LocalActivityImporter,
     private val backupManager: BackupManager
 ) {
@@ -76,6 +108,27 @@ class GarnewRepository @Inject constructor(
     val gearItemsFlow: Flow<List<GearItem>> =
         gearDao.observeAll().map { list -> list.map { it.toDomain() } }
 
+    val bodyMetricsFlow: Flow<List<BodyMetric>> =
+        bodyMetricDao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    val hydrationLogsFlow: Flow<List<HydrationLog>> =
+        hydrationDao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    val caffeineLogsFlow: Flow<List<CaffeineLog>> =
+        caffeineDao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    val cycleLogsFlow: Flow<List<CycleLog>> =
+        cycleDao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    val supplementsFlow: Flow<List<SupplementItem>> =
+        supplementDao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    val supplementIntakesFlow: Flow<List<SupplementIntake>> =
+        supplementDao.observeIntakes().map { list -> list.map { it.toDomain() } }
+
+    val painLogsFlow: Flow<List<PainLog>> =
+        painLogDao.observeAll().map { list -> list.map { it.toDomain() } }
+
     val preferencesFlow: Flow<UserPreferences> = preferencesRepository.preferencesFlow
 
     suspend fun getSnapshotDailyMetrics(): List<DailyMetric> =
@@ -87,6 +140,15 @@ class GarnewRepository @Inject constructor(
     suspend fun getSnapshotJournalEntries(): List<JournalEntry> =
         journalDao.getAll().map { it.toDomain() }
 
+    suspend fun getSnapshotBodyMetrics(): List<BodyMetric> =
+        bodyMetricDao.getAll().map { it.toDomain() }
+
+    suspend fun getSnapshotPainLogs(): List<PainLog> =
+        painLogDao.getAll().map { it.toDomain() }
+
+    suspend fun getTodayWaterTotalMl(date: LocalDate = LocalDate.now()): Int =
+        hydrationDao.getTotalForDate(date.toString())
+
     suspend fun getSnapshotPreferences(): UserPreferences =
         preferencesRepository.getSnapshot()
 
@@ -94,8 +156,9 @@ class GarnewRepository @Inject constructor(
         preferencesRepository.ensureFirstInstallTimestamp()
         demoDataSource.ensureDefaultTags()
         demoDataSource.ensureDefaultGear()
+        demoDataSource.ensureDefaultSupplements()
         val prefs = preferencesRepository.getSnapshot()
-        if (prefs.dataSourceMode == DataSourceMode.DEMO && dailyMetricDao.count() == 0) {
+        if (prefs.dataSourceMode == DataSourceMode.DEMO && (dailyMetricDao.count() == 0 || bodyMetricDao.getAll().isEmpty())) {
             val result = demoDataSource.syncDays(45)
             preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.message)
         }
@@ -351,4 +414,155 @@ class GarnewRepository @Inject constructor(
     suspend fun exportBackup(uri: Uri): Result<String> = backupManager.exportToUri(uri)
 
     suspend fun importBackup(uri: Uri): Result<String> = backupManager.importFromUri(uri)
+
+    // --- v1.1.0 Wellness Suite persistence ---
+    suspend fun logWeight(date: LocalDate, weightKg: Double, bodyFatPct: Double? = null, source: String = "MANUAL") {
+        bodyMetricDao.upsert(
+            BodyMetricEntity(
+                dateIso = date.toString(),
+                weightKg = weightKg.coerceIn(25.0, 280.0),
+                bodyFatPct = bodyFatPct?.coerceIn(3.0, 65.0),
+                source = source
+            )
+        )
+    }
+
+    suspend fun addWaterMl(amountMl: Int, date: LocalDate = LocalDate.now(), source: String = "MANUAL"): Int {
+        hydrationDao.insert(
+            HydrationLogEntity(
+                dateIso = date.toString(),
+                timestampEpochMs = System.currentTimeMillis(),
+                amountMl = amountMl.coerceIn(50, 2000),
+                source = source
+            )
+        )
+        return hydrationDao.getTotalForDate(date.toString())
+    }
+
+    suspend fun undoLastWater(date: LocalDate = LocalDate.now()) {
+        hydrationDao.deleteLatestForDate(date.toString())
+    }
+
+    suspend fun addCaffeineMg(amountMg: Int, label: String, date: LocalDate = LocalDate.now()) {
+        caffeineDao.insert(
+            CaffeineLogEntity(
+                dateIso = date.toString(),
+                timestampEpochMs = System.currentTimeMillis(),
+                amountMg = amountMg.coerceIn(5, 600),
+                label = label.trim().ifEmpty { "Caffeine" }
+            )
+        )
+    }
+
+    suspend fun toggleCyclePeriodDay(date: LocalDate, isPeriod: Boolean, flowLevel: Int = 2) {
+        if (isPeriod) {
+            cycleDao.upsert(CycleLogEntity(dateIso = date.toString(), isPeriodDay = true, flowLevel = flowLevel.coerceIn(1, 3)))
+        } else {
+            cycleDao.deleteByDate(date.toString())
+        }
+    }
+
+    suspend fun addSupplement(name: String, dosage: String, timeOfDay: SupplementTimeOfDay) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val defaultHour = when (timeOfDay) {
+            SupplementTimeOfDay.MORNING -> 8
+            SupplementTimeOfDay.NOON -> 13
+            SupplementTimeOfDay.EVENING -> 21
+        }
+        supplementDao.upsert(
+            SupplementEntity(
+                id = "supp_${UUID.randomUUID()}",
+                name = clean,
+                dosage = dosage.trim(),
+                timeOfDay = timeOfDay.name,
+                reminderEnabled = true,
+                reminderHour = defaultHour,
+                reminderMinute = 0
+            )
+        )
+    }
+
+    suspend fun toggleSupplementTaken(supplementId: String, date: LocalDate = LocalDate.now(), taken: Boolean) {
+        if (taken) {
+            supplementDao.upsertIntake(
+                SupplementIntakeEntity(
+                    id = "${date}_$supplementId",
+                    dateIso = date.toString(),
+                    supplementId = supplementId,
+                    taken = true,
+                    takenAtEpochMs = System.currentTimeMillis()
+                )
+            )
+        } else {
+            supplementDao.deleteIntake(date.toString(), supplementId)
+        }
+    }
+
+    suspend fun deleteSupplement(id: String) {
+        supplementDao.deleteById(id)
+    }
+
+    suspend fun logPain(
+        region: BodyRegion,
+        severity: Int,
+        date: LocalDate = LocalDate.now(),
+        activityId: String? = null,
+        gearId: String? = null,
+        note: String = ""
+    ) {
+        painLogDao.insert(
+            PainLogEntity(
+                dateIso = date.toString(),
+                region = region.name,
+                severity = severity.coerceIn(1, 3),
+                activityId = activityId,
+                gearId = gearId,
+                note = note.trim()
+            )
+        )
+    }
+
+    suspend fun deletePain(id: Long) {
+        painLogDao.deleteById(id)
+    }
+
+    suspend fun logBreathingSession(date: LocalDate = LocalDate.now()) {
+        val existing = journalDao.getByDate(date.toString())?.toDomain()
+        val habits = (existing?.habits.orEmpty() + CanonicalTags.HABIT_BREATHING).distinct()
+        saveJournalCheckIn(
+            date = date,
+            habits = habits,
+            symptoms = existing?.symptoms.orEmpty(),
+            note = existing?.note.orEmpty(),
+            isSickDay = existing?.isSickDay == true
+        )
+    }
+
+    suspend fun setHealthConnectEnabled(enabled: Boolean) {
+        preferencesRepository.setHealthConnectEnabled(enabled)
+    }
+
+    fun checkHealthConnectAvailability(): HealthConnectAvailability =
+        healthConnectDataSource.checkAvailability()
+
+    suspend fun hasHealthConnectPermissions(): Boolean =
+        healthConnectDataSource.hasAnyPermission()
+
+    suspend fun syncHealthConnect(days: Int = 30): HealthConnectSyncSummary =
+        healthConnectDataSource.syncAndMerge(days)
+
+    suspend fun updateWellnessPreferences(
+        waterBaseGoalMl: Int? = null,
+        caffeineHalfLifeHours: Double? = null,
+        cycleTrackingEnabled: Boolean? = null,
+        cycleTypicalLengthDays: Int? = null
+    ) {
+        preferencesRepository.updateWellnessPreferences(
+            waterBaseGoalMl = waterBaseGoalMl,
+            caffeineHalfLifeHours = caffeineHalfLifeHours,
+            cycleTrackingEnabled = cycleTrackingEnabled,
+            cycleTypicalLengthDays = cycleTypicalLengthDays
+        )
+    }
 }

@@ -68,6 +68,11 @@ Zrzuty ekranu trafiają do katalogu [`docs/screenshots/framed/`](docs/screenshot
 - **Powiadomienia pod zegarek Garmin i Widżet Glance:** *Poranny skrót* z sugestią „Co dzisiaj?”, interaktywne alerty Radaru Zdrowia, szybka ocena RPE po treningu (*Lekko / Średnio / Ciężko*), alert zużycia sprzętu oraz widżet pulpitu Material You.
 - **45-dniowy Tryb Demo + Garmin Personal API + Kopia JSON (SAF):** Pełne dane testowe (45 dni + ~20 treningów GPS + 2 sprzęty) od startu, szyfrowanie tokena w **Android Keystore** oraz wersjonowana kopia JSON (bez eksportu klucza API).
 - **Pełna dwujęzyczność (EN domyślny + PL):** Przełącznik **Systemowy / English / Polski** w Ustawieniach (Per-App Language API).
+- **Android Health Connect (Opcjonalne, tylko odczyt):** Lokalny odczyt wagi, składu ciała, ciśnienia, snu, RHR, HRV, kroków, nawodnienia i treningów z innych aplikacji, scalany z danymi z zegarka Garmin.
+- **Trend Wagi, Nawodnienie i Krzywa Kofeiny:** Wygładzony 7-dniowy trend EMA wagi (rozmywany w Trybie Prywatności), adaptacyjny cel wody z przyciskiem `+250 ml` oraz model półtrwania kofeiny (4–6 h) połączony z korelacjami snu.
+- **Chronotyp, Social Jetlag i Okno Energii:** Wyznaczanie chronotypu ze środka snu, pigułka Social Jetlag oraz 24-godzinny pasek szczytu skupienia i wyciszenia.
+- **Opcjonalny Moduł Cyklu (100% offline):** Domyślnie wyłączony; zapisywany wyłącznie na telefonie, objęty Trybem Prywatności i dopasowujący próg Radaru Zdrowia w fazie lutealnej.
+- **Garnew Wrapped, Oddech z haptyką, Raport PDF i Mapa Bólu:** 5-slajdowe animowane podsumowanie tygodniowe/miesięczne, 2-minutowe ćwiczenie oddechowe (`4-4-4-4`, `4-7-8`, `4-6`), natywny 1-stronicowy **Raport PDF A4**, suplementy z akcją na zegarku, interaktywna **Mapa Bólu** (przód/tył + alerty powracającego bólu), **3 kafelki Szybkich Ustawień** (`+250 ml`, `Oddech`, `Prywatność`) i **3 widżety Glance** (`4×2`, `2×2`, `4×1`).
 
 ---
 
@@ -81,6 +86,8 @@ Garnew działa w **100% lokalnie na urządzeniu**. Kopia chmurowa Androida jest 
 | `ACCESS_NETWORK_STATE` | GitHub i Galaxy | Sprawdzenie dostępności sieci przed synchronizacją w tle (WorkManager) dla oszczędności baterii. |
 | `POST_NOTIFICATIONS` | GitHub i Galaxy | Opcjonalny Poranny skrót, alerty Radaru Zdrowia (z przyciskami na zegarek) oraz przypomnienie po 48h w Trybie Regeneracji. |
 | `RECEIVE_BOOT_COMPLETED` | GitHub i Galaxy | Ponowne zaplanowanie cyklicznej synchronizacji WorkManager oraz porannego skrótu po restarcie telefonu. |
+| `VIBRATE` | GitHub i Galaxy | Delikatne sygnały haptyczne zamkniętych oczu podczas 2-minutowych ćwiczeń oddechowych. |
+| `android.permission.health.READ_*` *(Opcjonalne)* | GitHub i Galaxy | Opcjonalny odczyt rekordów Android Health Connect (waga, tkanka tłuszczowa, ciśnienie, sen, RHR, HRV, kroki, treningi, nawodnienie) — przetwarzane wyłącznie lokalnie po świadomym połączeniu. |
 | `REQUEST_INSTALL_PACKAGES` | **Tylko GitHub** *(usunięte w Galaxy)* | Używane wyłącznie przez ręczny In-App Updater do przekazania zweryfikowanego pliku APK do instalatora Androida. |
 
 Pełna treść w dokumencie **[Polityka Prywatności](PRIVACY_POLICY.md)**.

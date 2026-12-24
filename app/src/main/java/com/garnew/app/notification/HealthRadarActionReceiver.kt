@@ -74,6 +74,14 @@ class HealthRadarActionReceiver : BroadcastReceiver() {
                         }
                         notificationManager.cancelRpeNotification()
                     }
+
+                    GarnewNotificationManager.ACTION_SUPP_TAKEN -> {
+                        val suppId = intent.getStringExtra(GarnewNotificationManager.EXTRA_SUPPLEMENT_ID)
+                        if (!suppId.isNullOrBlank()) {
+                            repository.toggleSupplementTaken(suppId, taken = true)
+                        }
+                        notificationManager.cancelSupplementNotification()
+                    }
                 }
                 notificationManager.cancelRadarNotifications()
                 GarnewGlanceWidget.refreshAll(context)

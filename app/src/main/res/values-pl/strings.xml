@@ -709,4 +709,150 @@
     <string name="notif_rpe_hard">Ciężko</string>
     <string name="notif_gear_title">Alert sprzętu: %1$s</string>
     <string name="notif_gear_body">Osiągnięto %1$d / %2$d km — sprawdź zużycie.</string>
+
+    <!-- v1.1.0: Health Connect -->
+    <string name="hc_title">Android Health Connect</string>
+    <string name="hc_subtitle">Odczyt wagi, snu, HRV, kroków, nawodnienia i treningów (tylko lokalnie).</string>
+    <string name="hc_status_connected">Połączono (tylko odczyt)</string>
+    <string name="hc_status_disconnected">Opcjonalne — niepołączone</string>
+    <string name="hc_status_unavailable">Health Connect nie jest zainstalowane na tym urządzeniu.</string>
+    <string name="hc_connect_btn">Połącz z Health Connect</string>
+    <string name="hc_sync_btn">Synchronizuj Health Connect</string>
+    <string name="hc_synced_msg">Zsynchronizowano Health Connect (%1$d dni, %2$d pomiarów wagi).</string>
+    <string name="hc_rationale_title">Prywatność Health Connect</string>
+    <string name="hc_rationale_body">Garnew odczytuje wybrane rekordy Health Connect wyłącznie lokalnie na Twoim telefonie, aby liczyć trendy i normy. Żadne dane nie trafiają na zewnętrzne serwery, do reklam ani AI.</string>
+
+    <!-- v1.1.0: Waga i skład ciała -->
+    <string name="weight_title">Trend wagi</string>
+    <string name="weight_trend_caption">Wygładzony trend 7-dniowy</string>
+    <string name="weight_rate_format">%1$s kg/tydz.</string>
+    <string name="weight_add_title">Dodaj wagę</string>
+    <string name="weight_kg_label">Waga (kg)</string>
+    <string name="weight_fat_label">Tkanka tłuszczowa %% (opcjonalnie)</string>
+    <string name="weight_saved_msg">Zapisano pomiar wagi.</string>
+    <string name="weight_raw_format">Pomiar: %1$.1f kg</string>
+
+    <!-- v1.1.0: Nawodnienie i kofeina -->
+    <string name="water_title">Nawodnienie</string>
+    <string name="water_progress_format">%1$d / %2$d ml</string>
+    <string name="water_plus_250">+250 ml</string>
+    <string name="water_bonus_format">+%1$d ml trening</string>
+    <string name="water_added_msg">Dodano +250 ml wody.</string>
+    <string name="water_goal_label">Bazowy cel wody (ml)</string>
+    <string name="caffeine_title">Rozkład kofeiny</string>
+    <string name="caffeine_now_format">%1$d mg teraz</string>
+    <string name="caffeine_bedtime_format">%1$d mg przed snem</string>
+    <string name="caffeine_half_life_label">Okres półtrwania kofeiny (%1$.1f h)</string>
+    <string name="caffeine_espresso">Espresso (75 mg)</string>
+    <string name="caffeine_coffee">Kawa (120 mg)</string>
+    <string name="caffeine_tea">Herbata (45 mg)</string>
+    <string name="caffeine_energy">Energetyk (80 mg)</string>
+    <string name="caffeine_logged_msg">Zapisano +%1$d mg kofeiny.</string>
+    <string name="tag_habit_late_caffeine">Kofeina przed snem</string>
+    <string name="tag_habit_breathing">Ćwiczenie oddechu</string>
+
+    <!-- v1.1.0: Chronotyp, Social Jetlag i Okno Energii -->
+    <string name="circadian_title">Okno energii</string>
+    <string name="chronotype_lark">Skowronek</string>
+    <string name="chronotype_balanced">Zrównoważony</string>
+    <string name="chronotype_owl">Sowa</string>
+    <string name="social_jetlag_format">Social jetlag: %1$d min</string>
+    <string name="energy_peak_label">Szczyt skupienia</string>
+    <string name="energy_dip_label">Popołudniowy spadek</string>
+    <string name="energy_winddown_label">Wyciszenie</string>
+    <string name="circadian_detail_body">Środek snu w tygodniu: %1$s • W weekend: %2$s. Utrzymanie różnicy poniżej 30 min zmniejsza zmęczenie okołodobowe.</string>
+
+    <!-- v1.1.0: Opcjonalny moduł cyklu (offline) -->
+    <string name="cycle_title">Śledzenie cyklu</string>
+    <string name="cycle_opt_in_title">Włącz śledzenie cyklu (100% offline)</string>
+    <string name="cycle_opt_in_sub">Domyślnie wyłączone. Dane tylko lokalnie, objęte Trybem Prywatności, dopasowują bazę Radaru Zdrowia w fazie lutealnej.</string>
+    <string name="cycle_day_format">Dzień %1$d</string>
+    <string name="cycle_phase_menstrual">Faza menstruacyjna</string>
+    <string name="cycle_phase_follicular">Faza folikularna</string>
+    <string name="cycle_phase_ovulatory">Faza owulacyjna</string>
+    <string name="cycle_phase_luteal">Faza lutealna</string>
+    <string name="cycle_luteal_radar_note">Faza lutealna — tolerancja RHR i HRV łagodnie podniesiona, by unikać fałszywych alertów.</string>
+    <string name="cycle_next_format">Kolejny za %1$d dni</string>
+    <string name="cycle_log_period_btn">Zaznacz dzień okresu</string>
+    <string name="cycle_logged_msg">Zaktualizowano wpis cyklu.</string>
+
+    <!-- v1.1.0: Garnew Wrapped -->
+    <string name="wrapped_banner_title">Garnew Wrapped gotowe</string>
+    <string name="wrapped_banner_sub">Kliknij, aby zobaczyć wizualne podsumowanie</string>
+    <string name="wrapped_weekly">7 dni</string>
+    <string name="wrapped_monthly">30 dni</string>
+    <string name="wrapped_slide_rhythm">Twój rytm</string>
+    <string name="wrapped_slide_age">Wiek Sprawnościowy</string>
+    <string name="wrapped_slide_sport">Sport i wysiłek</string>
+    <string name="wrapped_slide_habit">Najlepsza noc i nawyk</string>
+    <string name="wrapped_slide_final">Twoja karta Garnew</string>
+    <string name="wrapped_best_day_format">Najlepszy dzień: %1$s</string>
+    <string name="wrapped_active_days_format">%1$d aktywnych dni</string>
+    <string name="wrapped_best_sleep_format">Rekord snu: %1$s</string>
+
+    <!-- v1.1.0: Ćwiczenia oddechowe -->
+    <string name="breathe_title">Oddech</string>
+    <string name="breathe_box">Box 4-4-4-4</string>
+    <string name="breathe_sleep">Sen 4-7-8</string>
+    <string name="breathe_reset">Reset 4-6</string>
+    <string name="breathe_phase_inhale">Wdech</string>
+    <string name="breathe_phase_hold">Zatrzymaj</string>
+    <string name="breathe_phase_exhale">Wydech</string>
+    <string name="breathe_start">Start</string>
+    <string name="breathe_pause">Pauza</string>
+    <string name="breathe_done_msg">Sesja oddechowa zapisana w Dzienniku.</string>
+    <string name="breathe_quick_chip">2-min Oddech</string>
+
+    <!-- v1.1.0: Eksport raportu PDF -->
+    <string name="pdf_export_title">Raport Zdrowia PDF</string>
+    <string name="pdf_export_sub">Przejrzysta 1-stronicowa karta A4 do własnego przeglądu lub dla lekarza.</string>
+    <string name="pdf_export_btn">Eksportuj PDF (A4)</string>
+    <string name="pdf_share_btn">Udostępnij PDF</string>
+    <string name="pdf_exclude_weight">Wyklucz wagę</string>
+    <string name="pdf_exclude_cycle">Wyklucz cykl</string>
+    <string name="pdf_exported_msg">Wyeksportowano raport PDF.</string>
+    <string name="pdf_error_msg">Nie udało się utworzyć raportu PDF.</string>
+
+    <!-- v1.1.0: Suplementy -->
+    <string name="supplements_title">Suplementy</string>
+    <string name="supplement_add_btn">Dodaj suplement</string>
+    <string name="supplement_name_label">Nazwa suplementu</string>
+    <string name="supplement_dosage_label">Dawka (np. 400 mg)</string>
+    <string name="supp_time_morning">Rano</string>
+    <string name="supp_time_noon">Południe</string>
+    <string name="supp_time_evening">Wieczór</string>
+    <string name="demo_supp_magnesium">Magnez</string>
+    <string name="demo_supp_vitd3">Witamina D3</string>
+    <string name="demo_supp_creatine">Kreatyna</string>
+    <string name="notif_channel_supp_name">Suplementy</string>
+    <string name="notif_channel_supp_desc">Ciche przypomnienia o suplementach z odhaczaniem na zegarku.</string>
+    <string name="notif_supp_action_taken">Odhacz jako wzięte</string>
+
+    <!-- v1.1.0: Mapa Bólu / Kontuzji -->
+    <string name="pain_map_title">Mapa Bólu</string>
+    <string name="pain_map_btn">Mapa Bólu</string>
+    <string name="pain_front">Przód</string>
+    <string name="pain_back">Tył</string>
+    <string name="pain_mild">Lekki</string>
+    <string name="pain_moderate">Średni</string>
+    <string name="pain_severe">Mocny</string>
+    <string name="pain_saved_msg">Zapisano strefę na Mapie Bólu.</string>
+    <string name="pain_region_neck">Szyja / Kark</string>
+    <string name="pain_region_shoulders">Barki</string>
+    <string name="pain_region_upper_back">Górne plecy</string>
+    <string name="pain_region_lower_back">Dolne plecy</string>
+    <string name="pain_region_hips">Biodra</string>
+    <string name="pain_region_thighs">Uda</string>
+    <string name="pain_region_knees">Kolana</string>
+    <string name="pain_region_calves">Łydki</string>
+    <string name="pain_region_ankles">Kostki / Stopy</string>
+    <string name="pain_warning_format">%1$s powraca (%2$dx w 30d) po: %3$s</string>
+
+    <!-- v1.1.0: Kafelki QS i Widżety Glance -->
+    <string name="tile_water_label">Garnew: +250 ml</string>
+    <string name="tile_breathe_label">Garnew: Oddech</string>
+    <string name="tile_privacy_label">Garnew: Prywatność</string>
+    <string name="widget_mini_name">Garnew Gotowość (2×2)</string>
+    <string name="widget_actions_name">Garnew Szybkie Akcje (4×1)</string>
+    <string name="widget_checkin_btn">Check-in</string>
 </resources>

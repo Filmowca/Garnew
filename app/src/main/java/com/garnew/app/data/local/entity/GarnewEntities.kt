@@ -95,3 +95,72 @@ data class IllnessEpisodeEntity(
     val followUpScheduledAtEpochMs: Long?,
     val isActive: Boolean
 )
+
+@Entity(tableName = "body_metrics")
+data class BodyMetricEntity(
+    @PrimaryKey val dateIso: String,
+    val weightKg: Double,
+    val bodyFatPct: Double? = null,
+    val muscleMassKg: Double? = null,
+    val systolicMmHg: Int? = null,
+    val diastolicMmHg: Int? = null,
+    val source: String = "MANUAL"
+)
+
+@Entity(tableName = "hydration_logs")
+data class HydrationLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val dateIso: String,
+    val timestampEpochMs: Long,
+    val amountMl: Int,
+    val source: String = "MANUAL"
+)
+
+@Entity(tableName = "caffeine_logs")
+data class CaffeineLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val dateIso: String,
+    val timestampEpochMs: Long,
+    val amountMg: Int,
+    val label: String
+)
+
+@Entity(tableName = "cycle_logs")
+data class CycleLogEntity(
+    @PrimaryKey val dateIso: String,
+    val isPeriodDay: Boolean = true,
+    val flowLevel: Int = 2, // 1=light, 2=medium, 3=heavy
+    val note: String = ""
+)
+
+@Entity(tableName = "supplements")
+data class SupplementEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val dosage: String = "",
+    val timeOfDay: String = "EVENING", // MORNING, NOON, EVENING
+    val reminderEnabled: Boolean = false,
+    val reminderHour: Int = 20,
+    val reminderMinute: Int = 0,
+    val isArchived: Boolean = false
+)
+
+@Entity(tableName = "supplement_intakes")
+data class SupplementIntakeEntity(
+    @PrimaryKey val id: String, // "${dateIso}_${supplementId}"
+    val dateIso: String,
+    val supplementId: String,
+    val taken: Boolean = true,
+    val takenAtEpochMs: Long = 0L
+)
+
+@Entity(tableName = "pain_logs")
+data class PainLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val dateIso: String,
+    val region: String, // BodyRegion.name
+    val severity: Int, // 1..3
+    val activityId: String? = null,
+    val gearId: String? = null,
+    val note: String = ""
+)

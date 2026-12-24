@@ -50,7 +50,12 @@ data class UserPreferences(
     val supportPromptShownCount: Int = 0,
     val supportPromptDismissedForever: Boolean = false,
     val hrZoneConfig: HrZoneConfig = HrZoneConfig(),
-    val privacyModeEnabled: Boolean = false
+    val privacyModeEnabled: Boolean = false,
+    val healthConnectEnabled: Boolean = false,
+    val waterBaseGoalMl: Int = 2200,
+    val caffeineHalfLifeHours: Double = 5.0,
+    val cycleTrackingEnabled: Boolean = false,
+    val cycleTypicalLengthDays: Int = 28
 )
 
 @Singleton
@@ -86,6 +91,11 @@ class UserPreferencesRepository @Inject constructor(
         val HR_LTHR_BPM = intPreferencesKey("hr_lthr_bpm")
         val HR_CUSTOM_BOUNDS = stringPreferencesKey("hr_custom_bounds")
         val PRIVACY_MODE = booleanPreferencesKey("privacy_mode_enabled")
+        val HEALTH_CONNECT_ENABLED = booleanPreferencesKey("health_connect_enabled")
+        val WATER_BASE_GOAL_ML = intPreferencesKey("water_base_goal_ml")
+        val CAFFEINE_HALF_LIFE_HOURS = doublePreferencesKey("caffeine_half_life_hours")
+        val CYCLE_TRACKING_ENABLED = booleanPreferencesKey("cycle_tracking_enabled")
+        val CYCLE_TYPICAL_LENGTH_DAYS = intPreferencesKey("cycle_typical_length_days")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.garnewDataStore.data.map { prefs ->
@@ -142,7 +152,12 @@ class UserPreferencesRepository @Inject constructor(
                     .split(",")
                     .mapNotNull { it.trim().toIntOrNull() }
             ),
-            privacyModeEnabled = prefs[Keys.PRIVACY_MODE] ?: false
+            privacyModeEnabled = prefs[Keys.PRIVACY_MODE] ?: false,
+            healthConnectEnabled = prefs[Keys.HEALTH_CONNECT_ENABLED] ?: false,
+            waterBaseGoalMl = (prefs[Keys.WATER_BASE_GOAL_ML] ?: 2200).coerceIn(1200, 5000),
+            caffeineHalfLifeHours = (prefs[Keys.CAFFEINE_HALF_LIFE_HOURS] ?: 5.0).coerceIn(4.0, 6.0),
+            cycleTrackingEnabled = prefs[Keys.CYCLE_TRACKING_ENABLED] ?: false,
+            cycleTypicalLengthDays = (prefs[Keys.CYCLE_TYPICAL_LENGTH_DAYS] ?: 28).coerceIn(21, 40)
         )
     }
 
@@ -273,6 +288,26 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setPrivacyMode(enabled: Boolean) {
         context.garnewDataStore.edit { prefs ->
             prefs[Keys.PRIVACY_MODE] = enabled
+        }
+    }
+
+    suspend fun setHealthConnectEnabled(enabled: Boolean) {
+        context.garnewDataStore.edit { prefs ->
+            prefs[Keys.HEALTH_CONNECT_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateWellnessPreferences(
+        waterBaseGoalMl: Int? = null,
+        caffeineHalfLifeHours: Double? = null,
+        cycleTrackingEnabled: Boolean? = null,
+        cycleTypicalLengthDays: Int? = null
+    ) {
+        context.garnewDataStore.edit { prefs ->
+            waterBaseGoalMl?.let { prefs[Keys.WATER_BASE_GOAL_ML] = it.coerceIn(1200, 5000) }
+            caffeineHalfLifeHours?.let { prefs[Keys.CAFFEINE_HALF_LIFE_HOURS] = it.coerceIn(4.0, 6.0) }
+            cycleTrackingEnabled?.let { prefs[Keys.CYCLE_TRACKING_ENABLED] = it }
+            cycleTypicalLengthDays?.let { prefs[Keys.CYCLE_TYPICAL_LENGTH_DAYS] = it.coerceIn(21, 40) }
         }
     }
 }

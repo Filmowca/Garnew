@@ -54,6 +54,7 @@ import com.garnew.app.domain.engine.TrainingLoadEngine
 import com.garnew.app.domain.model.ActivityRecord
 import com.garnew.app.domain.model.FormComparisonResult
 import com.garnew.app.domain.model.GearStatus
+import com.garnew.app.domain.model.RecurringPainWarning
 import com.garnew.app.domain.model.TrainingLoadResult
 import com.garnew.app.domain.model.TrainingStatus
 import com.garnew.app.ui.components.ActivityHeatmapCalendar
@@ -76,6 +77,7 @@ fun SportScreen(
     trainingLoad: TrainingLoadResult?,
     activities: List<ActivityRecord>,
     gearStatuses: List<GearStatus>,
+    recurringPainWarnings: List<RecurringPainWarning> = emptyList(),
     privacyModeEnabled: Boolean,
     resolveText: (String) -> String,
     compareActivities: (ActivityRecord, ActivityRecord) -> FormComparisonResult,
@@ -269,6 +271,34 @@ fun SportScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                        }
+                    }
+                }
+            }
+
+            // Recurring Body Pain pattern alert (e.g. Knees >=3x in 30d with specific running shoes)
+            if (recurringPainWarnings.isNotEmpty()) {
+                item(key = "recurring_pain_warn") {
+                    val warn = recurringPainWarnings.first()
+                    val regionLabel = stringResource(bodyRegionLabelRes(warn.region))
+                    val target = warn.associatedGearName?.let(resolveText)
+                        ?: warn.associatedSportType?.let(resolveText)
+                        ?: stringResource(R.string.nav_sport)
+                    GarnewCard(
+                        containerColor = semantic.alert.copy(alpha = 0.13f),
+                        cornerRadius = 22.dp
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = semantic.alert)
+                            Text(
+                                text = stringResource(R.string.pain_warning_format, regionLabel, warn.count30d, target),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = semantic.alert
+                            )
                         }
                     }
                 }

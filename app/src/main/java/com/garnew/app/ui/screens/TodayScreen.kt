@@ -25,15 +25,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NightlightRound
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +63,7 @@ import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.text.CanonicalTags
+import com.garnew.app.ui.components.CaffeineDecayCurveChart
 import com.garnew.app.ui.components.DetailsPill
 import com.garnew.app.ui.components.ExpressiveFilterChip
 import com.garnew.app.ui.components.GarnewCard
@@ -94,6 +101,10 @@ fun TodayScreen(
     state: GarnewUiState,
     onSyncNow: () -> Unit,
     onToggleQuickHabit: (String) -> Unit,
+    onAddWater250: () -> Unit,
+    onAddCaffeine: (Int, String) -> Unit,
+    onOpenBreathing: () -> Unit,
+    onOpenWrapped: () -> Unit,
     onOpenSport: () -> Unit,
     onOpenHealth: () -> Unit,
     onOpenJournal: () -> Unit,
@@ -568,6 +579,164 @@ fun TodayScreen(
                                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2C. COMPACT HYDRATION (+250 ml) & CAFFEINE DECAY BENTO + BREATHE / WRAPPED STRIP
+        state.hydrationCaffeine?.let { hc ->
+            item {
+                GarnewCard(entranceIndex = 3, cornerRadius = 24.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.WaterDrop, contentDescription = null, tint = sem.sleepLight)
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.water_progress_format, hc.waterTodayMl, hc.waterTargetMl),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                if (hc.waterWorkoutBonusMl > 0) {
+                                    Text(
+                                        text = stringResource(R.string.water_bonus_format, hc.waterWorkoutBonusMl),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                        FilledTonalButton(
+                            onClick = onAddWater250,
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        ) {
+                            Text(stringResource(R.string.water_plus_250), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    WavyProgressBar(
+                        progress = hc.waterProgressFraction.coerceIn(0f, 1f),
+                        activeColor = sem.sleepLight
+                    )
+                }
+            }
+
+            item {
+                val cafAccent = if (hc.bedtimeCaffeineWarning) sem.alert else sem.good
+                GarnewCard(entranceIndex = 4, cornerRadius = 24.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Rounded.LocalCafe, contentDescription = null, tint = cafAccent)
+                            Text(
+                                text = stringResource(R.string.caffeine_now_format, hc.caffeineActiveNowMg),
+                                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        StatusPill(
+                            text = stringResource(R.string.caffeine_bedtime_format, hc.caffeineAtBedtimeMg),
+                            containerColor = if (hc.bedtimeCaffeineWarning) sem.alertContainer else sem.goodContainer,
+                            contentColor = if (hc.bedtimeCaffeineWarning) sem.onAlertContainer else sem.onGoodContainer
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    CaffeineDecayCurveChart(
+                        points = hc.curvePoints,
+                        bedtimeHourDecimal = hc.bedtimeHourDecimal,
+                        bedtimeWarning = hc.bedtimeCaffeineWarning
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            FilterChip(
+                                selected = false,
+                                onClick = { onAddCaffeine(75, "Espresso") },
+                                label = { Text("+ Espresso") },
+                                shape = CircleShape
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = false,
+                                onClick = { onAddCaffeine(120, "Coffee") },
+                                label = { Text("+ " + stringResource(R.string.caffeine_coffee).substringBefore(" ")) },
+                                shape = CircleShape
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = false,
+                                onClick = { onAddCaffeine(45, "Tea") },
+                                label = { Text("+ " + stringResource(R.string.caffeine_tea).substringBefore(" ")) },
+                                shape = CircleShape
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2D. QUICK ACTIONS STRIP: 2-Min Breathe + Garnew Wrapped Banner
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                GarnewCard(
+                    modifier = Modifier.weight(1f),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                    cornerRadius = 22.dp,
+                    onClick = onOpenBreathing
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Rounded.SelfImprovement, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = stringResource(R.string.breathe_quick_chip),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (state.wrappedWeekly != null) {
+                    GarnewCard(
+                        modifier = Modifier.weight(1f),
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+                        cornerRadius = 22.dp,
+                        onClick = onOpenWrapped
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                            Text(
+                                text = "Wrapped",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
                         }
                     }
                 }

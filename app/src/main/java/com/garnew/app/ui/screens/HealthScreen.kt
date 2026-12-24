@@ -1,5 +1,8 @@
 package com.garnew.app.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,26 +20,38 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,9 +64,14 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.garnew.app.R
+import com.garnew.app.domain.engine.CircadianEngine
 import com.garnew.app.domain.engine.ReadinessEngine
+import com.garnew.app.domain.model.BodyRegion
+import com.garnew.app.domain.model.Chronotype
+import com.garnew.app.domain.model.CyclePhase
 import com.garnew.app.domain.model.FitnessPillar
 import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.RadarParameterCheck
@@ -59,8 +79,10 @@ import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.text.CanonicalTags
 import com.garnew.app.ui.components.AgingPaceSlider
 import com.garnew.app.ui.components.CompactNormSlider
+import com.garnew.app.ui.components.CyclePhaseRing
 import com.garnew.app.ui.components.DetailsPill
 import com.garnew.app.ui.components.DivergingPillarRow
+import com.garnew.app.ui.components.EnergyWindowBar
 import com.garnew.app.ui.components.ExpressiveFilterChip
 import com.garnew.app.ui.components.GarnewCard
 import com.garnew.app.ui.components.GarnewDetailBottomSheet
@@ -68,6 +90,7 @@ import com.garnew.app.ui.components.InteractiveSleepStagesChart
 import com.garnew.app.ui.components.InteractiveStressBatteryAreaChart
 import com.garnew.app.ui.components.InteractiveTrendLineChart
 import com.garnew.app.ui.components.StatusPill
+import com.garnew.app.ui.components.WeightTrendChart
 import com.garnew.app.ui.components.iconForTagKey
 import com.garnew.app.ui.components.privacyBlur
 import com.garnew.app.ui.components.radarAccentColor
@@ -80,6 +103,7 @@ import com.garnew.app.ui.theme.ExpressiveShapes
 import com.garnew.app.ui.theme.GarnewMotion
 import com.garnew.app.ui.theme.GarnewThemeExtras
 import com.garnew.app.ui.viewmodel.GarnewUiState
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -99,6 +123,13 @@ fun HealthScreen(
     onQuickLogSymptoms: (List<String>, Boolean) -> Unit,
     onSelectPeriodDays: (Int) -> Unit,
     onShareFitnessAge: (transparent: Boolean, primaryArgb: Int, surfaceArgb: Int, onSurfaceArgb: Int) -> Unit,
+    onLogWeight: (weightKg: Double, bodyFatPct: Double?) -> Unit = { _, _ -> },
+    onTogglePeriodToday: () -> Unit = {},
+    onLogPain: (region: BodyRegion, severity: Int) -> Unit = { _, _ -> },
+    onOpenBreathing: () -> Unit = {},
+    onOpenWrapped: () -> Unit = {},
+    onExportPdf: (uri: Uri, periodDays: Int, excludeWeight: Boolean, excludeCycle: Boolean) -> Unit = { _, _, _, _ -> },
+    onSharePdf: (periodDays: Int, excludeWeight: Boolean, excludeCycle: Boolean) -> Unit = { _, _, _ -> },
     onDialogOpenChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -120,6 +151,19 @@ fun HealthScreen(
     var showRecoveryGuideSheet by remember { mutableStateOf(false) }
     var showShareAgeSheet by remember { mutableStateOf(false) }
     var trendDetailSheet by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var showLogWeightDialog by remember { mutableStateOf(false) }
+    var showPainSheet by remember { mutableStateOf(false) }
+    var showPdfSheet by remember { mutableStateOf(false) }
+    var showCircadianSheet by remember { mutableStateOf(false) }
+
+    var pdfPeriodDays by remember { mutableIntStateOf(30) }
+    var pdfExcludeWeight by remember { mutableStateOf(false) }
+    var pdfExcludeCycle by remember { mutableStateOf(true) }
+    val pdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) onExportPdf(uri, pdfPeriodDays, pdfExcludeWeight, pdfExcludeCycle)
+    }
 
     val manualRecoveryNote = stringResource(R.string.radar_note_manual_recovery)
     val dateFmt = DateTimeFormatter.ofPattern("d MMM", locale)
@@ -140,6 +184,33 @@ fun HealthScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // 0. Quick Action Pills: Garnew Wrapped + PDF Health Summary
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FilledTonalButton(
+                    onClick = onOpenWrapped,
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Wrapped")
+                }
+                FilledTonalButton(
+                    onClick = { showPdfSheet = true },
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.pdf_export_btn))
+                }
+            }
+        }
+
         // 1. FITNESS AGE HERO (Organic Scallop + Pace Slider)
         if (fitnessAge != null) {
             item {
@@ -296,6 +367,14 @@ fun HealthScreen(
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
+                    if (state.cycleStatus?.isLutealToleranceActive == true) {
+                        StatusPill(
+                            text = stringResource(R.string.cycle_luteal_radar_note),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     radar.checks.forEachIndexed { idx, check ->
                         CompactNormSlider(
                             metric = check.metric,
@@ -373,7 +452,23 @@ fun HealthScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = false,
+                            onClick = { showPainSheet = true },
+                            label = { Text("+ " + stringResource(R.string.pain_map_btn)) },
+                            shape = CircleShape
+                        )
+                        FilterChip(
+                            selected = false,
+                            onClick = onOpenBreathing,
+                            label = { Text(stringResource(R.string.breathe_quick_chip)) },
+                            shape = CircleShape
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -465,6 +560,131 @@ fun HealthScreen(
                         }
                         if (idx != state.illnessEpisodes.take(4).lastIndex) {
                             Spacer(modifier = Modifier.height(8.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4B. SMOOTHED WEIGHT TREND CARD (Happy Scale / Libra style, blurred in Privacy Mode)
+        item {
+            val wt = state.weightTrend
+            GarnewCard(cornerRadius = 26.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = stringResource(R.string.weight_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (wt != null) {
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "${String.format(locale, "%.1f", wt.latestTrendKg)} kg",
+                                    style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.privacyBlur(privacy)
+                                )
+                                val sign = if (wt.weeklyRateKg > 0.0) "+" else ""
+                                StatusPill(
+                                    text = stringResource(R.string.weight_rate_format, "$sign${String.format(locale, "%.2f", wt.weeklyRateKg)}"),
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.privacyBlur(privacy)
+                                )
+                            }
+                        }
+                    }
+                    IconButton(onClick = { showLogWeightDialog = true }) {
+                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.weight_add_title))
+                    }
+                }
+                if (wt != null && wt.points.size >= 2) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    WeightTrendChart(points = wt.points, privacyModeEnabled = privacy)
+                }
+            }
+        }
+
+        // 4C. CIRCADIAN CHRONOTYPE, SOCIAL JETLAG & 24H ENERGY WINDOW
+        state.circadian?.let { circ ->
+            item {
+                val chronoLabel = when (circ.chronotype) {
+                    Chronotype.EARLY_LARK -> stringResource(R.string.chronotype_lark)
+                    Chronotype.BALANCED -> stringResource(R.string.chronotype_balanced)
+                    Chronotype.NIGHT_OWL -> stringResource(R.string.chronotype_owl)
+                }
+                GarnewCard(
+                    cornerRadius = 26.dp,
+                    onClick = { showCircadianSheet = true }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Rounded.WbTwilight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Column {
+                                Text(stringResource(R.string.circadian_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(chronoLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        StatusPill(
+                            text = "${circ.socialJetlagLevel.badgeEmoji} ${stringResource(R.string.social_jetlag_format, circ.socialJetlagMin)}",
+                            containerColor = radarContainerColor(circ.socialJetlagLevel),
+                            contentColor = radarContentColor(circ.socialJetlagLevel)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    EnergyWindowBar(circadian = circ)
+                }
+            }
+        }
+
+        // 4D. OPTIONAL 100% OFFLINE CYCLE CARD (Opt-in only — hidden by default!)
+        if (state.preferences.cycleTrackingEnabled) {
+            item {
+                val cyc = state.cycleStatus
+                GarnewCard(cornerRadius = 26.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        if (cyc != null) {
+                            CyclePhaseRing(cycle = cyc, privacyModeEnabled = privacy)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.cycle_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            if (cyc != null) {
+                                val phaseRes = when (cyc.phase) {
+                                    CyclePhase.MENSTRUAL -> R.string.cycle_phase_menstrual
+                                    CyclePhase.FOLLICULAR -> R.string.cycle_phase_follicular
+                                    CyclePhase.OVULATORY -> R.string.cycle_phase_ovulatory
+                                    CyclePhase.LUTEAL -> R.string.cycle_phase_luteal
+                                }
+                                Text(
+                                    text = "${stringResource(phaseRes)} • ${stringResource(R.string.cycle_next_format, cyc.daysUntilNextPeriod)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.privacyBlur(privacy)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            FilterChip(
+                                selected = state.isTodayPeriodLogged,
+                                onClick = onTogglePeriodToday,
+                                label = { Text(stringResource(R.string.cycle_log_period_btn)) },
+                                shape = CircleShape
+                            )
                         }
                     }
                 }
@@ -799,6 +1019,121 @@ fun HealthScreen(
                 Icon(Icons.Rounded.Share, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(stringResource(R.string.share_now_btn))
+            }
+        }
+    }
+
+    // Dialog: Quick 2-second weight entry
+    if (showLogWeightDialog) {
+        var kgText by remember { mutableStateOf(state.weightTrend?.latestRawKg?.toString() ?: "") }
+        var fatText by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showLogWeightDialog = false },
+            title = { Text(stringResource(R.string.weight_add_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = kgText,
+                        onValueChange = { kgText = it },
+                        label = { Text(stringResource(R.string.weight_kg_label)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = fatText,
+                        onValueChange = { fatText = it },
+                        label = { Text(stringResource(R.string.weight_fat_label)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val kg = kgText.replace(',', '.').toDoubleOrNull()
+                        val fat = fatText.replace(',', '.').toDoubleOrNull()
+                        if (kg != null && kg in 25.0..280.0) {
+                            onLogWeight(kg, fat)
+                            showLogWeightDialog = false
+                        }
+                    }
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogWeightDialog = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
+    // BottomSheet: Body Pain Map
+    if (showPainSheet) {
+        BodyPainMapSheet(
+            onSavePain = onLogPain,
+            onDismiss = { showPainSheet = false }
+        )
+    }
+
+    // BottomSheet: Circadian details
+    if (showCircadianSheet && state.circadian != null) {
+        val c = state.circadian
+        GarnewDetailBottomSheet(
+            title = stringResource(R.string.circadian_title),
+            onDismiss = { showCircadianSheet = false }
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.circadian_detail_body,
+                    CircadianEngine.formatMinutesPastMidnight(c.weekdayMidSleepMin),
+                    CircadianEngine.formatMinutesPastMidnight(c.weekendMidSleepMin)
+                ),
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+    }
+
+    // BottomSheet: Health Summary PDF Export (A4)
+    if (showPdfSheet) {
+        GarnewDetailBottomSheet(
+            title = stringResource(R.string.pdf_export_title),
+            onDismiss = { showPdfSheet = false }
+        ) {
+            Text(
+                text = stringResource(R.string.pdf_export_sub),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            ExpressiveConnectedSegmentedPill(
+                options = listOf("30D", "90D"),
+                selectedIndex = if (pdfPeriodDays == 30) 0 else 1,
+                onSelect = { pdfPeriodDays = if (it == 0) 30 else 90 },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = pdfExcludeWeight, onCheckedChange = { pdfExcludeWeight = it })
+                Text(stringResource(R.string.pdf_exclude_weight), style = MaterialTheme.typography.bodyMedium)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = pdfExcludeCycle, onCheckedChange = { pdfExcludeCycle = it })
+                Text(stringResource(R.string.pdf_exclude_cycle), style = MaterialTheme.typography.bodyMedium)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = {
+                        pdfLauncher.launch("garnew-health-summary-${LocalDate.now()}.pdf")
+                        showPdfSheet = false
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) { Text(stringResource(R.string.pdf_export_btn)) }
+                Button(
+                    onClick = {
+                        onSharePdf(pdfPeriodDays, pdfExcludeWeight, pdfExcludeCycle)
+                        showPdfSheet = false
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) { Text(stringResource(R.string.pdf_share_btn)) }
             }
         }
     }
