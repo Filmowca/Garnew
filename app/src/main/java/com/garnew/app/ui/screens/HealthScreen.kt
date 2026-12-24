@@ -20,32 +20,38 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.garnew.app.R
+import com.garnew.app.domain.engine.ReadinessEngine
 import com.garnew.app.domain.model.FitnessPillar
 import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.RadarParameterCheck
@@ -58,12 +64,17 @@ import com.garnew.app.ui.components.DivergingPillarRow
 import com.garnew.app.ui.components.ExpressiveFilterChip
 import com.garnew.app.ui.components.GarnewCard
 import com.garnew.app.ui.components.GarnewDetailBottomSheet
+import com.garnew.app.ui.components.InteractiveSleepStagesChart
+import com.garnew.app.ui.components.InteractiveStressBatteryAreaChart
+import com.garnew.app.ui.components.InteractiveTrendLineChart
 import com.garnew.app.ui.components.StatusPill
 import com.garnew.app.ui.components.iconForTagKey
+import com.garnew.app.ui.components.privacyBlur
 import com.garnew.app.ui.components.radarAccentColor
 import com.garnew.app.ui.components.radarContainerColor
 import com.garnew.app.ui.components.radarContentColor
 import com.garnew.app.ui.theme.AnimatedFloatCounter
+import com.garnew.app.ui.theme.ExpressiveConnectedSegmentedPill
 import com.garnew.app.ui.theme.ExpressiveOrganicHero
 import com.garnew.app.ui.theme.ExpressiveShapes
 import com.garnew.app.ui.theme.GarnewMotion
@@ -71,6 +82,7 @@ import com.garnew.app.ui.theme.GarnewThemeExtras
 import com.garnew.app.ui.viewmodel.GarnewUiState
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Material 3 Expressive "Health" Screen (Visual-First):
@@ -85,11 +97,15 @@ fun HealthScreen(
     state: GarnewUiState,
     onToggleRecoveryMode: (Boolean, List<String>, String) -> Unit,
     onQuickLogSymptoms: (List<String>, Boolean) -> Unit,
+    onSelectPeriodDays: (Int) -> Unit,
+    onShareFitnessAge: (transparent: Boolean, primaryArgb: Int, surfaceArgb: Int, onSurfaceArgb: Int) -> Unit,
     onDialogOpenChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val sem = GarnewThemeExtras.semantic
+    val scheme = MaterialTheme.colorScheme
     val locale = Locale.getDefault()
+    val privacy = state.preferences.privacyModeEnabled
     val fitnessAge = state.fitnessAge
     val radar = state.radar
     val symptomTags = remember(state.customTags) {
@@ -102,9 +118,12 @@ fun HealthScreen(
     var selectedPillar by remember { mutableStateOf<FitnessPillar?>(null) }
     var selectedRadarCheck by remember { mutableStateOf<RadarParameterCheck?>(null) }
     var showRecoveryGuideSheet by remember { mutableStateOf(false) }
+    var showShareAgeSheet by remember { mutableStateOf(false) }
+    var trendDetailSheet by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     val manualRecoveryNote = stringResource(R.string.radar_note_manual_recovery)
     val dateFmt = DateTimeFormatter.ofPattern("d MMM", locale)
+    val shortDateFmt = DateTimeFormatter.ofPattern("dd.MM")
 
     val recoverySurfaceTone by animateColorAsState(
         targetValue = if (radar?.isRecoveryModeActive == true) {
@@ -142,11 +161,26 @@ fun HealthScreen(
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        StatusPill(
-                            text = fitnessAge.formattedDelta,
-                            containerColor = if (younger) sem.goodContainer else sem.cautionContainer,
-                            contentColor = if (younger) sem.onGoodContainer else sem.onCautionContainer
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            StatusPill(
+                                text = fitnessAge.formattedDelta,
+                                containerColor = if (younger) sem.goodContainer else sem.cautionContainer,
+                                contentColor = if (younger) sem.onGoodContainer else sem.onCautionContainer
+                            )
+                            IconButton(onClick = {
+                                showShareAgeSheet = true
+                                onDialogOpenChange(true)
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = stringResource(R.string.share_card_btn),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -165,12 +199,14 @@ fun HealthScreen(
                                     targetValue = fitnessAge.fitnessAge.toFloat(),
                                     formatter = { String.format(locale, "%.1f", it) },
                                     style = MaterialTheme.typography.displayLarge,
-                                    color = if (younger) sem.onGoodContainer else sem.onCautionContainer
+                                    color = if (younger) sem.onGoodContainer else sem.onCautionContainer,
+                                    modifier = Modifier.privacyBlur(privacy)
                                 )
                                 Text(
                                     text = stringResource(R.string.fitness_age_chrono_format, chronoTxt),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = (if (younger) sem.onGoodContainer else sem.onCautionContainer).copy(alpha = 0.8f)
+                                    color = (if (younger) sem.onGoodContainer else sem.onCautionContainer).copy(alpha = 0.8f),
+                                    modifier = Modifier.privacyBlur(privacy)
                                 )
                             }
                         }
@@ -435,6 +471,184 @@ fun HealthScreen(
             }
         }
 
+        // 5. EMBEDDED VISUAL HEALTH TRENDS (7D | 30D: Sleep, HRV/RHR, Stress & Body Battery)
+        if (state.trendMetrics.isNotEmpty()) {
+            item {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.trends_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    ExpressiveConnectedSegmentedPill(
+                        options = listOf(
+                            stringResource(R.string.period_7d_short),
+                            stringResource(R.string.period_30d_short)
+                        ),
+                        selectedIndex = if (state.trendPeriodDays == 7) 0 else 1,
+                        onSelect = { idx -> onSelectPeriodDays(if (idx == 0) 7 else 30) },
+                        modifier = Modifier.width(126.dp)
+                    )
+                }
+            }
+
+            // Sleep Stages Chart
+            state.readiness?.let { readiness ->
+                item {
+                    val lastNight = state.trendMetrics.last()
+                    val title = stringResource(R.string.trends_sleep_title)
+                    val insights = state.trendInsights
+                    GarnewCard(
+                        cornerRadius = 26.dp,
+                        onClick = {
+                            insights?.let {
+                                trendDetailSheet = title to it.sleepExplanation
+                                onDialogOpenChange(true)
+                            }
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Rounded.Bedtime, contentDescription = null, tint = sem.sleepAccent)
+                                Text(
+                                    text = ReadinessEngine.formatDuration(lastNight.sleepDurationMin),
+                                    style = MaterialTheme.typography.headlineSmall
+                                )
+                            }
+                            if (insights != null) {
+                                DetailsPill(onClick = {
+                                    trendDetailSheet = title to insights.sleepExplanation
+                                    onDialogOpenChange(true)
+                                })
+                            }
+                        }
+                        if (insights != null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(insights.sleepShortCaption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        InteractiveSleepStagesChart(
+                            metrics = state.trendMetrics,
+                            goalMinutes = readiness.sleepDebt.goalMinutes
+                        )
+                    }
+                }
+            }
+
+            // HRV & RHR Personal Norm Band Chart
+            if (state.trendMetrics.size >= 2 && state.baseline != null) {
+                item {
+                    val dateLabels = state.trendMetrics.map { it.date.format(shortDateFmt) }
+                    val title = stringResource(R.string.trends_heart_title)
+                    val insights = state.trendInsights
+                    GarnewCard(
+                        cornerRadius = 26.dp,
+                        onClick = {
+                            insights?.let {
+                                trendDetailSheet = title to it.heartExplanation
+                                onDialogOpenChange(true)
+                            }
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Rounded.Favorite, contentDescription = null, tint = sem.alert)
+                                Text(
+                                    text = "HRV ${state.trendMetrics.last().hrv.roundToInt()} • RHR ${state.trendMetrics.last().rhr}",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    modifier = Modifier.privacyBlur(privacy)
+                                )
+                            }
+                            if (insights != null) {
+                                DetailsPill(onClick = {
+                                    trendDetailSheet = title to insights.heartExplanation
+                                    onDialogOpenChange(true)
+                                })
+                            }
+                        }
+                        if (insights != null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(insights.heartShortCaption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        InteractiveTrendLineChart(
+                            values = state.trendMetrics.map { it.hrv },
+                            dates = dateLabels,
+                            lineColor = sem.good,
+                            bandLow = state.baseline.hrv.normalLow,
+                            bandHigh = state.baseline.hrv.normalHigh,
+                            unit = stringResource(R.string.unit_ms)
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                        )
+                        InteractiveTrendLineChart(
+                            values = state.trendMetrics.map { it.rhr.toDouble() },
+                            dates = dateLabels,
+                            lineColor = sem.alert,
+                            bandLow = state.baseline.rhr.normalLow,
+                            bandHigh = state.baseline.rhr.normalHigh,
+                            unit = stringResource(R.string.unit_bpm)
+                        )
+                    }
+                }
+            }
+
+            // Stress & Body Battery Gradient Area Chart
+            if (state.trendMetrics.size >= 2) {
+                item {
+                    val title = stringResource(R.string.trends_stress_bb_title)
+                    val insights = state.trendInsights
+                    GarnewCard(
+                        cornerRadius = 26.dp,
+                        onClick = {
+                            insights?.let {
+                                trendDetailSheet = title to it.stressExplanation
+                                onDialogOpenChange(true)
+                            }
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = sem.good)
+                                Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            }
+                            if (insights != null) {
+                                DetailsPill(onClick = {
+                                    trendDetailSheet = title to insights.stressExplanation
+                                    onDialogOpenChange(true)
+                                })
+                            }
+                        }
+                        if (insights != null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(insights.stressShortCaption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        InteractiveStressBatteryAreaChart(metrics = state.trendMetrics)
+                    }
+                }
+            }
+        }
+
         item { Spacer(modifier = Modifier.height(10.dp)) }
     }
 
@@ -532,6 +746,59 @@ fun HealthScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+        }
+    }
+
+    // BottomSheet 4: Embedded Health Trend detail explanation
+    trendDetailSheet?.let { (title, body) ->
+        GarnewDetailBottomSheet(
+            title = title,
+            onDismiss = {
+                trendDetailSheet = null
+                onDialogOpenChange(false)
+            }
+        ) {
+            Text(text = body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+
+    // BottomSheet 5: Share Fitness Age Card (Material You vs Transparent PNG)
+    if (showShareAgeSheet) {
+        var styleIdx by remember { mutableIntStateOf(0) }
+        GarnewDetailBottomSheet(
+            title = stringResource(R.string.share_card_title),
+            onDismiss = {
+                showShareAgeSheet = false
+                onDialogOpenChange(false)
+            }
+        ) {
+            ExpressiveConnectedSegmentedPill(
+                options = listOf(
+                    stringResource(R.string.share_style_material),
+                    stringResource(R.string.share_style_transparent)
+                ),
+                selectedIndex = styleIdx,
+                onSelect = { styleIdx = it },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                onClick = {
+                    onShareFitnessAge(
+                        styleIdx == 1,
+                        scheme.primary.toArgb(),
+                        scheme.surfaceContainerLow.toArgb(),
+                        scheme.onSurface.toArgb()
+                    )
+                    showShareAgeSheet = false
+                    onDialogOpenChange(false)
+                },
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Rounded.Share, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.share_now_btn))
             }
         }
     }

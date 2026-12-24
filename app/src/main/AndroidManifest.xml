@@ -39,7 +39,7 @@
                 android:value="true" />
         </service>
 
-        <!-- Interactive Health Radar notification quick actions (phone + Garmin watch) -->
+        <!-- Interactive Health Radar & Post-Workout RPE notification quick actions -->
         <receiver
             android:name=".notification.HealthRadarActionReceiver"
             android:exported="false">
@@ -47,8 +47,22 @@
                 <action android:name="com.garnew.app.action.RADAR_FEEL_OK" />
                 <action android:name="com.garnew.app.action.RADAR_STRESS_FATIGUE" />
                 <action android:name="com.garnew.app.action.RADAR_INFECTION_SYMPTOMS" />
+                <action android:name="com.garnew.app.action.WORKOUT_RPE_EASY" />
+                <action android:name="com.garnew.app.action.WORKOUT_RPE_MODERATE" />
+                <action android:name="com.garnew.app.action.WORKOUT_RPE_HARD" />
             </intent-filter>
         </receiver>
+
+        <!-- FileProvider for Share Cards (both flavors) & In-App Updater APKs (GitHub flavor only) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- Material You Home Screen Widget (Jetpack Glance) -->
         <receiver

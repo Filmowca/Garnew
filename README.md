@@ -5,8 +5,8 @@
 <h1 align="center">Garnew</h1>
 
 <p align="center">
-  <strong>A calm, 100% local-first Material You wellness hub for Garmin users on Android.</strong><br/>
-  Readiness · Fitness Age · Health Radar · Habit Correlations · Zero cloud servers · Zero AI subscriptions.
+  <strong>A calm, 100% local-first Material 3 Expressive wellness &amp; sport hub for Garmin users on Android.</strong><br/>
+  Readiness · ACWR &amp; Sport Hub · Fitness Age · Health Radar · Habit Correlations · Zero cloud servers · Zero ads.
 </p>
 
 <p align="center">
@@ -58,17 +58,16 @@ Visual showcase frames live in [`docs/screenshots/framed/`](docs/screenshots/fra
 
 ## Features
 
-- **Today — 3 Material You Progress Rings:** Glanceable **Readiness (0–100%)**, adaptive **Movement Goal** (scales down automatically on strained days instead of rigid 10,000 steps), and **Sleep** with 7-day Sleep Debt and a realistic tonight bedtime suggestion.
-- **Plain-Language “In Brief” Summary:** No walls of numbers. Every key metric displays a personal 30-day baseline range bar and 1–2 plain English or Polish sentences explaining what it means for your day.
-- **Fitness Age & Aging Pace:** Transparent biological Fitness Age and pace indicator (e.g., `0.85x — Slowing down`) computed locally across 5 pillars (**RHR**, **HRV**, **Sleep Regularity & Duration**, **Daily Steps**, **Weekly Intensity Minutes**) plus the top 1–2 levers for improvement.
-- **Health Radar & Recovery Mode (Illness):** Monitors 5 overnight biomarkers (**HRV, RHR, Respiration Rate, Overnight Stress, SpO2**) against your clean 30-day baseline (sick days are automatically excluded). Activating **Recovery Mode** pauses step goals, protects streaks, displays gentle recovery tips, and schedules a 48-hour check-in.
-- **5-Second Habit Journal & Local Correlations (“What works for you”):** Log habits & symptoms in 5 seconds; once a tag reaches 4+ logged days vs 4+ unlogged days, Garnew surfaces concrete next-morning deltas (`+11% Readiness`, `-15% HRV`, `+18 min deep sleep`) plus early symptom precursor detection.
-- **Refreshed Garmin Trends (7d / 30d):** Custom lightweight Compose `Canvas` charts for Sleep Stages, Heart & Recovery (HRV/RHR with shaded 30d norm band), Stress & Body Battery, and Activities — each with a contextual *“Why does this chart look like this?”* box.
+- **Material 3 Expressive & Glanceable-First UI:** Spatial/effects spring animations, organic Soft Scallop & Clover hero shapes, animated wavy progress bars, touch-scrubbable Canvas charts with haptics, and max 3–6 word micro-captions on cards (full context opens in a BottomSheet on tap).
+- **1-Tap Privacy Mode (👁️):** Instantly blurs sensitive metrics (exact age, HRV/RHR, journal notes) and trims the start & end (~15%) of GPS tracks around your home — ideal for screenshots and sharing.
+- **Today Hub:** Hero **Readiness (0–100%)** ring, Bento **Movement** (wavy progress + adaptive goal) & **Sleep** (stages strip + 7-day Sleep Debt), **“What today?”** visual sport suggestion, pulsing **Health Radar** + Bedtime, **Streaks with Illness Shield 🛡️**, instant Quick Check-in pills, and **Fitness Age** mini-hero.
+- **Full Sport Hub (`Sport`):** **ACWR (7d vs 28d)** semicircle gauge & **Training Status** (*Productive, Maintaining, Recovery, Overreaching, Detraining*), dynamic **Recovery Time** adjusted by sleep & HRV, **VO2 Max** trend with **5K/10K/HM race predictions** & **Personal Records (PR)**, **Hidden Fatigue** detector (low HR + high RPE), 12-week GitHub-style **Activity Heatmap**, **Then vs Now Form Comparator** (Aerobic Efficiency), **Gear Tracker** (shoes/bikes km limits + alerts), and **Local `.FIT` & `.GPX` Importer** (SAF, zero storage permissions).
+- **Workout Detail & Share Cards:** GPS route Canvas colored by Pace or HR Zone, bouncy **RPE 1–10** + feeling slider, configurable 5-zone HR distribution (**%HRmax / HRR Karvonen / %LTHR**), Aerobic/Anaerobic Training Effect, km Splits bars, touch-scrubbable telemetry (`HR / Pace / Elev / Cadence`), and **Share Card Generator** (Material You card or Transparent PNG overlay — also available for Fitness Age).
+- **Fitness Age, Health Radar & Embedded Trends (`Health`):** Organic Scallop Fitness Age Hero + Share Card, 5-pillar diverging Tornado chart, 5 overnight biomarker norm sliders (**HRV, RHR, Respiration, Overnight Stress, SpO2**), **Recovery Mode (Illness)** with **Illness Shield 🛡️** & 48h check-in, plus embedded `7D`/`30D` interactive Sleep, HRV/RHR norm band, and Stress/Body Battery charts.
+- **5-Second Habit Journal & Local Correlations (`Journal`):** 7-day dot strip, shape-morphing habit & symptom chips, concrete next-morning correlation cards (`+11% Readiness`, `-15% HRV`, `+18 min deep sleep`), wavy progress bars for pending tags, and early symptom precursor detection.
 - **Material You + 6 Pastels + Monochrome + AMOLED True Black:** Dynamic Color on Android 12+, plus **Sage, Lavender, Peach, Sky, Sand, Blush, Monochrome**, Light/Dark/System modes, and **AMOLED True Black** (`#000000` canvas, `#121212` cards).
-- **Garmin Watch-Friendly Notifications:** Concise Morning Summary titles (`Garnew • Readiness 84% 🟢 | Age: 30.2 yrs`) and interactive Health Radar alerts with quick-action buttons (**I feel OK**, **Stress / Fatigue**, **Infection symptoms**) that work straight from Garmin watches (e.g. Instinct 3).
-- **Material You Home Screen Widget (Jetpack Glance):** Wallpaper-adaptive widget showing Readiness, Fitness Age, Health Radar status, and daily motto.
-- **45-Day Demo Mode + Official Garmin Personal API:** Explore immediately with 45 days of coherent demo data, or switch to your own Garmin Personal API token (encrypted in **Android Keystore**) anytime.
-- **Full JSON Backup (Android SAF):** Export and restore your database, profile, themes, and journal to a pretty-printed JSON file with zero storage permissions (API key is never exported in plain text).
+- **Garmin Watch-Friendly Notifications & Glance Widget:** Morning Brief (with “What today?”), interactive Health Radar alerts, interactive Post-Workout RPE quick actions (*Easy / Moderate / Hard*), Gear wear alerts, and wallpaper-adaptive Jetpack Glance widget.
+- **45-Day Demo Mode + Official Garmin Personal API + JSON SAF Backup:** Explore immediately with 45 days of coherent demo data (~20 GPS workouts + 2 gear items), connect your own Garmin Personal API token (AES-256-GCM **Android Keystore**), or export/import full JSON backups (API key never exported).
 - **Full Bilingual Support (EN / PL):** English default + polished Polish, switchable per-app via **System / English / Polski**.
 
 ---

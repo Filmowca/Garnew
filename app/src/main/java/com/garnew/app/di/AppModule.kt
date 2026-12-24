@@ -7,6 +7,7 @@ import com.garnew.app.data.local.GarnewDatabase
 import com.garnew.app.data.local.dao.ActivityDao
 import com.garnew.app.data.local.dao.CustomTagDao
 import com.garnew.app.data.local.dao.DailyMetricDao
+import com.garnew.app.data.local.dao.GearDao
 import com.garnew.app.data.local.dao.IllnessEpisodeDao
 import com.garnew.app.data.local.dao.JournalDao
 import com.garnew.app.data.remote.GarminPersonalApiService
@@ -66,6 +67,9 @@ object AppModule {
 
     @Provides
     fun provideIllnessEpisodeDao(db: GarnewDatabase): IllnessEpisodeDao = db.illnessEpisodeDao()
+
+    @Provides
+    fun provideGearDao(db: GarnewDatabase): GearDao = db.gearDao()
 
     @Provides
     @Singleton

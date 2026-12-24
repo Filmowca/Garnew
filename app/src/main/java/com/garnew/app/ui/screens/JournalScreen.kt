@@ -60,6 +60,7 @@ import com.garnew.app.ui.components.MiniComparisonBar
 import com.garnew.app.ui.components.StatusPill
 import com.garnew.app.ui.components.WavyProgressBar
 import com.garnew.app.ui.components.iconForTagKey
+import com.garnew.app.ui.components.privacyBlur
 import com.garnew.app.ui.theme.GarnewMotion
 import com.garnew.app.ui.theme.GarnewThemeExtras
 import com.garnew.app.ui.theme.expressiveEntrance
@@ -279,7 +280,9 @@ fun JournalScreen(
                             placeholder = { Text(stringResource(R.string.journal_note_placeholder)) },
                             shape = RoundedCornerShape(18.dp),
                             maxLines = 2,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .privacyBlur(state.preferences.privacyModeEnabled)
                         )
                     }
                 }

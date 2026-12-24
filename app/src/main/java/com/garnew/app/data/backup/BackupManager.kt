@@ -6,11 +6,13 @@ import com.garnew.app.R
 import com.garnew.app.data.local.dao.ActivityDao
 import com.garnew.app.data.local.dao.CustomTagDao
 import com.garnew.app.data.local.dao.DailyMetricDao
+import com.garnew.app.data.local.dao.GearDao
 import com.garnew.app.data.local.dao.IllnessEpisodeDao
 import com.garnew.app.data.local.dao.JournalDao
 import com.garnew.app.data.local.entity.ActivityEntity
 import com.garnew.app.data.local.entity.CustomTagEntity
 import com.garnew.app.data.local.entity.DailyMetricEntity
+import com.garnew.app.data.local.entity.GearEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
 import com.garnew.app.data.preferences.UserPreferencesRepository
@@ -18,6 +20,8 @@ import com.garnew.app.data.text.AndroidGarnewTextProvider
 import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.Gender
+import com.garnew.app.domain.model.HrZoneConfig
+import com.garnew.app.domain.model.HrZoneMethod
 import com.garnew.app.domain.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.Serializable
@@ -44,6 +48,10 @@ data class GarnewBackupPayload(
     val colorPalette: String = ColorPaletteId.DYNAMIC.name,
     val amoledTrueBlack: Boolean = false,
     val appLanguage: String = AppLanguage.SYSTEM.name,
+    val hrZoneMethod: String = HrZoneMethod.HRR_KARVONEN.name,
+    val hrMaxBpm: Int = 188,
+    val hrLthrBpm: Int = 170,
+    val hrCustomUpperBounds: List<Int> = emptyList(),
     val supportPromptDismissedForever: Boolean = false,
     val supportPromptShownCount: Int = 0,
     val lastSupportPromptEpochMs: Long = 0L,
@@ -51,7 +59,8 @@ data class GarnewBackupPayload(
     val activities: List<BackupActivity>,
     val journalEntries: List<BackupJournalEntry>,
     val customTags: List<BackupCustomTag>,
-    val illnessEpisodes: List<BackupIllnessEpisode>
+    val illnessEpisodes: List<BackupIllnessEpisode>,
+    val gearItems: List<BackupGearItem> = emptyList()
 )
 
 @Serializable
@@ -88,7 +97,32 @@ data class BackupActivity(
     val distanceMeters: Double,
     val avgHr: Int,
     val calories: Int,
-    val trainingLoad: Int
+    val trainingLoad: Int,
+    val maxHr: Int = 0,
+    val elevationGainMeters: Double = 0.0,
+    val avgCadence: Int = 0,
+    val avgPowerWatts: Int = 0,
+    val vo2MaxEstimate: Double? = null,
+    val aerobicEffect: Double = 0.0,
+    val anaerobicEffect: Double = 0.0,
+    val rpe: Int? = null,
+    val feeling: Int? = null,
+    val gearId: String? = null,
+    val gpsPointsJson: String = "",
+    val splitsJson: String = "",
+    val seriesJson: String = "",
+    val source: String = "DEMO"
+)
+
+@Serializable
+data class BackupGearItem(
+    val id: String,
+    val name: String,
+    val category: String,
+    val defaultActivityType: String,
+    val maxDistanceKm: Double,
+    val initialDistanceKm: Double = 0.0,
+    val isArchived: Boolean = false
 )
 
 @Serializable
@@ -129,6 +163,7 @@ class BackupManager @Inject constructor(
     private val journalDao: JournalDao,
     private val customTagDao: CustomTagDao,
     private val illnessEpisodeDao: IllnessEpisodeDao,
+    private val gearDao: GearDao,
     private val preferencesRepository: UserPreferencesRepository,
     private val text: AndroidGarnewTextProvider,
     private val json: Json
@@ -145,6 +180,10 @@ class BackupManager @Inject constructor(
             colorPalette = prefs.colorPalette.name,
             amoledTrueBlack = prefs.amoledTrueBlack,
             appLanguage = prefs.appLanguage.name,
+            hrZoneMethod = prefs.hrZoneConfig.method.name,
+            hrMaxBpm = prefs.hrZoneConfig.maxHr,
+            hrLthrBpm = prefs.hrZoneConfig.lthr,
+            hrCustomUpperBounds = prefs.hrZoneConfig.customUpperBounds,
             supportPromptDismissedForever = prefs.supportPromptDismissedForever,
             supportPromptShownCount = prefs.supportPromptShownCount,
             lastSupportPromptEpochMs = prefs.lastSupportPromptEpochMs,
@@ -182,7 +221,21 @@ class BackupManager @Inject constructor(
                     distanceMeters = it.distanceMeters,
                     avgHr = it.avgHr,
                     calories = it.calories,
-                    trainingLoad = it.trainingLoad
+                    trainingLoad = it.trainingLoad,
+                    maxHr = it.maxHr,
+                    elevationGainMeters = it.elevationGainMeters,
+                    avgCadence = it.avgCadence,
+                    avgPowerWatts = it.avgPowerWatts,
+                    vo2MaxEstimate = it.vo2MaxEstimate,
+                    aerobicEffect = it.aerobicEffect,
+                    anaerobicEffect = it.anaerobicEffect,
+                    rpe = it.rpe,
+                    feeling = it.feeling,
+                    gearId = it.gearId,
+                    gpsPointsJson = it.gpsPointsJson,
+                    splitsJson = it.splitsJson,
+                    seriesJson = it.seriesJson,
+                    source = it.source
                 )
             },
             journalEntries = journalDao.getAll().map {
@@ -213,6 +266,17 @@ class BackupManager @Inject constructor(
                     note = it.note,
                     followUpScheduledAtEpochMs = it.followUpScheduledAtEpochMs,
                     isActive = it.isActive
+                )
+            },
+            gearItems = gearDao.getAll().map {
+                BackupGearItem(
+                    id = it.id,
+                    name = it.name,
+                    category = it.category,
+                    defaultActivityType = it.defaultActivityType,
+                    maxDistanceKm = it.maxDistanceKm,
+                    initialDistanceKm = it.initialDistanceKm,
+                    isArchived = it.isArchived
                 )
             }
         )
@@ -247,6 +311,16 @@ class BackupManager @Inject constructor(
             amoledTrueBlack = payload.amoledTrueBlack,
             appLanguage = lang
         )
+        val hrMethod = runCatching { HrZoneMethod.valueOf(payload.hrZoneMethod) }
+            .getOrDefault(HrZoneMethod.HRR_KARVONEN)
+        preferencesRepository.updateHrZoneConfig(
+            HrZoneConfig(
+                method = hrMethod,
+                maxHr = payload.hrMaxBpm,
+                lthr = payload.hrLthrBpm,
+                customUpperBounds = payload.hrCustomUpperBounds
+            )
+        )
         preferencesRepository.restoreSupportPromptPreference(
             dismissedForever = payload.supportPromptDismissedForever,
             shownCount = payload.supportPromptShownCount,
@@ -258,6 +332,7 @@ class BackupManager @Inject constructor(
         journalDao.clearAll()
         customTagDao.clearAll()
         illnessEpisodeDao.clearAll()
+        gearDao.clearAll()
 
         dailyMetricDao.upsertAll(payload.dailyMetrics.map {
             DailyMetricEntity(
@@ -293,7 +368,21 @@ class BackupManager @Inject constructor(
                 distanceMeters = it.distanceMeters,
                 avgHr = it.avgHr,
                 calories = it.calories,
-                trainingLoad = it.trainingLoad
+                trainingLoad = it.trainingLoad,
+                maxHr = it.maxHr,
+                elevationGainMeters = it.elevationGainMeters,
+                avgCadence = it.avgCadence,
+                avgPowerWatts = it.avgPowerWatts,
+                vo2MaxEstimate = it.vo2MaxEstimate,
+                aerobicEffect = it.aerobicEffect,
+                anaerobicEffect = it.anaerobicEffect,
+                rpe = it.rpe,
+                feeling = it.feeling,
+                gearId = it.gearId,
+                gpsPointsJson = it.gpsPointsJson,
+                splitsJson = it.splitsJson,
+                seriesJson = it.seriesJson,
+                source = it.source
             )
         })
         journalDao.upsertAll(payload.journalEntries.map {
@@ -324,6 +413,18 @@ class BackupManager @Inject constructor(
                 note = it.note,
                 followUpScheduledAtEpochMs = it.followUpScheduledAtEpochMs,
                 isActive = it.isActive
+            )
+        })
+        gearDao.upsertAll(payload.gearItems.map {
+            GearEntity(
+                id = it.id,
+                name = it.name,
+                category = it.category,
+                defaultActivityType = it.defaultActivityType,
+                maxDistanceKm = it.maxDistanceKm,
+                initialDistanceKm = it.initialDistanceKm,
+                isArchived = it.isArchived,
+                createdAtEpochMs = System.currentTimeMillis()
             )
         })
 

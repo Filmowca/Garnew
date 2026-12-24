@@ -37,6 +37,7 @@ import com.garnew.app.domain.engine.FitnessAgeEngine
 import com.garnew.app.domain.engine.HealthRadarEngine
 import com.garnew.app.domain.engine.InsightsTranslatorEngine
 import com.garnew.app.domain.engine.ReadinessEngine
+import com.garnew.app.domain.engine.TrainingLoadEngine
 import com.garnew.app.domain.model.HealthRadarLevel
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -48,7 +49,8 @@ data class WidgetSnapshot(
     val readinessLabel: String,
     val fitnessAgePill: String,
     val radarEmoji: String,
-    val shortCaption: String
+    val shortCaption: String,
+    val whatTodayPill: String = ""
 )
 
 @EntryPoint
@@ -60,6 +62,7 @@ interface GarnewWidgetEntryPoint {
     fun fitnessAgeEngine(): FitnessAgeEngine
     fun healthRadarEngine(): HealthRadarEngine
     fun insightsTranslatorEngine(): InsightsTranslatorEngine
+    fun trainingLoadEngine(): TrainingLoadEngine
     fun textProvider(): AndroidGarnewTextProvider
 }
 
@@ -102,6 +105,15 @@ class GarnewGlanceWidget : GlanceAppWidget() {
                     isRecoveryModeActive = prefs.isRecoveryModeActive
                 )
                 val fitnessAge = ep.fitnessAgeEngine().compute(metrics, sickDates, prefs.profile)
+                val activities = repo.getSnapshotActivities()
+                val trainingLoad = ep.trainingLoadEngine().analyze(
+                    activities = activities,
+                    dailyMetrics = metrics,
+                    baseline = baseline,
+                    readiness = readiness,
+                    radar = radar,
+                    hrConfig = prefs.hrZoneConfig
+                )
                 val insights = ep.insightsTranslatorEngine().buildDailyInsights(
                     today = metrics.last(),
                     baseline = baseline,
@@ -115,7 +127,8 @@ class GarnewGlanceWidget : GlanceAppWidget() {
                     readinessLabel = text.string(R.string.ring_readiness),
                     fitnessAgePill = text.string(R.string.fitness_age_years_format, ageFormatted),
                     radarEmoji = if (radar.isRecoveryModeActive) "🛡️" else radar.level.badgeEmoji,
-                    shortCaption = insights.widgetMotto
+                    shortCaption = insights.widgetMotto,
+                    whatTodayPill = trainingLoad.whatToday.shortTitle
                 )
             } else {
                 defaultSnapshot(text)
@@ -205,7 +218,7 @@ class GarnewGlanceWidget : GlanceAppWidget() {
                         )
                     )
                     Text(
-                        text = snapshot.shortCaption,
+                        text = if (snapshot.whatTodayPill.isNotBlank()) "⚡ ${snapshot.whatTodayPill}" else snapshot.shortCaption,
                         style = TextStyle(
                             color = GlanceTheme.colors.primary,
                             fontWeight = FontWeight.Bold,

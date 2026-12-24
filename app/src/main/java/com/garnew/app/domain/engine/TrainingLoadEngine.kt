@@ -1,0 +1,265 @@
+package com.garnew.app.domain.engine
+
+import com.garnew.app.domain.model.ActivityRecord
+import com.garnew.app.domain.model.BaselineSnapshot
+import com.garnew.app.domain.model.DailyMetric
+import com.garnew.app.domain.model.HealthRadarLevel
+import com.garnew.app.domain.model.HealthRadarResult
+import com.garnew.app.domain.model.HeatmapDay
+import com.garnew.app.domain.model.HrZoneConfig
+import com.garnew.app.domain.model.PersonalRecord
+import com.garnew.app.domain.model.RacePredictions
+import com.garnew.app.domain.model.ReadinessResult
+import com.garnew.app.domain.model.TrainingLoadResult
+import com.garnew.app.domain.model.TrainingStatus
+import com.garnew.app.domain.model.WhatTodaySuggestion
+import com.garnew.app.domain.text.CanonicalTags
+import com.garnew.app.domain.text.GarnewTextProvider
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.exp
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
+/**
+ * Local deterministic sports physiology engine:
+ * - Banister-inspired TRIMP per activity (HR reserve or RPE fallback),
+ * - ACWR (7-day Acute vs 28-day Chronic Workload Ratio) & Garmin-style Training Status,
+ * - Dynamic Recovery Time (hours) adjusted by overnight HRV & sleep debt,
+ * - VO2 Max trend, Riegel race time predictions (5K / 10K / HM) & Personal Records (PR),
+ * - "What today?" graphic recommendation,
+ * - Hidden Fatigue detector (low-HR sessions repeatedly rated high RPE ≥ 7),
+ * - 12-week (84-day) GitHub-style Activity Heatmap.
+ */
+@Singleton
+class TrainingLoadEngine @Inject constructor(
+    private val text: GarnewTextProvider
+) {
+
+    fun calculateTrimp(
+        activity: ActivityRecord,
+        restingHr: Int = 56,
+        maxHr: Int = 188
+    ): Double {
+        if (activity.trainingLoad > 0) return activity.trainingLoad.toDouble()
+        val duration = activity.durationMin.coerceAtLeast(1).toDouble()
+        if (activity.avgHr > restingHr + 15) {
+            val hrr = ((activity.avgHr - restingHr).toDouble() / (maxHr - restingHr).coerceAtLeast(60)).coerceIn(0.15, 1.0)
+            return (duration * hrr * 0.64 * exp(1.92 * hrr)).coerceIn(5.0, 400.0)
+        }
+        val rpeFactor = (activity.rpe ?: 5).coerceIn(1, 10) / 5.0
+        return (duration * 1.15 * rpeFactor).coerceIn(5.0, 300.0)
+    }
+
+    fun analyze(
+        activities: List<ActivityRecord>,
+        dailyMetrics: List<DailyMetric>,
+        baseline: BaselineSnapshot?,
+        readiness: ReadinessResult?,
+        radar: HealthRadarResult?,
+        hrConfig: HrZoneConfig = HrZoneConfig(),
+        today: LocalDate = LocalDate.now()
+    ): TrainingLoadResult {
+        val rhr = baseline?.rhr?.mean30d?.roundToInt() ?: dailyMetrics.lastOrNull()?.rhr ?: 56
+        val maxHr = hrConfig.maxHr
+
+        // Daily total load map across last 84 days
+        val loadByDate = mutableMapOf<LocalDate, Double>()
+        activities.forEach { act ->
+            val trimp = calculateTrimp(act, rhr, maxHr)
+            loadByDate[act.date] = (loadByDate[act.date] ?: 0.0) + trimp
+        }
+
+        // 7-day Acute Load (daily average) and 28-day Chronic Load (daily average)
+        var acuteSum = 0.0
+        for (d in 0 until 7) {
+            acuteSum += loadByDate[today.minusDays(d.toLong())] ?: 0.0
+        }
+        var chronicSum = 0.0
+        for (d in 0 until 28) {
+            chronicSum += loadByDate[today.minusDays(d.toLong())] ?: 0.0
+        }
+
+        val acuteAvg = acuteSum / 7.0
+        val chronicAvg = chronicSum / 28.0
+        val acwr = if (chronicAvg >= 5.0) {
+            ((acuteAvg / chronicAvg) * 100.0).roundToInt() / 100.0
+        } else if (acuteAvg > 0.0) {
+            1.0
+        } else {
+            0.0
+        }
+
+        val vo2Samples = activities
+            .sortedBy { it.date }
+            .mapNotNull { it.vo2MaxEstimate }
+        val vo2Trend = if (vo2Samples.isNotEmpty()) {
+            vo2Samples.takeLast(8)
+        } else {
+            val est = estimateVo2MaxFallback(rhr, maxHr)
+            listOf(est)
+        }
+        val currentVo2 = ((vo2Trend.last() * 10.0).roundToInt() / 10.0)
+        val vo2Rising = vo2Trend.size >= 2 && (vo2Trend.last() - vo2Trend.first()) >= 0.3
+
+        val status = when {
+            radar?.isRecoveryModeActive == true || radar?.level == HealthRadarLevel.ALERT -> TrainingStatus.RECOVERY
+            acwr > 1.38 -> TrainingStatus.OVERREACHING
+            acwr in 0.85..1.35 && (vo2Rising || (readiness?.score ?: 70) >= 65) -> TrainingStatus.PRODUCTIVE
+            acwr in 0.78..1.38 -> TrainingStatus.MAINTAINING
+            acwr < 0.65 && chronicAvg > 8.0 -> TrainingStatus.DETRAINING
+            else -> TrainingStatus.RECOVERY
+        }
+
+        // Dynamic Recovery Time (hours remaining), modulated by HRV z-score and sleep debt
+        val latestWork = activities
+            .filter { !it.date.isAfter(today) }
+            .maxByOrNull { it.date }
+        val baseRecoveryHrs = if (latestWork != null) {
+            val daysAgo = ChronoUnit.DAYS.between(latestWork.date, today).coerceAtLeast(0L)
+            val load = calculateTrimp(latestWork, rhr, maxHr)
+            val initialHrs = (load * 0.42).coerceIn(6.0, 56.0)
+            (initialHrs - daysAgo * 22.0).coerceAtLeast(0.0)
+        } else {
+            0.0
+        }
+        val hrvZ = baseline?.hrv?.zScore ?: 0.0
+        val hrvModifier = when {
+            hrvZ <= -1.3 -> 1.35
+            hrvZ <= -0.6 -> 1.15
+            hrvZ >= 0.8 -> 0.82
+            else -> 1.0
+        }
+        val sleepDebtMin = readiness?.sleepDebt?.debtMinutes7d ?: 0
+        val sleepBonusHrs = if (sleepDebtMin > 90) 6.0 else if (sleepDebtMin > 45) 3.0 else 0.0
+        val recoveryHours = if (radar?.isRecoveryModeActive == true) {
+            48
+        } else {
+            (baseRecoveryHrs * hrvModifier + sleepBonusHrs).roundToInt().coerceIn(0, 72)
+        }
+
+        // Hidden fatigue detection: ≥2 recent (14d) low-HR workouts (HR < 72% HRmax) rated RPE ≥ 7
+        val recent14 = activities.filter { !it.date.isBefore(today.minusDays(14)) }
+        val lowHrHighRpeCount = recent14.count { act ->
+            val rpe = act.rpe ?: return@count false
+            val lowHrThreshold = (maxHr * 0.72).roundToInt()
+            act.avgHr in 70..lowHrThreshold && rpe >= 7
+        }
+        val hiddenFatigue = lowHrHighRpeCount >= 2
+
+        // "What today?" suggestion
+        val readinessScore = readiness?.score ?: 70
+        val suggestionLevel = when {
+            radar?.isRecoveryModeActive == true || radar?.level == HealthRadarLevel.ALERT || recoveryHours >= 34 -> "REST"
+            hiddenFatigue || radar?.level == HealthRadarLevel.CAUTION || readinessScore < 55 || acwr > 1.38 || recoveryHours >= 18 -> "WALK"
+            readinessScore >= 78 && acwr <= 1.22 && recoveryHours <= 8 -> "TEMPO"
+            else -> "ZONE2"
+        }
+        val whatToday = WhatTodaySuggestion(
+            level = suggestionLevel,
+            shortTitle = text.whatTodayShort(suggestionLevel),
+            detailExplanation = text.whatTodayDetail(suggestionLevel),
+            targetMinutes = when (suggestionLevel) {
+                "REST" -> 0
+                "WALK" -> 20
+                "ZONE2" -> 30
+                else -> 40
+            }
+        )
+
+        val predictions = calculateRacePredictions(currentVo2)
+        val prs = computePersonalRecords(activities)
+
+        // 12-week (84 days) Activity Heatmap
+        val heatmap = (83 downTo 0).map { offset ->
+            val d = today.minusDays(offset.toLong())
+            val dayLoad = (loadByDate[d] ?: 0.0).roundToInt()
+            val intensity = when {
+                dayLoad <= 0 -> 0
+                dayLoad < 35 -> 1
+                dayLoad < 75 -> 2
+                dayLoad < 120 -> 3
+                else -> 4
+            }
+            HeatmapDay(date = d, load = dayLoad, intensityLevel = intensity)
+        }
+
+        return TrainingLoadResult(
+            acuteLoad7d = (acuteAvg * 10.0).roundToInt() / 10.0,
+            chronicLoad28d = (chronicAvg * 10.0).roundToInt() / 10.0,
+            acwr = acwr,
+            status = status,
+            recoveryHoursRemaining = recoveryHours,
+            vo2Max = currentVo2,
+            vo2MaxTrend = vo2Trend,
+            racePredictions = predictions,
+            personalRecords = prs,
+            whatToday = whatToday,
+            hiddenFatigueDetected = hiddenFatigue,
+            heatmapDays = heatmap
+        )
+    }
+
+    private fun estimateVo2MaxFallback(rhr: Int, maxHr: Int): Double {
+        // Uth–Sørensen–Overgaard–Pedersen ratio approximation
+        return ((15.3 * (maxHr.toDouble() / rhr.coerceIn(40, 95))) * 10.0).roundToInt() / 10.0
+    }
+
+    /**
+     * Derives realistic 5K / 10K / Half-Marathon estimates from VO2 Max via
+     * Daniels VDOT approximation + Riegel endurance scaling (t2 = t1 * (d2/d1)^1.06).
+     */
+    private fun calculateRacePredictions(vo2Max: Double): RacePredictions {
+        val clamped = vo2Max.coerceIn(30.0, 75.0)
+        // 5K baseline velocity (m/min) scales smoothly with VO2 Max
+        val velocityMPerMin = (clamped - 4.6) * 4.95
+        val fiveKmSec = ((5000.0 / velocityMPerMin.coerceAtLeast(110.0)) * 60.0).roundToInt().coerceIn(900, 2700)
+        val tenKmSec = (fiveKmSec * (10.0 / 5.0).pow(1.065)).roundToInt()
+        val hmSec = (fiveKmSec * (21.0975 / 5.0).pow(1.07)).roundToInt()
+        return RacePredictions(fiveKmSec, tenKmSec, hmSec)
+    }
+
+    private fun computePersonalRecords(activities: List<ActivityRecord>): List<PersonalRecord> {
+        val prs = mutableListOf<PersonalRecord>()
+        val runs = activities.filter { it.type == CanonicalTags.ACT_TYPE_RUNNING && it.distanceMeters >= 1000.0 }
+        val rides = activities.filter { it.type == CanonicalTags.ACT_TYPE_CYCLING && it.distanceMeters >= 5000.0 }
+
+        runs.filter { it.distanceMeters >= 5000.0 }
+            .minByOrNull { it.paceMinPerKm }
+            ?.let { best5k ->
+                val sec5k = (best5k.paceMinPerKm * 5.0 * 60.0).roundToInt()
+                prs += PersonalRecord("5K", formatDurationSec(sec5k), best5k.date)
+            }
+
+        runs.maxByOrNull { it.distanceMeters }?.let { longest ->
+            prs += PersonalRecord(
+                "Longest run",
+                String.format(Locale.US, "%.1f km", longest.distanceKm),
+                longest.date
+            )
+        }
+
+        rides.maxByOrNull { it.distanceMeters }?.let { longestRide ->
+            prs += PersonalRecord(
+                "Longest ride",
+                String.format(Locale.US, "%.1f km", longestRide.distanceKm),
+                longestRide.date
+            )
+        }
+
+        return prs
+    }
+
+    companion object {
+        fun formatDurationSec(totalSec: Int): String {
+            val h = totalSec / 3600
+            val m = (totalSec % 3600) / 60
+            val s = totalSec % 60
+            return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s)
+            else String.format(Locale.US, "%d:%02d", m, s)
+        }
+    }
+}

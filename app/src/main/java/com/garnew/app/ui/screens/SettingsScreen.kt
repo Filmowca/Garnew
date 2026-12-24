@@ -31,6 +31,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Notifications
@@ -89,6 +91,8 @@ import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.Gender
+import com.garnew.app.domain.model.HrZoneConfig
+import com.garnew.app.domain.model.HrZoneMethod
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.model.ThemeMode
 import com.garnew.app.ui.components.GarnewCard
@@ -113,6 +117,7 @@ enum class SettingsSection(val route: String) {
 fun SettingsHubScreen(
     state: GarnewUiState,
     onOpenSection: (SettingsSection) -> Unit,
+    onOpenGearTracker: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val prefs = state.preferences
@@ -171,6 +176,13 @@ fun SettingsHubScreen(
                     title = stringResource(R.string.settings_profile_title),
                     summary = profileSummary,
                     onClick = { onOpenSection(SettingsSection.PROFILE) }
+                )
+                SettingsHubDivider()
+                SettingsHubRow(
+                    icon = Icons.Rounded.FitnessCenter,
+                    title = stringResource(R.string.settings_gear_title),
+                    summary = stringResource(R.string.settings_summary_gear, state.gearStatuses.size),
+                    onClick = onOpenGearTracker
                 )
                 SettingsHubDivider()
                 SettingsHubRow(
@@ -463,11 +475,12 @@ fun AppearanceSettingsScreen(
 // =============================================================================
 // Sub-screen 2: Profile & Goals
 // =============================================================================
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileSettingsScreen(
     state: GarnewUiState,
     onUpdateProfile: (LocalDate, Gender, Double) -> Unit,
+    onUpdateHrZoneConfig: (HrZoneConfig) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val prefs = state.preferences
@@ -475,6 +488,10 @@ fun ProfileSettingsScreen(
     var birthDateError by remember { mutableStateOf(false) }
     var selectedGender by remember(prefs.profile.gender) { mutableStateOf(prefs.profile.gender) }
     var sleepGoalHours by remember(prefs.profile.sleepGoalHours) { mutableDoubleStateOf(prefs.profile.sleepGoalHours) }
+
+    var hrMethod by remember(prefs.hrZoneConfig.method) { mutableStateOf(prefs.hrZoneConfig.method) }
+    var maxHrText by remember(prefs.hrZoneConfig.maxHr) { mutableStateOf(prefs.hrZoneConfig.maxHr.toString()) }
+    var lthrText by remember(prefs.hrZoneConfig.lthr) { mutableStateOf(prefs.hrZoneConfig.lthr.toString()) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -549,6 +566,67 @@ fun ProfileSettingsScreen(
                         }
                     },
                     enabled = !birthDateError,
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.profile_save_btn))
+                }
+            }
+        }
+
+        // Heart Rate Zone Configuration (%HRmax / HRR Karvonen / %LTHR)
+        item {
+            GarnewCard {
+                Text(
+                    text = stringResource(R.string.settings_hr_zones_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    val methods = listOf(
+                        HrZoneMethod.PERCENT_HRMAX to stringResource(R.string.hr_method_hrmax),
+                        HrZoneMethod.HRR_KARVONEN to stringResource(R.string.hr_method_hrr),
+                        HrZoneMethod.PERCENT_LTHR to stringResource(R.string.hr_method_lthr)
+                    )
+                    methods.forEachIndexed { idx, (method, label) ->
+                        SegmentedButton(
+                            selected = hrMethod == method,
+                            onClick = { hrMethod = method },
+                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = methods.size)
+                        ) {
+                            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = maxHrText,
+                        onValueChange = { maxHrText = it.filter(Char::isDigit).take(3) },
+                        label = { Text(stringResource(R.string.hr_max_label)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = lthrText,
+                        onValueChange = { lthrText = it.filter(Char::isDigit).take(3) },
+                        label = { Text(stringResource(R.string.hr_lthr_label)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                FilledTonalButton(
+                    onClick = {
+                        onUpdateHrZoneConfig(
+                            HrZoneConfig(
+                                method = hrMethod,
+                                maxHr = maxHrText.toIntOrNull()?.coerceIn(130, 225) ?: 188,
+                                lthr = lthrText.toIntOrNull()?.coerceIn(110, 210) ?: 170
+                            )
+                        )
+                    },
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -796,11 +874,17 @@ fun DataSourceSettingsScreen(
     onSaveApiToken: (String) -> Unit,
     onTestAndSyncApi: () -> Unit,
     onRegenerateDemo: () -> Unit,
+    onImportActivityFile: (Uri) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val prefs = state.preferences
     var tokenInput by remember { mutableStateOf("") }
     var showToken by remember { mutableStateOf(false) }
+    val importActivityLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onImportActivityFile(uri)
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -843,6 +927,16 @@ fun DataSourceSettingsScreen(
                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(stringResource(R.string.source_regenerate_demo))
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { importActivityLauncher.launch(arrayOf("*/*")) },
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.sport_import_btn))
                     }
                 } else {
                     Surface(

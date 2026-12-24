@@ -31,14 +31,21 @@ class GarnewNotificationManager @Inject constructor(
     companion object {
         const val CHANNEL_MORNING = "garnew_morning_summary"
         const val CHANNEL_RADAR = "garnew_health_radar"
+        const val CHANNEL_SPORT = "garnew_sport_gear"
 
         const val NOTIF_ID_MORNING = 1001
         const val NOTIF_ID_RADAR = 1002
         const val NOTIF_ID_FOLLOW_UP = 1003
+        const val NOTIF_ID_POST_WORKOUT_RPE = 1004
+        const val NOTIF_ID_GEAR_ALERT = 1005
 
         const val ACTION_RADAR_FEEL_OK = "com.garnew.app.action.RADAR_FEEL_OK"
         const val ACTION_RADAR_STRESS_FATIGUE = "com.garnew.app.action.RADAR_STRESS_FATIGUE"
         const val ACTION_RADAR_INFECTION = "com.garnew.app.action.RADAR_INFECTION_SYMPTOMS"
+        const val ACTION_WORKOUT_RPE_EASY = "com.garnew.app.action.WORKOUT_RPE_EASY"
+        const val ACTION_WORKOUT_RPE_MODERATE = "com.garnew.app.action.WORKOUT_RPE_MODERATE"
+        const val ACTION_WORKOUT_RPE_HARD = "com.garnew.app.action.WORKOUT_RPE_HARD"
+        const val EXTRA_ACTIVITY_ID = "extra_activity_id"
     }
 
     fun createChannels() {
@@ -60,8 +67,17 @@ class GarnewNotificationManager @Inject constructor(
             description = text.string(R.string.notif_channel_radar_desc)
         }
 
+        val sportChannel = NotificationChannel(
+            CHANNEL_SPORT,
+            text.string(R.string.notif_channel_sport_name),
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = text.string(R.string.notif_channel_sport_desc)
+        }
+
         manager.createNotificationChannel(morningChannel)
         manager.createNotificationChannel(radarChannel)
+        manager.createNotificationChannel(sportChannel)
     }
 
     fun showMorningSummaryNotification(title: String, body: String) {
@@ -137,6 +153,58 @@ class GarnewNotificationManager @Inject constructor(
             .build()
 
         NotificationManagerCompat.from(context).notify(NOTIF_ID_FOLLOW_UP, notification)
+    }
+
+    fun showPostWorkoutRpeNotification(activityId: String, activityName: String) {
+        if (!canPostNotifications()) return
+        val title = text.string(R.string.notif_rpe_title, activityName)
+        val body = text.string(R.string.notif_rpe_body)
+
+        fun rpeAction(action: String, labelRes: Int, reqCode: Int): NotificationCompat.Action {
+            val intent = Intent(context, HealthRadarActionReceiver::class.java).apply {
+                this.action = action
+                putExtra(EXTRA_ACTIVITY_ID, activityId)
+            }
+            val pi = PendingIntent.getBroadcast(
+                context,
+                reqCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            return NotificationCompat.Action.Builder(0, text.string(labelRes), pi).build()
+        }
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_SPORT)
+            .setSmallIcon(R.drawable.ic_notification_garnew)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setContentIntent(openAppPendingIntent(14))
+            .setAutoCancel(true)
+            .addAction(rpeAction(ACTION_WORKOUT_RPE_EASY, R.string.notif_rpe_easy, 301))
+            .addAction(rpeAction(ACTION_WORKOUT_RPE_MODERATE, R.string.notif_rpe_moderate, 302))
+            .addAction(rpeAction(ACTION_WORKOUT_RPE_HARD, R.string.notif_rpe_hard, 303))
+            .build()
+
+        NotificationManagerCompat.from(context).notify(NOTIF_ID_POST_WORKOUT_RPE, notification)
+    }
+
+    fun showGearWearAlertNotification(gearName: String, totalKm: Int, maxKm: Int) {
+        if (!canPostNotifications()) return
+        val title = text.string(R.string.notif_gear_title, gearName)
+        val body = text.string(R.string.notif_gear_body, totalKm, maxKm)
+        val notification = NotificationCompat.Builder(context, CHANNEL_SPORT)
+            .setSmallIcon(R.drawable.ic_notification_garnew)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setContentIntent(openAppPendingIntent(15))
+            .setAutoCancel(true)
+            .build()
+
+        NotificationManagerCompat.from(context).notify(NOTIF_ID_GEAR_ALERT, notification)
+    }
+
+    fun cancelRpeNotification() {
+        NotificationManagerCompat.from(context).cancel(NOTIF_ID_POST_WORKOUT_RPE)
     }
 
     fun showTestNotification(title: String, body: String) {

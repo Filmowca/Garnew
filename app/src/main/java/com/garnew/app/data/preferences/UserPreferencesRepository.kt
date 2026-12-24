@@ -14,6 +14,8 @@ import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.Gender
+import com.garnew.app.domain.model.HrZoneConfig
+import com.garnew.app.domain.model.HrZoneMethod
 import com.garnew.app.domain.model.ThemeMode
 import com.garnew.app.domain.model.UserProfile
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -46,7 +48,9 @@ data class UserPreferences(
     val firstInstallEpochMs: Long = 0L,
     val lastSupportPromptEpochMs: Long = 0L,
     val supportPromptShownCount: Int = 0,
-    val supportPromptDismissedForever: Boolean = false
+    val supportPromptDismissedForever: Boolean = false,
+    val hrZoneConfig: HrZoneConfig = HrZoneConfig(),
+    val privacyModeEnabled: Boolean = false
 )
 
 @Singleton
@@ -77,6 +81,11 @@ class UserPreferencesRepository @Inject constructor(
         val LAST_SUPPORT_PROMPT_EPOCH_MS = longPreferencesKey("last_support_prompt_epoch_ms")
         val SUPPORT_PROMPT_SHOWN_COUNT = intPreferencesKey("support_prompt_shown_count")
         val SUPPORT_PROMPT_DISMISSED_FOREVER = booleanPreferencesKey("support_prompt_dismissed_forever")
+        val HR_ZONE_METHOD = stringPreferencesKey("hr_zone_method")
+        val HR_MAX_BPM = intPreferencesKey("hr_max_bpm")
+        val HR_LTHR_BPM = intPreferencesKey("hr_lthr_bpm")
+        val HR_CUSTOM_BOUNDS = stringPreferencesKey("hr_custom_bounds")
+        val PRIVACY_MODE = booleanPreferencesKey("privacy_mode_enabled")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.garnewDataStore.data.map { prefs ->
@@ -123,7 +132,17 @@ class UserPreferencesRepository @Inject constructor(
             firstInstallEpochMs = prefs[Keys.FIRST_INSTALL_EPOCH_MS] ?: 0L,
             lastSupportPromptEpochMs = prefs[Keys.LAST_SUPPORT_PROMPT_EPOCH_MS] ?: 0L,
             supportPromptShownCount = prefs[Keys.SUPPORT_PROMPT_SHOWN_COUNT] ?: 0,
-            supportPromptDismissedForever = prefs[Keys.SUPPORT_PROMPT_DISMISSED_FOREVER] ?: false
+            supportPromptDismissedForever = prefs[Keys.SUPPORT_PROMPT_DISMISSED_FOREVER] ?: false,
+            hrZoneConfig = HrZoneConfig(
+                method = prefs[Keys.HR_ZONE_METHOD]?.let { runCatching { HrZoneMethod.valueOf(it) }.getOrNull() }
+                    ?: HrZoneMethod.HRR_KARVONEN,
+                maxHr = (prefs[Keys.HR_MAX_BPM] ?: 188).coerceIn(130, 220),
+                lthr = (prefs[Keys.HR_LTHR_BPM] ?: 170).coerceIn(110, 205),
+                customUpperBounds = prefs[Keys.HR_CUSTOM_BOUNDS].orEmpty()
+                    .split(",")
+                    .mapNotNull { it.trim().toIntOrNull() }
+            ),
+            privacyModeEnabled = prefs[Keys.PRIVACY_MODE] ?: false
         )
     }
 
@@ -240,5 +259,20 @@ class UserPreferencesRepository @Inject constructor(
             prefs[Keys.DEMO_SEED_VERSION] = nextVersion
         }
         return nextVersion
+    }
+
+    suspend fun updateHrZoneConfig(config: HrZoneConfig) {
+        context.garnewDataStore.edit { prefs ->
+            prefs[Keys.HR_ZONE_METHOD] = config.method.name
+            prefs[Keys.HR_MAX_BPM] = config.maxHr.coerceIn(130, 220)
+            prefs[Keys.HR_LTHR_BPM] = config.lthr.coerceIn(110, 205)
+            prefs[Keys.HR_CUSTOM_BOUNDS] = config.customUpperBounds.joinToString(",")
+        }
+    }
+
+    suspend fun setPrivacyMode(enabled: Boolean) {
+        context.garnewDataStore.edit { prefs ->
+            prefs[Keys.PRIVACY_MODE] = enabled
+        }
     }
 }

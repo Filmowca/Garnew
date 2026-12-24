@@ -522,9 +522,12 @@
 
     <!-- Zlokalizowane teksty danych Demo -->
     <string name="demo_act_run">Spokojny bieg w parku</string>
+    <string name="demo_act_bike">Runda rowerowa gravel</string>
     <string name="demo_act_strength">Trening ogólnorozwojowy</string>
     <string name="demo_act_morning_walk">Poranny spokojny spacer</string>
     <string name="demo_act_recovery_walk">Spacer regeneracyjny</string>
+    <string name="demo_gear_shoes">Buty do biegania</string>
+    <string name="demo_gear_bike">Rower gravel</string>
     <string name="act_type_running">Bieganie</string>
     <string name="act_type_walking">Spacer / Marsz</string>
     <string name="act_type_cycling">Rower</string>
@@ -583,4 +586,127 @@
     <string name="sleep_debt_none_short">Bez długu</string>
     <string name="pending_short_format">%1$d/%2$d dni</string>
     <string name="scrub_hint">Przesuń palcem po wykresie</string>
+
+    <!-- Nawigacja i Tryb Prywatności -->
+    <string name="nav_sport">Sport</string>
+    <string name="cd_privacy_mode">Przełącz Tryb Prywatności</string>
+    <string name="privacy_mode_on">Tryb Prywatności włączony — dane wrażliwe ukryte</string>
+    <string name="privacy_mode_off">Tryb Prywatności wyłączony</string>
+
+    <!-- Sport Hub, ACWR, Regeneracja, VO2 Max, Co dzisiaj -->
+    <string name="what_today_label">Co dzisiaj?</string>
+    <string name="what_today_rest">Dzień odpoczynku</string>
+    <string name="what_today_walk">Spokojny spacer 20 min</string>
+    <string name="what_today_zone2">30 min Strefa 2</string>
+    <string name="what_today_tempo">40 min tempo / baza</string>
+    <string name="what_today_detail_rest">Czas regeneracji lub Radar Zdrowia sugerują pełny dzień odpoczynku.</string>
+    <string name="what_today_detail_walk">Lekki ruch poprawia krążenie bez dokładania obciążenia treningowego.</string>
+    <string name="what_today_detail_zone2">Świetna równowaga gotowości i obciążenia — idealny dzień na bazę w Strefie 2.</string>
+    <string name="what_today_detail_tempo">Wysoka gotowość i zrównoważone ACWR — możesz śmiało zrobić mocniejszy trening.</string>
+
+    <string name="training_status_productive">Produktywny</string>
+    <string name="training_status_maintaining">Utrzymanie</string>
+    <string name="training_status_recovery">Regeneracja</string>
+    <string name="training_status_overreaching">Przeciążenie</string>
+    <string name="training_status_detraining">Roztrenowanie</string>
+    <string name="sport_acwr_label">Obciążenie (ACWR)</string>
+    <string name="sport_recovery_label">Regeneracja</string>
+    <string name="sport_recovery_fresh">Pełna świeżość</string>
+    <string name="sport_recovery_hours_format">Pozostało %1$dh</string>
+    <string name="sport_vo2_label">VO2 Max</string>
+    <string name="sport_vo2_superior">Wybitne</string>
+    <string name="sport_vo2_excellent">Świetne</string>
+    <string name="sport_vo2_good">Dobre</string>
+    <string name="sport_vo2_fair">Przeciętne</string>
+    <string name="sport_predictions_title">Prognozy czasów</string>
+    <string name="sport_prs_title">Rekordy osobiste (PR)</string>
+    <string name="sport_heatmap_title">Heatmapa aktywności</string>
+    <string name="sport_workouts_title">Ostatnie treningi</string>
+    <string name="sport_import_btn">Import .FIT / .GPX</string>
+    <string name="sport_compare_btn">Kiedyś vs Dziś</string>
+    <string name="sport_gear_title">Sprzęt (Gear)</string>
+    <string name="sport_hidden_fatigue_title">Sygnał ukrytego zmęczenia</string>
+    <string name="sport_hidden_fatigue_body">Ostatnie lekkie treningi (niskie HR) oceniałeś wysoko w RPE. Rozważ 1–2 lżejsze dni.</string>
+
+    <!-- Szczegóły treningu, Międzyczasy, Serie, RPE, Share Card -->
+    <string name="activity_detail_title">Trening</string>
+    <string name="activity_route_title">Trasa GPS</string>
+    <string name="activity_color_pace">Tempo</string>
+    <string name="activity_color_hr">Strefa HR</string>
+    <string name="activity_privacy_trimmed">Start i meta ukryte</string>
+    <string name="activity_rpe_title">Wysiłek (RPE)</string>
+    <string name="activity_rpe_saved">Zapisano ocenę RPE i samopoczucie.</string>
+    <string name="activity_zones_title">Strefy tętna</string>
+    <string name="activity_te_title">Efekt treningu</string>
+    <string name="activity_te_aerobic">Aerobowy</string>
+    <string name="activity_te_anaerobic">Beztlenowy</string>
+    <string name="activity_splits_title">Międzyczasy</string>
+    <string name="activity_series_title">Telemetria</string>
+    <string name="series_hr">HR</string>
+    <string name="series_pace">Tempo</string>
+    <string name="series_elev">Wys.</string>
+    <string name="series_cadence">Kaden.</string>
+    <string name="share_card_btn">Udostępnij kartę</string>
+    <string name="share_card_title">Karta do udostępnienia</string>
+    <string name="share_style_material">Material You</string>
+    <string name="share_style_transparent">Przezroczysty PNG</string>
+    <string name="share_now_btn">Udostępnij PNG</string>
+    <string name="share_error">Nie udało się wygenerować grafiki.</string>
+
+    <!-- Porównywarka Kiedyś vs Dziś -->
+    <string name="comparator_title">Kiedyś vs Dziś</string>
+    <string name="comparator_earlier">Wcześniej</string>
+    <string name="comparator_recent">Ostatnio</string>
+    <string name="comparator_efficiency">Efektywność tętna</string>
+    <string name="comparator_pace">Tempo</string>
+    <string name="comparator_hr">Śr. HR</string>
+    <string name="comparator_distance">Dystans</string>
+    <string name="comparator_verdict_better">Lepsza efektywność tlenowa</string>
+    <string name="comparator_verdict_steady">Stabilna efektywność formy</string>
+    <string name="comparator_verdict_heavier">Wyższy koszt tętna dziś</string>
+    <string name="comparator_need_two">Potrzebujesz min. 2 treningów tej samej dyscypliny.</string>
+
+    <!-- Sprzęt (Gear Tracker) -->
+    <string name="gear_add_btn">Dodaj sprzęt</string>
+    <string name="gear_name_label">Nazwa sprzętu</string>
+    <string name="gear_name_placeholder">Np. Buty do biegania</string>
+    <string name="gear_limit_label">Limit dystansu (km)</string>
+    <string name="gear_cat_shoes">Buty</string>
+    <string name="gear_cat_bike">Rower</string>
+    <string name="gear_cat_other">Inne</string>
+    <string name="gear_usage_format">%1$d / %2$d km</string>
+    <string name="gear_near_limit">Blisko limitu</string>
+    <string name="gear_over_limit">Wymień wkrótce</string>
+    <string name="gear_added_msg">Dodano sprzęt.</string>
+    <string name="gear_deleted_msg">Usunięto sprzęt.</string>
+
+    <!-- Serie i Tarcza Choroby -->
+    <string name="streak_label">Seria</string>
+    <string name="streak_days_format">%1$d dni</string>
+    <string name="streak_shield_active">Tarcza</string>
+    <string name="streak_detail_title">Serie i Tarcza Choroby</string>
+    <string name="streak_detail_body">Seria ruchu: %1$d dni • Seria snu: %2$d dni • Seria check-inów: %3$d dni. Tarcza Choroby chroni Twoją serię w Trybie Regeneracji (ochronionych dni: %4$d).</string>
+
+    <!-- Strefy tętna i Import -->
+    <string name="settings_hr_zones_title">Strefy tętna</string>
+    <string name="hr_method_hrmax" formatted="false">%HRmax</string>
+    <string name="hr_method_hrr">HRR (Karvonen)</string>
+    <string name="hr_method_lthr" formatted="false">%LTHR</string>
+    <string name="hr_max_label">Tętno maks. HRmax (bpm)</string>
+    <string name="hr_lthr_label">Próg mleczanowy LTHR (bpm)</string>
+    <string name="settings_gear_title">Sprzęt (Gear Tracker)</string>
+    <string name="settings_summary_gear">Aktywny sprzęt: %1$d</string>
+    <string name="import_success_msg">Zaimportowano trening: %1$s (%2$.1f km).</string>
+    <string name="import_error_msg">Nie udało się zaimportować pliku: %1$s</string>
+
+    <!-- Powiadomienia po treningu i sprzętowe -->
+    <string name="notif_channel_sport_name">Treningi i sprzęt</string>
+    <string name="notif_channel_sport_desc">Szybka ocena RPE po treningu i alerty zużycia sprzętu.</string>
+    <string name="notif_rpe_title">Jak poszedł trening „%1$s”?</string>
+    <string name="notif_rpe_body">Oceń wysiłek z poziomu telefonu lub zegarka Garmin.</string>
+    <string name="notif_rpe_easy">Lekko</string>
+    <string name="notif_rpe_moderate">Średnio</string>
+    <string name="notif_rpe_hard">Ciężko</string>
+    <string name="notif_gear_title">Alert sprzętu: %1$s</string>
+    <string name="notif_gear_body">Osiągnięto %1$d / %2$d km — sprawdź zużycie.</string>
 </resources>

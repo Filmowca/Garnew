@@ -3,23 +3,54 @@ package com.garnew.app.data.local
 import com.garnew.app.data.local.entity.ActivityEntity
 import com.garnew.app.data.local.entity.CustomTagEntity
 import com.garnew.app.data.local.entity.DailyMetricEntity
+import com.garnew.app.data.local.entity.GearEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
 import com.garnew.app.domain.model.ActivityRecord
+import com.garnew.app.domain.model.ActivitySeriesPoint
+import com.garnew.app.domain.model.ActivitySplit
 import com.garnew.app.domain.model.CustomTag
 import com.garnew.app.domain.model.DailyMetric
+import com.garnew.app.domain.model.GearCategory
+import com.garnew.app.domain.model.GearItem
+import com.garnew.app.domain.model.GpsPoint
 import com.garnew.app.domain.model.IllnessEpisode
 import com.garnew.app.domain.model.JournalEntry
 import com.garnew.app.domain.model.TagCategory
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 
 private const val TAG_SEPARATOR = "||"
+
+private val compactJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = false
+}
 
 fun encodeTags(tags: List<String>): String =
     tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(TAG_SEPARATOR)
 
 fun decodeTags(raw: String): List<String> =
     if (raw.isBlank()) emptyList() else raw.split(TAG_SEPARATOR).map { it.trim() }.filter { it.isNotEmpty() }
+
+fun encodeGpsPoints(points: List<GpsPoint>): String =
+    if (points.isEmpty()) "" else runCatching { compactJson.encodeToString(points) }.getOrDefault("")
+
+fun decodeGpsPoints(raw: String): List<GpsPoint> =
+    if (raw.isBlank()) emptyList() else runCatching { compactJson.decodeFromString<List<GpsPoint>>(raw) }.getOrDefault(emptyList())
+
+fun encodeSplits(splits: List<ActivitySplit>): String =
+    if (splits.isEmpty()) "" else runCatching { compactJson.encodeToString(splits) }.getOrDefault("")
+
+fun decodeSplits(raw: String): List<ActivitySplit> =
+    if (raw.isBlank()) emptyList() else runCatching { compactJson.decodeFromString<List<ActivitySplit>>(raw) }.getOrDefault(emptyList())
+
+fun encodeSeries(series: List<ActivitySeriesPoint>): String =
+    if (series.isEmpty()) "" else runCatching { compactJson.encodeToString(series) }.getOrDefault("")
+
+fun decodeSeries(raw: String): List<ActivitySeriesPoint> =
+    if (raw.isBlank()) emptyList() else runCatching { compactJson.decodeFromString<List<ActivitySeriesPoint>>(raw) }.getOrDefault(emptyList())
 
 fun DailyMetricEntity.toDomain(): DailyMetric = DailyMetric(
     date = LocalDate.parse(dateIso),
@@ -76,7 +107,21 @@ fun ActivityEntity.toDomain(): ActivityRecord = ActivityRecord(
     distanceMeters = distanceMeters,
     avgHr = avgHr,
     calories = calories,
-    trainingLoad = trainingLoad
+    trainingLoad = trainingLoad,
+    maxHr = if (maxHr > 0) maxHr else (avgHr + 20).coerceAtMost(200),
+    elevationGainMeters = elevationGainMeters,
+    avgCadence = avgCadence,
+    avgPowerWatts = avgPowerWatts,
+    vo2MaxEstimate = vo2MaxEstimate,
+    aerobicEffect = aerobicEffect,
+    anaerobicEffect = anaerobicEffect,
+    rpe = rpe,
+    feeling = feeling,
+    gearId = gearId,
+    gpsPoints = decodeGpsPoints(gpsPointsJson),
+    splits = decodeSplits(splitsJson),
+    series = decodeSeries(seriesJson),
+    source = source
 )
 
 fun ActivityRecord.toEntity(): ActivityEntity = ActivityEntity(
@@ -88,7 +133,42 @@ fun ActivityRecord.toEntity(): ActivityEntity = ActivityEntity(
     distanceMeters = distanceMeters,
     avgHr = avgHr,
     calories = calories,
-    trainingLoad = trainingLoad
+    trainingLoad = trainingLoad,
+    maxHr = maxHr,
+    elevationGainMeters = elevationGainMeters,
+    avgCadence = avgCadence,
+    avgPowerWatts = avgPowerWatts,
+    vo2MaxEstimate = vo2MaxEstimate,
+    aerobicEffect = aerobicEffect,
+    anaerobicEffect = anaerobicEffect,
+    rpe = rpe,
+    feeling = feeling,
+    gearId = gearId,
+    gpsPointsJson = encodeGpsPoints(gpsPoints),
+    splitsJson = encodeSplits(splits),
+    seriesJson = encodeSeries(series),
+    source = source
+)
+
+fun GearEntity.toDomain(): GearItem = GearItem(
+    id = id,
+    name = name,
+    category = runCatching { GearCategory.valueOf(category) }.getOrDefault(GearCategory.SHOES),
+    defaultActivityType = defaultActivityType,
+    maxDistanceKm = maxDistanceKm,
+    initialDistanceKm = initialDistanceKm,
+    isArchived = isArchived
+)
+
+fun GearItem.toEntity(createdAtEpochMs: Long = System.currentTimeMillis()): GearEntity = GearEntity(
+    id = id,
+    name = name,
+    category = category.name,
+    defaultActivityType = defaultActivityType,
+    maxDistanceKm = maxDistanceKm,
+    initialDistanceKm = initialDistanceKm,
+    isArchived = isArchived,
+    createdAtEpochMs = createdAtEpochMs
 )
 
 fun JournalEntryEntity.toDomain(): JournalEntry = JournalEntry(

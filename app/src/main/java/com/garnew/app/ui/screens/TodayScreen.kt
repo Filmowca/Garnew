@@ -26,10 +26,13 @@ import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NightlightRound
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,6 +66,7 @@ import com.garnew.app.ui.components.MiniSleepStagesStrip
 import com.garnew.app.ui.components.StatusPill
 import com.garnew.app.ui.components.WavyProgressBar
 import com.garnew.app.ui.components.iconForTagKey
+import com.garnew.app.ui.components.privacyBlur
 import com.garnew.app.ui.components.radarAccentColor
 import com.garnew.app.ui.components.radarContainerColor
 import com.garnew.app.ui.components.radarContentColor
@@ -90,9 +94,9 @@ fun TodayScreen(
     state: GarnewUiState,
     onSyncNow: () -> Unit,
     onToggleQuickHabit: (String) -> Unit,
+    onOpenSport: () -> Unit,
     onOpenHealth: () -> Unit,
     onOpenJournal: () -> Unit,
-    onOpenTrends: () -> Unit,
     onDialogOpenChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -103,6 +107,9 @@ fun TodayScreen(
     ).replaceFirstChar { it.uppercase() }
 
     var showBriefSheet by remember { mutableStateOf(false) }
+    var showWhatTodaySheet by remember { mutableStateOf(false) }
+    var showStreakSheet by remember { mutableStateOf(false) }
+    val privacy = state.preferences.privacyModeEnabled
 
     if (state.isLoading) {
         Column(
@@ -197,7 +204,8 @@ fun TodayScreen(
                         StatusPill(
                             text = "HRV ${todayMetric.hrv.toInt()} ms • RHR ${todayMetric.rhr}",
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.privacyBlur(privacy)
                         )
                         DetailsPill(onClick = {
                             showBriefSheet = true
@@ -231,7 +239,7 @@ fun TodayScreen(
                     GarnewCard(
                         modifier = Modifier.weight(1.05f),
                         cornerRadius = 26.dp,
-                        onClick = onOpenTrends
+                        onClick = onOpenSport
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -290,7 +298,7 @@ fun TodayScreen(
                     GarnewCard(
                         modifier = Modifier.weight(0.95f),
                         cornerRadius = 26.dp,
-                        onClick = onOpenTrends
+                        onClick = onOpenHealth
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -340,7 +348,75 @@ fun TodayScreen(
             }
         }
 
-        // 2. COMPACT 2-TILE BAR: Health Radar (pulses when Caution/Alert) + Suggested Bedtime
+        // 1C. "WHAT TODAY?" SPORT RECOMMENDATION CARD
+        state.trainingLoad?.let { load ->
+            item {
+                val wt = load.whatToday
+                val wtTint = when (wt.level) {
+                    "REST" -> sem.alert
+                    "WALK" -> sem.caution
+                    "TEMPO" -> MaterialTheme.colorScheme.primary
+                    else -> sem.good
+                }
+                GarnewCard(
+                    entranceIndex = 2,
+                    containerColor = wtTint.copy(alpha = 0.12f),
+                    cornerRadius = 24.dp,
+                    onClick = {
+                        showWhatTodaySheet = true
+                        onDialogOpenChange(true)
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Bolt, contentDescription = null, tint = wtTint)
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.what_today_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = wt.shortTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = wtTint,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = onOpenSport,
+                            shape = CircleShape,
+                            color = wtTint.copy(alpha = 0.18f)
+                        ) {
+                            Text(
+                                text = if (load.recoveryHoursRemaining == 0) {
+                                    stringResource(R.string.sport_recovery_fresh)
+                                } else {
+                                    stringResource(R.string.sport_recovery_hours_format, load.recoveryHoursRemaining)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = wtTint,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. COMPACT 3-TILE BAR: Health Radar + Bedtime + Streak with Illness Shield
         if (radar != null && insights != null) {
             item {
                 val activeLevel = if (radar.isRecoveryModeActive) HealthRadarLevel.ALERT else radar.level
@@ -446,6 +522,58 @@ fun TodayScreen(
             }
         }
 
+        // 2B. STREAK WITH ILLNESS SHIELD PILL BAR
+        state.streakSummary?.let { streak ->
+            item {
+                val shielded = streak.isCurrentlyShielded
+                GarnewCard(
+                    entranceIndex = 3,
+                    cornerRadius = 22.dp,
+                    onClick = {
+                        showStreakSheet = true
+                        onDialogOpenChange(true)
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (shielded) Icons.Rounded.Shield else Icons.Rounded.LocalFireDepartment,
+                                contentDescription = null,
+                                tint = if (shielded) sem.sleepRem else sem.caution,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.streak_label),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            StatusPill(
+                                text = stringResource(R.string.streak_days_format, streak.movementStreakDays),
+                                containerColor = sem.goodContainer,
+                                contentColor = sem.onGoodContainer
+                            )
+                            if (shielded || streak.shieldedDaysCount > 0) {
+                                StatusPill(
+                                    text = "🛡️ ${stringResource(R.string.streak_shield_active)}",
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // 3. QUICK CHECK-IN: Horizontal scrollable morphing habit pills (1-tap save + haptic)
         if (quickHabitTags.isNotEmpty()) {
             item {
@@ -534,7 +662,8 @@ fun TodayScreen(
                                 targetValue = fitnessAge.fitnessAge.toFloat(),
                                 formatter = { String.format(locale, "%.1f", it) },
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = if (younger) sem.onGoodContainer else sem.onCautionContainer
+                                color = if (younger) sem.onGoodContainer else sem.onCautionContainer,
+                                modifier = Modifier.privacyBlur(privacy)
                             )
                         }
 
@@ -615,6 +744,46 @@ fun TodayScreen(
                 text = readiness.movementGoal.suggestion,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+
+    if (showWhatTodaySheet && state.trainingLoad != null) {
+        val wt = state.trainingLoad.whatToday
+        GarnewDetailBottomSheet(
+            title = "${stringResource(R.string.what_today_label)} • ${wt.shortTitle}",
+            onDismiss = {
+                showWhatTodaySheet = false
+                onDialogOpenChange(false)
+            }
+        ) {
+            Text(
+                text = wt.detailExplanation,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+
+    if (showStreakSheet && state.streakSummary != null) {
+        val s = state.streakSummary
+        GarnewDetailBottomSheet(
+            title = stringResource(R.string.streak_detail_title),
+            onDismiss = {
+                showStreakSheet = false
+                onDialogOpenChange(false)
+            }
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.streak_detail_body,
+                    s.movementStreakDays,
+                    s.sleepStreakDays,
+                    s.checkInStreakDays,
+                    s.shieldedDaysCount
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
     }

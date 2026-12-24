@@ -82,7 +82,10 @@
         <div class="phone-notch" aria-hidden="true"></div>
         <div class="phone-top">
           <span id="phoneTitle" class="phone-title">Garnew</span>
-          <span class="demo-chip" data-i18n="phone_demo_badge">Demo Mode</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <button type="button" id="privacyToggleBtn" class="demo-chip" style="border:none;cursor:pointer" title="Privacy Mode">👁</button>
+            <span class="demo-chip" data-i18n="phone_demo_badge">Demo Mode</span>
+          </div>
         </div>
 
         <div id="phoneScreen" class="phone-screen">
@@ -94,6 +97,10 @@
             <span class="nav-icon">☀</span>
             <span data-i18n="tab_today">Today</span>
           </button>
+          <button type="button" class="nav-item" data-tab="sport">
+            <span class="nav-icon">⚡</span>
+            <span data-i18n="tab_sport">Sport</span>
+          </button>
           <button type="button" class="nav-item" data-tab="health">
             <span class="nav-icon">♥</span>
             <span data-i18n="tab_health">Health</span>
@@ -101,10 +108,6 @@
           <button type="button" class="nav-item" data-tab="journal">
             <span class="nav-icon">✎</span>
             <span data-i18n="tab_journal">Journal</span>
-          </button>
-          <button type="button" class="nav-item" data-tab="trends">
-            <span class="nav-icon">∿</span>
-            <span data-i18n="tab_trends">Trends</span>
           </button>
         </nav>
       </div>

@@ -5,8 +5,8 @@
 <h1 align="center">Garnew</h1>
 
 <p align="center">
-  <strong>Spokojny, w 100% lokalny osobisty Wellness Hub w stylu Material You dla użytkowników Garmin na Androida.</strong><br/>
-  Gotowość · Wiek Sprawnościowy · Radar Zdrowia · Korelacje Nawyków · Zero chmury · Zero płatnego AI.
+  <strong>Spokojny, w 100% lokalny hub Wellness + Sport w stylu Material 3 Expressive dla użytkowników Garmin na Androida.</strong><br/>
+  Gotowość · Sport &amp; ACWR · Wiek Sprawnościowy · Radar Zdrowia · Korelacje Nawyków · Zero chmury · Zero reklam.
 </p>
 
 <p align="center">
@@ -57,17 +57,16 @@ Zrzuty ekranu trafiają do katalogu [`docs/screenshots/framed/`](docs/screenshot
 
 ## Funkcje
 
-- **Ekran „Dziś” — 3 pierścienie Material You:** **Gotowość (0–100%)**, adaptacyjny **Cel Ruchu** (zamiast sztywnego 10 000 kroków dopasowuje się do dzisiejszej regeneracji) oraz **Sen** z 7-dniowym Długiem Sennym i sugerowaną godziną pójścia spać.
-- **Karta „W skrócie” ludzkim językiem:** Żadnych suchych ścian liczb — każda ważna metryka ma pasek osobistej 30-dniowej normy oraz 1–2 proste zdania po polsku lub angielsku.
-- **Wiek Sprawnościowy i Tempo Starzenia:** Przejrzysty wynik wieku biologicznego i tempa zmian (np. `0,85x — Spowalniasz`) oparty o 5 filarów (**RHR**, **HRV**, **regularność i długość snu**, **codzienne kroki**, **tygodniowe minuty intensywne**) oraz wskazanie 1–2 największych dźwigni poprawy.
-- **Radar Zdrowia i Tryb Regeneracji (Choroby):** Analizuje 5 nocnych parametrów (**HRV, RHR, oddech, stres nocny, SpO2**) względem czystej 30-dniowej bazy (dni choroby są wykluczane). Włączenie **Trybu Regeneracji** zawiesza cele kroków, chroni serie, pokazuje bezpieczne wskazówki i planuje delikatne sprawdzenie po 48 godzinach.
-- **5-sekundowy Dziennik i „Co na Ciebie działa”:** Zaznaczaj nawyki i objawy jednym kliknięciem. Po zebraniu min. 4 dni z tagiem i 4 bez niego Garnew liczy realne różnice kolejnego poranka (`+11% Gotowość`, `-15% HRV`, `+18 min sen głęboki`) oraz wykrywa wczesne sygnały przed objawami.
-- **Odświeżone Trendy Garmina (7 / 30 dni):** Własne wykresy Compose `Canvas` (fazy snu, HRV/RHR z pasmem osobistej normy, Stres i Body Battery, Aktywności) z ramką **„Dlaczego ten wykres tak wygląda?”** pod każdym wykresem.
+- **Material 3 Expressive i zasada Visual-First:** Sprężynowe animacje (`GarnewMotion`), organiczne kształty Scallop i Clover, falowane paski postępu, dotykowe wykresy Canvas z haptyką oraz krótkie mikro-podpisy (3–6 słów na karcie; szczegóły w `BottomSheet` po kliknięciu).
+- **Tryb Prywatności (1 kliknięcie 👁️):** Natychmiast rozmywa wrażliwe liczby (dokładny wiek, HRV/RHR, notatki) i ucina początek oraz koniec (~15%) śladu GPS wokół domu — idealne do zrzutów ekranu.
+- **Ekran „Dziś”:** Hero **Gotowości (0–100%)**, kafelki Bento (**Ruch** z falowanym paskiem + **Sen** z fazami i 7-dniowym Długiem Sennym), karta **„Co dzisiaj?”**, pulsujący **Radar Zdrowia** + Pora snu, **Serie z Tarczą Choroby 🛡️**, szybki Check-in oraz mini-hero **Wieku Sprawnościowego**.
+- **Pełny hub „Sport”:** Miernik **ACWR (7 vs 28 dni)** i **Stan Treningu** (*Produktywny, Utrzymanie, Regeneracja, Przeciążenie, Roztrenowanie*), dynamiczny **Czas Regeneracji**, trend **VO2 Max** z prognozami **5K / 10K / Półmaraton** i **Rekordami PR**, wykrywanie **ukrytego przemęczenia (RPE vs HR)**, 12-tygodniowa **Heatmapa kalendarza**, porównywarka **„Kiedyś vs Dziś”** (Efektywność tętna), **Śledzenie Sprzętu** (buty/rowery z alertami limitu km) oraz **lokalny importer `.FIT` i `.GPX`** (przez SAF bez uprawnień pamięci).
+- **Szczegóły Treningu i Share Cards:** Trasa GPS w Canvas kolorowana wg tempa lub stref tętna, sprężynowy suwak **RPE 1–10** + samopoczucie, 5 stref tętna (**%HRmax / HRR Karvonen / %LTHR**), Efekt Treningu (Aerobowy/Beztlenowy), słupki międzyczasów (Splits), dotykowe wykresy telemetrii (`Tętno / Tempo / Wysokość / Kadencja`) oraz **Generator Kart PNG (Share Card)** w stylu Material You lub przezroczystego PNG (także dla Wieku Sprawnościowego).
+- **Zdrowie (Wiek Sprawnościowy + Radar + Trendy):** Organiczny Hero Wieku Sprawnościowego, wykres Tornado 5 filarów, 5 suwaków normy osobistej Radaru Zdrowia, **Tryb Regeneracji (Choroby)** z **Tarczą Choroby 🛡️** i sprawdzeniem po 48h oraz osadzone wykresy trendów (`7D` / `30D`: Sen, HRV/RHR, Stres i Body Battery).
+- **5-sekundowy Dziennik i „Co na Ciebie działa”:** Pasek 7 dni z kropkami, morfujące kafelki nawyków i objawów, wizualne karty korelacji (`+11% Gotowość`, `-15% HRV`, `+18 min sen głęboki`), falowane paski zbierania danych oraz wczesne sygnały objawów.
 - **Material You + 6 pasteli + Monochrome + AMOLED True Black:** Dynamic Color (Android 12+), autorskie palety **Sage, Lavender, Peach, Sky, Sand, Blush, Monochrome**, tryb Jasny/Ciemny/Systemowy oraz czysty czarny **AMOLED True Black** (`#000000` tło, `#121212` karty).
-- **Powiadomienia pod zegarek Garmin (np. Instinct 3):** Zwięzły *Poranny skrót* (`Garnew • Gotowość 84% 🟢 | Wiek: 30,2 lat`) oraz interaktywne alerty Radaru Zdrowia z przyciskami akcji (**Czuję się OK**, **Stres / Zmęczenie**, **Objawy infekcji**) działającymi prosto z nadgarstka.
-- **Widżet pulpitu (Jetpack Glance):** Dopasowany do tapety widżet Material You z Gotowością, Wiekiem Sprawnościowym i statusem Radaru.
-- **45-dniowy Tryb Demo + oficjalne Garmin Personal API:** Testuj od pierwszego uruchomienia bez konta lub wklej własny token Garmin (szyfrowany w **Android Keystore**).
-- **Kopia zapasowa JSON (SAF):** Pełny eksport i import bazy bez uprawnień do pamięci (klucz API nigdy nie trafia w jawnym tekście do kopii).
+- **Powiadomienia pod zegarek Garmin i Widżet Glance:** *Poranny skrót* z sugestią „Co dzisiaj?”, interaktywne alerty Radaru Zdrowia, szybka ocena RPE po treningu (*Lekko / Średnio / Ciężko*), alert zużycia sprzętu oraz widżet pulpitu Material You.
+- **45-dniowy Tryb Demo + Garmin Personal API + Kopia JSON (SAF):** Pełne dane testowe (45 dni + ~20 treningów GPS + 2 sprzęty) od startu, szyfrowanie tokena w **Android Keystore** oraz wersjonowana kopia JSON (bez eksportu klucza API).
 - **Pełna dwujęzyczność (EN domyślny + PL):** Przełącznik **Systemowy / English / Polski** w Ustawieniach (Per-App Language API).
 
 ---

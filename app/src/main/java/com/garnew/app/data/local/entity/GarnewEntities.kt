@@ -37,7 +37,33 @@ data class ActivityEntity(
     val distanceMeters: Double,
     val avgHr: Int,
     val calories: Int,
-    val trainingLoad: Int
+    val trainingLoad: Int,
+    val maxHr: Int = 0,
+    val elevationGainMeters: Double = 0.0,
+    val avgCadence: Int = 0,
+    val avgPowerWatts: Int = 0,
+    val vo2MaxEstimate: Double? = null,
+    val aerobicEffect: Double = 0.0,
+    val anaerobicEffect: Double = 0.0,
+    val rpe: Int? = null,
+    val feeling: Int? = null,
+    val gearId: String? = null,
+    val gpsPointsJson: String = "",
+    val splitsJson: String = "",
+    val seriesJson: String = "",
+    val source: String = "DEMO"
+)
+
+@Entity(tableName = "gear_items")
+data class GearEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val category: String,
+    val defaultActivityType: String,
+    val maxDistanceKm: Double,
+    val initialDistanceKm: Double = 0.0,
+    val isArchived: Boolean = false,
+    val createdAtEpochMs: Long = 0L
 )
 
 @Entity(tableName = "journal_entries")

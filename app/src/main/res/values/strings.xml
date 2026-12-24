@@ -522,9 +522,12 @@
 
     <!-- Demo Data Localized Strings -->
     <string name="demo_act_run">Easy park run</string>
+    <string name="demo_act_bike">Gravel loop ride</string>
     <string name="demo_act_strength">Full-body strength session</string>
     <string name="demo_act_morning_walk">Calm morning walk</string>
     <string name="demo_act_recovery_walk">Recovery walk</string>
+    <string name="demo_gear_shoes">Daily running shoes</string>
+    <string name="demo_gear_bike">Gravel bike</string>
     <string name="act_type_running">Running</string>
     <string name="act_type_walking">Walk / Hike</string>
     <string name="act_type_cycling">Cycling</string>
@@ -583,4 +586,127 @@
     <string name="sleep_debt_none_short">No debt</string>
     <string name="pending_short_format">%1$d/%2$d days</string>
     <string name="scrub_hint">Drag chart to inspect</string>
+
+    <!-- Navigation & Privacy Mode -->
+    <string name="nav_sport">Sport</string>
+    <string name="cd_privacy_mode">Toggle Privacy Mode</string>
+    <string name="privacy_mode_on">Privacy Mode enabled — sensitive values blurred</string>
+    <string name="privacy_mode_off">Privacy Mode disabled</string>
+
+    <!-- Sport Hub, ACWR, Recovery, VO2 Max, What Today -->
+    <string name="what_today_label">What today?</string>
+    <string name="what_today_rest">Rest day</string>
+    <string name="what_today_walk">Easy 20 min walk</string>
+    <string name="what_today_zone2">30 min Zone 2</string>
+    <string name="what_today_tempo">40 min steady / tempo</string>
+    <string name="what_today_detail_rest">Recovery time or Health Radar suggests taking a full rest day.</string>
+    <string name="what_today_detail_walk">Light movement helps blood flow without adding training strain.</string>
+    <string name="what_today_detail_zone2">Great balance of readiness and load — ideal for aerobic Zone 2 base work.</string>
+    <string name="what_today_detail_tempo">High readiness and balanced ACWR — you can safely push a quality session.</string>
+
+    <string name="training_status_productive">Productive</string>
+    <string name="training_status_maintaining">Maintaining</string>
+    <string name="training_status_recovery">Recovery</string>
+    <string name="training_status_overreaching">Overreaching</string>
+    <string name="training_status_detraining">Detraining</string>
+    <string name="sport_acwr_label">Load (ACWR)</string>
+    <string name="sport_recovery_label">Recovery</string>
+    <string name="sport_recovery_fresh">Fresh now</string>
+    <string name="sport_recovery_hours_format">%1$dh left</string>
+    <string name="sport_vo2_label">VO2 Max</string>
+    <string name="sport_vo2_superior">Superior</string>
+    <string name="sport_vo2_excellent">Excellent</string>
+    <string name="sport_vo2_good">Good</string>
+    <string name="sport_vo2_fair">Fair</string>
+    <string name="sport_predictions_title">Estimated race times</string>
+    <string name="sport_prs_title">Personal records (PR)</string>
+    <string name="sport_heatmap_title">Activity heatmap</string>
+    <string name="sport_workouts_title">Recent workouts</string>
+    <string name="sport_import_btn">Import .FIT / .GPX</string>
+    <string name="sport_compare_btn">Then vs Now</string>
+    <string name="sport_gear_title">Gear tracker</string>
+    <string name="sport_hidden_fatigue_title">Hidden fatigue signal</string>
+    <string name="sport_hidden_fatigue_body">Recent low-HR sessions felt unusually hard (high RPE). Consider 1–2 lighter days.</string>
+
+    <!-- Activity Detail, Splits, Series, RPE, Share Card -->
+    <string name="activity_detail_title">Workout</string>
+    <string name="activity_route_title">GPS route</string>
+    <string name="activity_color_pace">Pace</string>
+    <string name="activity_color_hr">HR zone</string>
+    <string name="activity_privacy_trimmed">Start &amp; end hidden</string>
+    <string name="activity_rpe_title">Effort (RPE)</string>
+    <string name="activity_rpe_saved">Effort &amp; feeling saved.</string>
+    <string name="activity_zones_title">Heart rate zones</string>
+    <string name="activity_te_title">Training effect</string>
+    <string name="activity_te_aerobic">Aerobic</string>
+    <string name="activity_te_anaerobic">Anaerobic</string>
+    <string name="activity_splits_title">Splits</string>
+    <string name="activity_series_title">Telemetry</string>
+    <string name="series_hr">HR</string>
+    <string name="series_pace">Pace</string>
+    <string name="series_elev">Elev</string>
+    <string name="series_cadence">Cadence</string>
+    <string name="share_card_btn">Share card</string>
+    <string name="share_card_title">Share card</string>
+    <string name="share_style_material">Material You</string>
+    <string name="share_style_transparent">Transparent PNG</string>
+    <string name="share_now_btn">Share PNG</string>
+    <string name="share_error">Could not generate share image.</string>
+
+    <!-- Form Comparator (Then vs Now) -->
+    <string name="comparator_title">Then vs Now</string>
+    <string name="comparator_earlier">Earlier</string>
+    <string name="comparator_recent">Recent</string>
+    <string name="comparator_efficiency">Aerobic efficiency</string>
+    <string name="comparator_pace">Pace</string>
+    <string name="comparator_hr">Avg HR</string>
+    <string name="comparator_distance">Distance</string>
+    <string name="comparator_verdict_better">Stronger aerobic efficiency</string>
+    <string name="comparator_verdict_steady">Steady fitness efficiency</string>
+    <string name="comparator_verdict_heavier">Higher cardiac cost today</string>
+    <string name="comparator_need_two">Need at least 2 workouts of the same sport to compare.</string>
+
+    <!-- Gear Tracker -->
+    <string name="gear_add_btn">Add gear</string>
+    <string name="gear_name_label">Gear name</string>
+    <string name="gear_name_placeholder">E.g. Daily running shoes</string>
+    <string name="gear_limit_label">Distance limit (km)</string>
+    <string name="gear_cat_shoes">Shoes</string>
+    <string name="gear_cat_bike">Bike</string>
+    <string name="gear_cat_other">Other</string>
+    <string name="gear_usage_format">%1$d / %2$d km</string>
+    <string name="gear_near_limit">Near limit</string>
+    <string name="gear_over_limit">Replace soon</string>
+    <string name="gear_added_msg">Gear added.</string>
+    <string name="gear_deleted_msg">Gear removed.</string>
+
+    <!-- Streaks & Illness Shield -->
+    <string name="streak_label">Streak</string>
+    <string name="streak_days_format">%1$d d</string>
+    <string name="streak_shield_active">Shielded</string>
+    <string name="streak_detail_title">Streaks &amp; Illness Shield</string>
+    <string name="streak_detail_body">Movement streak: %1$d days • Sleep streak: %2$d days • Check-in streak: %3$d days. Illness Shield protects your streak during Recovery Mode (%4$d shielded days).</string>
+
+    <!-- HR Zone Settings & Import -->
+    <string name="settings_hr_zones_title">Heart rate zones</string>
+    <string name="hr_method_hrmax" formatted="false">%HRmax</string>
+    <string name="hr_method_hrr">HRR (Karvonen)</string>
+    <string name="hr_method_lthr" formatted="false">%LTHR</string>
+    <string name="hr_max_label">Max HR (bpm)</string>
+    <string name="hr_lthr_label">Lactate threshold HR (bpm)</string>
+    <string name="settings_gear_title">Gear Tracker</string>
+    <string name="settings_summary_gear">%1$d active items</string>
+    <string name="import_success_msg">Imported workout: %1$s (%2$.1f km).</string>
+    <string name="import_error_msg">Could not import file: %1$s</string>
+
+    <!-- Post-workout & Gear Notifications -->
+    <string name="notif_channel_sport_name">Workouts &amp; Gear</string>
+    <string name="notif_channel_sport_desc">Quick post-workout RPE check-in and gear wear alerts.</string>
+    <string name="notif_rpe_title">How did “%1$s” feel?</string>
+    <string name="notif_rpe_body">Tap to rate effort right from your phone or Garmin watch.</string>
+    <string name="notif_rpe_easy">Easy</string>
+    <string name="notif_rpe_moderate">Moderate</string>
+    <string name="notif_rpe_hard">Hard</string>
+    <string name="notif_gear_title">Gear alert: %1$s</string>
+    <string name="notif_gear_body">Reached %1$d / %2$d km — check wear soon.</string>
 </resources>

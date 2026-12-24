@@ -4,29 +4,41 @@ import com.garnew.app.R
 import com.garnew.app.data.local.dao.ActivityDao
 import com.garnew.app.data.local.dao.CustomTagDao
 import com.garnew.app.data.local.dao.DailyMetricDao
+import com.garnew.app.data.local.dao.GearDao
 import com.garnew.app.data.local.dao.IllnessEpisodeDao
 import com.garnew.app.data.local.dao.JournalDao
+import com.garnew.app.data.local.encodeGpsPoints
+import com.garnew.app.data.local.encodeSeries
+import com.garnew.app.data.local.encodeSplits
 import com.garnew.app.data.local.encodeTags
 import com.garnew.app.data.local.entity.ActivityEntity
 import com.garnew.app.data.local.entity.CustomTagEntity
 import com.garnew.app.data.local.entity.DailyMetricEntity
+import com.garnew.app.data.local.entity.GearEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
 import com.garnew.app.data.text.AndroidGarnewTextProvider
+import com.garnew.app.domain.model.ActivitySeriesPoint
+import com.garnew.app.domain.model.ActivitySplit
 import com.garnew.app.domain.model.ConnectionTestResult
+import com.garnew.app.domain.model.GearCategory
+import com.garnew.app.domain.model.GpsPoint
 import com.garnew.app.domain.model.SyncResult
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.text.CanonicalTags
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * 45-day realistic local demo dataset generator.
- * Uses canonical tag IDs and resource keys (`@demo_*`) so switching between
- * English and Polish immediately translates every demo tag, activity, and note.
+ * 45-day realistic local demo dataset generator covering wellness metrics, habit correlations,
+ * illness episodes, ~20 detailed GPS workouts (tracks, splits, telemetry, VO2 Max, RPE), and
+ * default Gear Tracker items (shoes & gravel bike).
  */
 @Singleton
 class DemoGarminDataSource @Inject constructor(
@@ -35,11 +47,13 @@ class DemoGarminDataSource @Inject constructor(
     private val journalDao: JournalDao,
     private val customTagDao: CustomTagDao,
     private val illnessEpisodeDao: IllnessEpisodeDao,
+    private val gearDao: GearDao,
     private val text: AndroidGarnewTextProvider
 ) : GarminDataSource {
 
     override suspend fun syncDays(days: Int): SyncResult {
         ensureDefaultTags()
+        ensureDefaultGear()
         if (dailyMetricDao.count() == 0) {
             generateAndStore(days = days.coerceAtLeast(45), seed = 2026042L)
         }
@@ -56,7 +70,9 @@ class DemoGarminDataSource @Inject constructor(
         activityDao.clearAll()
         journalDao.clearAll()
         illnessEpisodeDao.clearAll()
+        gearDao.clearAll()
         ensureDefaultTags()
+        ensureDefaultGear()
         generateAndStore(days = 45, seed = seed)
         return SyncResult(
             success = true,
@@ -75,6 +91,35 @@ class DemoGarminDataSource @Inject constructor(
     suspend fun ensureDefaultTags() {
         if (customTagDao.count() > 0) return
         customTagDao.upsertAll(DEFAULT_TAGS)
+    }
+
+    suspend fun ensureDefaultGear() {
+        if (gearDao.count() > 0) return
+        val now = System.currentTimeMillis()
+        gearDao.upsertAll(
+            listOf(
+                GearEntity(
+                    id = GEAR_RUNNING_SHOES,
+                    name = CanonicalTags.DEMO_GEAR_SHOES,
+                    category = GearCategory.SHOES.name,
+                    defaultActivityType = CanonicalTags.ACT_TYPE_RUNNING,
+                    maxDistanceKm = 600.0,
+                    initialDistanceKm = 420.0,
+                    isArchived = false,
+                    createdAtEpochMs = now - 2000L
+                ),
+                GearEntity(
+                    id = GEAR_GRAVEL_BIKE,
+                    name = CanonicalTags.DEMO_GEAR_BIKE,
+                    category = GearCategory.BIKE.name,
+                    defaultActivityType = CanonicalTags.ACT_TYPE_CYCLING,
+                    maxDistanceKm = 3000.0,
+                    initialDistanceKm = 1150.0,
+                    isArchived = false,
+                    createdAtEpochMs = now - 1000L
+                )
+            )
+        )
     }
 
     private suspend fun generateAndStore(days: Int, seed: Long) {
@@ -104,7 +149,7 @@ class DemoGarminDataSource @Inject constructor(
                 if (i % 5 == 2 && i < days - 3) habits.add(CanonicalTags.HABIT_LATE_DINNER)
                 if (i % 6 == 4 && i < days - 3) habits.add(CanonicalTags.HABIT_COFFEE_15)
                 if (i in listOf(4, 10, 18, 24, 29, 38)) habits.add(CanonicalTags.HABIT_ALCOHOL)
-                if (i % 4 == 2 && i < days - 2) habits.add(CanonicalTags.HABIT_WORKOUT)
+                if (i % 3 == 2 && i < days - 2) habits.add(CanonicalTags.HABIT_WORKOUT)
                 if (i in listOf(7, 21)) habits.add(CanonicalTags.HABIT_SCREEN_BED)
                 if (i in listOf(9, 22, 39, recentDipYesterdayIdx)) habits.add(CanonicalTags.HABIT_HIGH_STRESS)
             }
@@ -137,6 +182,7 @@ class DemoGarminDataSource @Inject constructor(
         val dailyEntities = mutableListOf<DailyMetricEntity>()
         val activities = mutableListOf<ActivityEntity>()
         val journalEntities = mutableListOf<JournalEntryEntity>()
+        var runCounter = 0
 
         for (i in 0 until days) {
             val date = startDate.plusDays(i.toLong())
@@ -237,30 +283,104 @@ class DemoGarminDataSource @Inject constructor(
                 intensityMinutesVigorous = vigMin.coerceAtLeast(0)
             )
 
+            // Rich ~20 workouts across 45 days (Runs, Gravel Cycling, Strength, Walks)
             if (CanonicalTags.HABIT_WORKOUT in todayHabits) {
-                val isRun = i % 2 == 0
-                activities += ActivityEntity(
-                    id = "demo_act_${date}_1",
-                    dateIso = date.toString(),
-                    name = if (isRun) CanonicalTags.DEMO_ACT_RUN else CanonicalTags.DEMO_ACT_STRENGTH,
-                    type = if (isRun) CanonicalTags.ACT_TYPE_RUNNING else CanonicalTags.ACT_TYPE_STRENGTH,
-                    durationMin = if (isRun) 34 + random.nextInt(-5, 10) else 42 + random.nextInt(-5, 8),
-                    distanceMeters = if (isRun) (5200 + random.nextInt(-600, 1400)).toDouble() else 0.0,
-                    avgHr = if (isRun) 146 + random.nextInt(-6, 8) else 124 + random.nextInt(-6, 8),
-                    calories = if (isRun) 390 + random.nextInt(-40, 80) else 290 + random.nextInt(-30, 60),
-                    trainingLoad = if (isRun) 78 + random.nextInt(-10, 20) else 52 + random.nextInt(-8, 14)
-                )
-            } else if (CanonicalTags.HABIT_WALK in todayHabits || i == recentDipTodayIdx) {
-                activities += ActivityEntity(
+                when (i % 3) {
+                    0 -> { // Running (improves slightly in aerobic efficiency over 45 days!)
+                        val progression = i.toDouble() / days.toDouble()
+                        val distM = (5400 + (runCounter % 3) * 1800 + random.nextInt(-250, 350)).toDouble()
+                        val basePaceSec = (335 - (progression * 18).roundToInt() + random.nextInt(-8, 8))
+                        val durMin = ((distM / 1000.0) * basePaceSec / 60.0).roundToInt().coerceAtLeast(24)
+                        val avgHr = (151 - (progression * 7).roundToInt() + random.nextInt(-3, 4))
+                        val vo2 = ((47.2 + progression * 2.1 + random.nextDouble(-0.3, 0.3)) * 10).roundToInt() / 10.0
+                        val rpeVal = if (i >= days - 6) 6 else (5 + random.nextInt(0, 3))
+                        activities += buildRichActivity(
+                            id = "demo_act_${date}_run",
+                            dateIso = date.toString(),
+                            name = CanonicalTags.DEMO_ACT_RUN,
+                            type = CanonicalTags.ACT_TYPE_RUNNING,
+                            durationMin = durMin,
+                            distanceMeters = distM,
+                            avgHr = avgHr,
+                            cadence = 172 + random.nextInt(-4, 5),
+                            power = 255 + random.nextInt(-18, 22),
+                            vo2Max = vo2,
+                            rpe = rpeVal,
+                            feeling = 4,
+                            gearId = GEAR_RUNNING_SHOES,
+                            hasGps = true,
+                            loopSeed = i,
+                            random = random
+                        )
+                        runCounter++
+                    }
+                    1 -> { // Cycling (Gravel ride)
+                        val distM = (22_000 + random.nextInt(-3500, 7500)).toDouble()
+                        val durMin = (distM / 1000.0 * 2.65).roundToInt().coerceAtLeast(45)
+                        val avgHr = 138 + random.nextInt(-5, 7)
+                        activities += buildRichActivity(
+                            id = "demo_act_${date}_bike",
+                            dateIso = date.toString(),
+                            name = CanonicalTags.DEMO_ACT_BIKE,
+                            type = CanonicalTags.ACT_TYPE_CYCLING,
+                            durationMin = durMin,
+                            distanceMeters = distM,
+                            avgHr = avgHr,
+                            cadence = 84 + random.nextInt(-4, 5),
+                            power = 188 + random.nextInt(-15, 25),
+                            vo2Max = ((48.1 + (i / 45.0) * 1.4) * 10).roundToInt() / 10.0,
+                            rpe = 6,
+                            feeling = 4,
+                            gearId = GEAR_GRAVEL_BIKE,
+                            hasGps = true,
+                            loopSeed = i + 100,
+                            random = random
+                        )
+                    }
+                    else -> { // Strength
+                        val durMin = 42 + random.nextInt(-5, 8)
+                        val avgHr = 122 + random.nextInt(-6, 8)
+                        activities += buildRichActivity(
+                            id = "demo_act_${date}_str",
+                            dateIso = date.toString(),
+                            name = CanonicalTags.DEMO_ACT_STRENGTH,
+                            type = CanonicalTags.ACT_TYPE_STRENGTH,
+                            durationMin = durMin,
+                            distanceMeters = 0.0,
+                            avgHr = avgHr,
+                            cadence = 0,
+                            power = 0,
+                            vo2Max = null,
+                            rpe = 6 + random.nextInt(0, 2),
+                            feeling = 4,
+                            gearId = null,
+                            hasGps = false,
+                            loopSeed = i,
+                            random = random
+                        )
+                    }
+                }
+            } else if ((CanonicalTags.HABIT_WALK in todayHabits && i % 2 == 0) || i == recentDipTodayIdx) {
+                val distM = (2600 + random.nextInt(-300, 1200)).toDouble()
+                val durMin = 28 + random.nextInt(-5, 14)
+                val avgHr = 101 + random.nextInt(-5, 7)
+                activities += buildRichActivity(
                     id = "demo_act_${date}_walk",
                     dateIso = date.toString(),
                     name = if (i == recentDipTodayIdx) CanonicalTags.DEMO_ACT_MORNING_WALK else CanonicalTags.DEMO_ACT_RECOVERY_WALK,
                     type = CanonicalTags.ACT_TYPE_WALKING,
-                    durationMin = 28 + random.nextInt(-6, 15),
-                    distanceMeters = (2300 + random.nextInt(-400, 1100)).toDouble(),
-                    avgHr = 101 + random.nextInt(-6, 8),
-                    calories = 145 + random.nextInt(-25, 55),
-                    trainingLoad = 22 + random.nextInt(-5, 10)
+                    durationMin = durMin,
+                    distanceMeters = distM,
+                    avgHr = avgHr,
+                    cadence = 114 + random.nextInt(-4, 5),
+                    power = 0,
+                    vo2Max = null,
+                    rpe = if (i == recentDipTodayIdx) 3 else 2,
+                    feeling = if (i == recentDipTodayIdx) 3 else 5,
+                    gearId = null,
+                    hasGps = true,
+                    loopSeed = i + 200,
+                    random = random
                 )
             }
 
@@ -303,7 +423,132 @@ class DemoGarminDataSource @Inject constructor(
         illnessEpisodeDao.upsertAll(episodes)
     }
 
+    private fun buildRichActivity(
+        id: String,
+        dateIso: String,
+        name: String,
+        type: String,
+        durationMin: Int,
+        distanceMeters: Double,
+        avgHr: Int,
+        cadence: Int,
+        power: Int,
+        vo2Max: Double?,
+        rpe: Int?,
+        feeling: Int?,
+        gearId: String?,
+        hasGps: Boolean,
+        loopSeed: Int,
+        random: Random
+    ): ActivityEntity {
+        val maxHr = (avgHr + 18 + random.nextInt(0, 8)).coerceAtMost(192)
+        val load = when (type) {
+            CanonicalTags.ACT_TYPE_RUNNING -> ((durationMin * (avgHr / 140.0) * 1.9).roundToInt()).coerceIn(45, 165)
+            CanonicalTags.ACT_TYPE_CYCLING -> ((durationMin * (avgHr / 140.0) * 1.45).roundToInt()).coerceIn(45, 190)
+            CanonicalTags.ACT_TYPE_STRENGTH -> (48 + random.nextInt(-6, 14))
+            else -> (20 + random.nextInt(-4, 10))
+        }
+        val calories = (durationMin * (avgHr / 14.0)).roundToInt().coerceAtLeast(80)
+        val aerobicEffect = ((load / 26.0).coerceIn(1.2, 4.8) * 10).roundToInt() / 10.0
+        val anaerobicEffect = ((load / 62.0).coerceIn(0.2, 3.6) * 10).roundToInt() / 10.0
+        val elevGain = if (hasGps) (distanceMeters / 1000.0 * (8.0 + (loopSeed % 6))).roundToInt().toDouble() else 0.0
+
+        val basePaceSec = if (distanceMeters > 300.0) {
+            ((durationMin * 60.0) / (distanceMeters / 1000.0)).roundToInt().coerceIn(140, 800)
+        } else 0
+
+        // Synthetic smooth closed-loop GPS track (~40 points)
+        val gpsPoints = if (hasGps && distanceMeters > 200.0) {
+            val baseLat = 52.231 + (loopSeed % 5) * 0.002
+            val baseLon = 21.012 + (loopSeed % 4) * 0.003
+            val radiusLat = (distanceMeters / 1000.0) * 0.0014
+            val radiusLon = radiusLat * 1.45
+            val count = 42
+            (0 until count).map { idx ->
+                val theta = (idx.toDouble() / (count - 1)) * 2.0 * PI
+                val wobble = 1.0 + 0.22 * sin(theta * 3.0 + loopSeed) + 0.12 * cos(theta * 2.0)
+                val lat = baseLat + sin(theta) * radiusLat * wobble
+                val lon = baseLon + cos(theta) * radiusLon * wobble
+                val hrWave = (avgHr - 12 + (24 * sin(theta * 0.8 + 0.4)).roundToInt() + random.nextInt(-3, 4)).coerceIn(90, maxHr)
+                val paceWave = (basePaceSec + (18 * cos(theta * 2.0)).roundToInt()).coerceAtLeast(130)
+                val elev = 112.0 + elevGain * 0.45 * (1.0 - cos(theta * 1.5))
+                GpsPoint(
+                    lat = lat,
+                    lon = lon,
+                    hr = hrWave,
+                    paceSecPerKm = paceWave,
+                    elevationM = (elev * 10).roundToInt() / 10.0
+                )
+            }
+        } else emptyList()
+
+        // Synthetic 1km splits
+        val fullKm = (distanceMeters / 1000.0).toInt().coerceIn(0, 12)
+        val splits = if (fullKm >= 1) {
+            (1..fullKm).map { km ->
+                val splitPace = (basePaceSec + random.nextInt(-14, 14) - if (km == fullKm) 6 else 0).coerceAtLeast(140)
+                ActivitySplit(
+                    index = km,
+                    distanceMeters = 1000.0,
+                    durationSec = splitPace,
+                    avgHr = (avgHr - 4 + km * 2 + random.nextInt(-2, 3)).coerceIn(90, maxHr),
+                    paceSecPerKm = splitPace
+                )
+            }
+        } else emptyList()
+
+        // Synthetic telemetry series (24 evenly spaced samples)
+        val seriesCount = 24
+        val series = (0 until seriesCount).map { idx ->
+            val frac = idx.toDouble() / (seriesCount - 1)
+            val warmup = if (frac < 0.15) -14 else 0
+            val finishKick = if (frac > 0.82) 10 else 0
+            val hrSample = (avgHr + warmup + finishKick + (8 * sin(frac * PI * 3)).roundToInt()).coerceIn(85, maxHr)
+            val paceSample = if (basePaceSec > 0) {
+                (basePaceSec - finishKick + (14 * cos(frac * PI * 2.5)).roundToInt()).coerceAtLeast(130)
+            } else 0
+            val elevSample = 110.0 + elevGain * 0.5 * (1.0 - cos(frac * PI * 2))
+            ActivitySeriesPoint(
+                minuteOffset = ((frac * durationMin) * 10).roundToInt() / 10.0,
+                hr = hrSample,
+                paceSecPerKm = paceSample,
+                elevationM = (elevSample * 10).roundToInt() / 10.0,
+                cadence = if (cadence > 0) (cadence + random.nextInt(-4, 5)) else 0,
+                powerWatts = if (power > 0) (power + random.nextInt(-18, 22)) else 0
+            )
+        }
+
+        return ActivityEntity(
+            id = id,
+            dateIso = dateIso,
+            name = name,
+            type = type,
+            durationMin = durationMin,
+            distanceMeters = distanceMeters,
+            avgHr = avgHr,
+            calories = calories,
+            trainingLoad = load,
+            maxHr = maxHr,
+            elevationGainMeters = elevGain,
+            avgCadence = cadence,
+            avgPowerWatts = power,
+            vo2MaxEstimate = vo2Max,
+            aerobicEffect = aerobicEffect,
+            anaerobicEffect = anaerobicEffect,
+            rpe = rpe,
+            feeling = feeling,
+            gearId = gearId,
+            gpsPointsJson = encodeGpsPoints(gpsPoints),
+            splitsJson = encodeSplits(splits),
+            seriesJson = encodeSeries(series),
+            source = "DEMO"
+        )
+    }
+
     companion object {
+        const val GEAR_RUNNING_SHOES = "gear_demo_shoes"
+        const val GEAR_GRAVEL_BIKE = "gear_demo_bike"
+
         val DEFAULT_TAGS: List<CustomTagEntity> = listOf(
             CustomTagEntity(CanonicalTags.HABIT_LATE_DINNER, CanonicalTags.HABIT_LATE_DINNER, TagCategory.HABIT.name, false, true),
             CustomTagEntity(CanonicalTags.HABIT_COFFEE_15, CanonicalTags.HABIT_COFFEE_15, TagCategory.HABIT.name, false, true),

@@ -4,10 +4,12 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,16 +36,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.garnew.app.R
 import com.garnew.app.ui.components.VoluntarySupportDialog
 import com.garnew.app.ui.screens.AboutSettingsScreen
+import com.garnew.app.ui.screens.ActivityDetailScreen
 import com.garnew.app.ui.screens.AppearanceSettingsScreen
 import com.garnew.app.ui.screens.BackupAndUpdatesSettingsScreen
 import com.garnew.app.ui.screens.DataSourceSettingsScreen
+import com.garnew.app.ui.screens.GearTrackerScreen
 import com.garnew.app.ui.screens.HealthScreen
 import com.garnew.app.ui.screens.JournalScreen
 import com.garnew.app.ui.screens.NotificationsSettingsScreen
@@ -51,9 +57,9 @@ import com.garnew.app.ui.screens.OnboardingScreen
 import com.garnew.app.ui.screens.ProfileSettingsScreen
 import com.garnew.app.ui.screens.SettingsHubScreen
 import com.garnew.app.ui.screens.SettingsSection
+import com.garnew.app.ui.screens.SportScreen
 import com.garnew.app.ui.screens.TagsSettingsScreen
 import com.garnew.app.ui.screens.TodayScreen
-import com.garnew.app.ui.screens.TrendsScreen
 import com.garnew.app.ui.viewmodel.GarnewViewModel
 
 enum class GarnewTab(
@@ -62,12 +68,14 @@ enum class GarnewTab(
     val icon: ImageVector
 ) {
     TODAY("today", R.string.nav_today, Icons.Rounded.WbSunny),
+    SPORT("sport", R.string.nav_sport, Icons.AutoMirrored.Rounded.DirectionsRun),
     HEALTH("health", R.string.nav_health, Icons.Rounded.Favorite),
-    JOURNAL("journal", R.string.nav_journal, Icons.Rounded.EditNote),
-    TRENDS("trends", R.string.nav_trends, Icons.Rounded.Insights)
+    JOURNAL("journal", R.string.nav_journal, Icons.Rounded.EditNote)
 }
 
 private const val SETTINGS_HUB_ROUTE = "settings"
+private const val ACTIVITY_DETAIL_ROUTE = "activity/{activityId}"
+private const val GEAR_TRACKER_ROUTE = "settings/gear"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,6 +110,7 @@ fun GarnewAppRoot(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: GarnewTab.TODAY.route
     val isMainTab = GarnewTab.entries.any { it.route == currentRoute }
+    val hasOwnScaffold = currentRoute == ACTIVITY_DETAIL_ROUTE || currentRoute == GEAR_TRACKER_ROUTE
 
     fun navigateToTab(tab: GarnewTab) {
         navController.navigate(tab.route) {
@@ -115,9 +124,9 @@ fun GarnewAppRoot(
 
     val topBarTitle = when (currentRoute) {
         GarnewTab.TODAY.route -> stringResource(R.string.app_name)
+        GarnewTab.SPORT.route -> stringResource(R.string.nav_sport)
         GarnewTab.HEALTH.route -> stringResource(R.string.nav_health)
         GarnewTab.JOURNAL.route -> stringResource(R.string.nav_journal)
-        GarnewTab.TRENDS.route -> stringResource(R.string.nav_trends)
         SETTINGS_HUB_ROUTE -> stringResource(R.string.nav_settings)
         SettingsSection.APPEARANCE.route -> stringResource(R.string.settings_appearance_title)
         SettingsSection.PROFILE.route -> stringResource(R.string.settings_profile_title)
@@ -129,39 +138,50 @@ fun GarnewAppRoot(
         else -> stringResource(R.string.app_name)
     }
 
+    val privacyEnabled = state.preferences.privacyModeEnabled
+
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        text = topBarTitle,
-                        style = MaterialTheme.typography.titleLarge
+            if (!hasOwnScaffold) {
+                CenterAlignedTopAppBar(
+                    title = {
+                        Text(
+                            text = topBarTitle,
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                    },
+                    navigationIcon = {
+                        if (!isMainTab) {
+                            IconButton(onClick = { navController.popBackStack() }) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = stringResource(R.string.cd_back)
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        if (isMainTab) {
+                            IconButton(onClick = viewModel::togglePrivacyMode) {
+                                Icon(
+                                    imageVector = if (privacyEnabled) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = stringResource(R.string.cd_privacy_mode),
+                                    tint = if (privacyEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = { navController.navigate(SETTINGS_HUB_ROUTE) }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Settings,
+                                    contentDescription = stringResource(R.string.nav_settings)
+                                )
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
                     )
-                },
-                navigationIcon = {
-                    if (!isMainTab) {
-                        IconButton(onClick = { navController.popBackStack() }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.cd_back)
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    if (isMainTab) {
-                        IconButton(onClick = { navController.navigate(SETTINGS_HUB_ROUTE) }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = stringResource(R.string.nav_settings)
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
                 )
-            )
+            }
         },
         bottomBar = {
             if (isMainTab) {
@@ -183,17 +203,31 @@ fun GarnewAppRoot(
         NavHost(
             navController = navController,
             startDestination = GarnewTab.TODAY.route,
-            modifier = Modifier.padding(innerPadding)
+            modifier = if (hasOwnScaffold) Modifier else Modifier.padding(innerPadding)
         ) {
             composable(GarnewTab.TODAY.route) {
                 TodayScreen(
                     state = state,
                     onSyncNow = viewModel::syncNow,
                     onToggleQuickHabit = viewModel::toggleTodayHabitQuick,
+                    onOpenSport = { navigateToTab(GarnewTab.SPORT) },
                     onOpenHealth = { navigateToTab(GarnewTab.HEALTH) },
                     onOpenJournal = { navigateToTab(GarnewTab.JOURNAL) },
-                    onOpenTrends = { navigateToTab(GarnewTab.TRENDS) },
                     onDialogOpenChange = { isChildDialogOpen = it }
+                )
+            }
+            composable(GarnewTab.SPORT.route) {
+                SportScreen(
+                    trainingLoad = state.trainingLoad,
+                    activities = state.activities,
+                    gearStatuses = state.gearStatuses,
+                    privacyModeEnabled = privacyEnabled,
+                    resolveText = viewModel::resolveDynamicText,
+                    compareActivities = viewModel::compareActivities,
+                    defaultComparisonPair = state.defaultComparisonPair,
+                    onOpenActivity = { id -> navController.navigate("activity/$id") },
+                    onImportActivityFile = viewModel::importActivityFile,
+                    onOpenGearTracker = { navController.navigate(GEAR_TRACKER_ROUTE) }
                 )
             }
             composable(GarnewTab.HEALTH.route) {
@@ -201,6 +235,8 @@ fun GarnewAppRoot(
                     state = state,
                     onToggleRecoveryMode = viewModel::toggleRecoveryMode,
                     onQuickLogSymptoms = viewModel::quickLogSymptomsAndRecovery,
+                    onSelectPeriodDays = viewModel::setTrendPeriodDays,
+                    onShareFitnessAge = viewModel::shareFitnessAgeCard,
                     onDialogOpenChange = { isChildDialogOpen = it }
                 )
             }
@@ -212,18 +248,40 @@ fun GarnewAppRoot(
                     onDialogOpenChange = { isChildDialogOpen = it }
                 )
             }
-            composable(GarnewTab.TRENDS.route) {
-                TrendsScreen(
-                    state = state,
-                    onSelectPeriodDays = viewModel::setTrendPeriodDays,
-                    onDialogOpenChange = { isChildDialogOpen = it }
+            composable(
+                route = ACTIVITY_DETAIL_ROUTE,
+                arguments = listOf(navArgument("activityId") { type = NavType.StringType })
+            ) { entry ->
+                val actId = entry.arguments?.getString("activityId")
+                val activity = state.activities.firstOrNull { it.id == actId }
+                val hrZones = remember(activity, state.preferences.hrZoneConfig, state.baseline) {
+                    activity?.let { viewModel.hrZoneDistributionFor(it) }.orEmpty()
+                }
+                ActivityDetailScreen(
+                    activity = activity,
+                    hrZones = hrZones,
+                    privacyModeEnabled = privacyEnabled,
+                    resolveText = viewModel::resolveDynamicText,
+                    onSaveRpe = viewModel::saveActivityRpe,
+                    onShareCard = viewModel::shareWorkoutCard,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(GEAR_TRACKER_ROUTE) {
+                GearTrackerScreen(
+                    gearStatuses = state.gearStatuses,
+                    resolveText = viewModel::resolveDynamicText,
+                    onAddGear = viewModel::addGear,
+                    onDeleteGear = viewModel::deleteGear,
+                    onBack = { navController.popBackStack() }
                 )
             }
 
             composable(SETTINGS_HUB_ROUTE) {
                 SettingsHubScreen(
                     state = state,
-                    onOpenSection = { section -> navController.navigate(section.route) }
+                    onOpenSection = { section -> navController.navigate(section.route) },
+                    onOpenGearTracker = { navController.navigate(GEAR_TRACKER_ROUTE) }
                 )
             }
             composable(SettingsSection.APPEARANCE.route) {
@@ -238,7 +296,8 @@ fun GarnewAppRoot(
             composable(SettingsSection.PROFILE.route) {
                 ProfileSettingsScreen(
                     state = state,
-                    onUpdateProfile = viewModel::updateProfile
+                    onUpdateProfile = viewModel::updateProfile,
+                    onUpdateHrZoneConfig = viewModel::updateHrZoneConfig
                 )
             }
             composable(SettingsSection.TAGS.route) {
@@ -262,7 +321,8 @@ fun GarnewAppRoot(
                     onSetDataSourceMode = viewModel::setDataSourceMode,
                     onSaveApiToken = viewModel::saveApiToken,
                     onTestAndSyncApi = viewModel::testAndSyncApi,
-                    onRegenerateDemo = viewModel::regenerateDemoData
+                    onRegenerateDemo = viewModel::regenerateDemoData,
+                    onImportActivityFile = viewModel::importActivityFile
                 )
             }
             composable(SettingsSection.BACKUP_UPDATES.route) {

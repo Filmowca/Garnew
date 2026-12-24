@@ -3,9 +3,9 @@
     en: {
       nav_privacy: "Privacy Policy",
       eyebrow: "Material 3 Expressive · 100% Local-First · Android 8+",
-      hero_title: "Your Garmin data, glanceable in 2 seconds.",
+      hero_title: "Your Garmin wellness & sport data, glanceable in 2 seconds.",
       hero_lead:
-        "Organic Material 3 Expressive visuals, spring physics, Readiness, Fitness Age, Health Radar, and Habit Correlations — zero walls of text, zero cloud servers, zero ads.",
+        "Material 3 Expressive visuals, spring physics, Readiness, ACWR & Recovery Time, GPS Routes, Gear Tracker, Fitness Age, Health Radar, and Habit Correlations — 100% local, zero ads.",
       cta_download: "Download Latest APK",
       cta_source: "View Source on GitHub",
       release_checking: "Checking GitHub Releases…",
@@ -16,18 +16,18 @@
       mode_dark: "Dark",
       feat_1_title: "Glanceable First",
       feat_1_desc:
-        "Hero rings, wavy progress bars, tornado pillar charts, and 3–6 word micro-captions — tap any card for deeper BottomSheet context.",
-      feat_2_title: "Expressive Spring Motion",
+        "Hero rings, ACWR gauge, wavy progress bars, GPS routes, and 3–6 word micro-captions — tap any card for deeper BottomSheet context.",
+      feat_2_title: "Full Sport + Wellness",
       feat_2_desc:
-        "Bouncy spatial springs, shape-morphing chips, touch-scrubbable charts with haptics, and subtle organic Scallop hero shapes.",
-      feat_3_title: "Zero Tracking · Keystore",
+        "ACWR, Recovery Time, VO2 Max & 5K/10K/HM predictions, Then vs Now comparator, Gear Tracker, local .FIT/.GPX import & PNG Share Cards.",
+      feat_3_title: "Privacy Mode · Keystore",
       feat_3_desc:
-        "No ads, no analytics, allowBackup disabled, and AES-256-GCM Android Keystore encryption for your Garmin Personal API key.",
+        "1-tap Privacy Mode blurs metrics & trims GPS start/end. Zero ads, allowBackup=false, AES-256-GCM Android Keystore encryption.",
       phone_demo_badge: "Demo",
       tab_today: "Today",
+      tab_sport: "Sport",
       tab_health: "Health",
       tab_journal: "Journal",
-      tab_trends: "Trends",
       footer_disclaimer:
         "Garnew is an independent informational wellness project not affiliated with Garmin Ltd. Not medical advice or a medical device. Copyright © 2026 Filmowca (Source-Available — Free for Personal Use).",
       m_readiness: "Readiness",
@@ -36,8 +36,12 @@
       m_move: "Movement",
       m_sleep: "Sleep",
       m_debt: "Debt: 25m",
+      m_what_today: "What today?",
+      m_what_today_val: "30 min Zone 2",
+      m_what_today_rec: "Rest day",
       m_radar_caution: "Mild strain",
       m_bedtime: "Bedtime: 22:45",
+      m_streak: "Streak · 12d · 🛡️ Shielded",
       m_quick: "Quick check-in",
       m_age_title: "Fitness Age",
       m_age_val: "30.4",
@@ -55,20 +59,30 @@
       m_with: "With",
       m_without: "Without",
       m_pending: "Collecting · 2/4 days",
-      m_trends_sleep: "7h 18m · Steady rhythm",
+      m_trends_title: "Health Trends",
       m_trends_hrv: "HRV 56 · All in baseline",
+      m_acwr_label: "Load (ACWR)",
+      m_status_prod: "Productive",
+      m_recovery_label: "Recovery",
+      m_recovery_val: "12h left",
+      m_vo2_label: "VO2 Max · Excellent",
+      m_heatmap: "Activity Heatmap · 12W",
+      m_gear: "Running shoes · 420 / 600 km",
+      m_last_run: "Easy park run · 6.4 km",
+      m_last_run_meta: "34 min · 146 bpm · RPE 6",
+      m_compare_badge: "Efficiency +8.4%",
       m_details: "Details",
       m_sheet_title: "Today's insight",
       m_sheet_body:
-        "Overnight HRV (56 ms) and resting heart rate (55 bpm) sit in your healthy 30-day range. Heading to bed near 22:45 keeps your rhythm steady.",
+        "Overnight HRV (62 ms) and resting heart rate (54 bpm) sit in your healthy 30-day range. Ideal window for 30 min aerobic Zone 2 work.",
       m_close: "Close"
     },
     pl: {
       nav_privacy: "Polityka prywatności",
       eyebrow: "Material 3 Expressive · 100% Local-First · Android 8+",
-      hero_title: "Dane z Garmina czytelne w 2 sekundy.",
+      hero_title: "Twój Garmin (Wellness + Sport) czytelny w 2 sekundy.",
       hero_lead:
-        "Organiczny design Material 3 Expressive, sprężynowe animacje, Gotowość, Wiek Sprawnościowy, Radar Zdrowia i Korelacje Nawyków — zero ścian tekstu, zero chmury, zero reklam.",
+        "Design Material 3 Expressive, sprężynowe animacje, Gotowość, ACWR i Regeneracja, trasy GPS, Sprzęt, Wiek Sprawnościowy, Radar Zdrowia i Korelacje — 100% lokalnie, zero reklam.",
       cta_download: "Pobierz najnowsze APK",
       cta_source: "Zobacz kod na GitHubie",
       release_checking: "Sprawdzanie GitHub Releases…",
@@ -79,18 +93,18 @@
       mode_dark: "Ciemny",
       feat_1_title: "Najpierw obraz",
       feat_1_desc:
-        "Pierścienie Hero, falowane paski, wykresy filarów i krótkie mikro-podpisy (3–6 słów) — szczegóły otwierają się w BottomSheet po kliknięciu.",
-      feat_2_title: "Sprężynowa fizyka M3",
+        "Pierścienie Hero, miernik ACWR, falowane paski, ślady GPS i mikro-podpisy (3–6 słów) — szczegóły w BottomSheet po kliknięciu.",
+      feat_2_title: "Pełny Sport + Wellness",
       feat_2_desc:
-        "Płynne sprężyny przestrzenne, morfujące pigułki, dotykowe wykresy z haptyką i organiczne kształty Scallop.",
-      feat_3_title: "Zero śledzenia · Keystore",
+        "ACWR, Czas Regeneracji, VO2 Max i prognozy 5K/10K/HM, Kiedyś vs Dziś, Sprzęt, lokalny import .FIT/.GPX i karty PNG Share Card.",
+      feat_3_title: "Tryb Prywatności · Keystore",
       feat_3_desc:
-        "Brak reklam i analityki, wyłączony allowBackup oraz szyfrowanie klucza Garmin Personal API w Android Keystore.",
+        "1 kliknięcie rozmywa metryki i ucina start/koniec GPS. Zero reklam, allowBackup=false i szyfrowanie Android Keystore.",
       phone_demo_badge: "Demo",
       tab_today: "Dziś",
+      tab_sport: "Sport",
       tab_health: "Zdrowie",
       tab_journal: "Dziennik",
-      tab_trends: "Trendy",
       footer_disclaimer:
         "Garnew to niezależny projekt informacyjny (wellness) niepowiązany z Garmin Ltd. Nie stanowi porady ani wyrobu medycznego. Copyright © 2026 Filmowca (Source-Available — Free for Personal Use).",
       m_readiness: "Gotowość",
@@ -99,8 +113,12 @@
       m_move: "Ruch",
       m_sleep: "Sen",
       m_debt: "Dług: 25m",
+      m_what_today: "Co dzisiaj?",
+      m_what_today_val: "30 min Strefa 2",
+      m_what_today_rec: "Dzień odpoczynku",
       m_radar_caution: "Obciążenie",
       m_bedtime: "Pora snu: 22:45",
+      m_streak: "Seria · 12 dni · 🛡️ Tarcza",
       m_quick: "Szybki check-in",
       m_age_title: "Wiek Sprawnościowy",
       m_age_val: "30,4",
@@ -118,12 +136,22 @@
       m_with: "Z tagiem",
       m_without: "Bez",
       m_pending: "Zbieranie · 2/4 dni",
-      m_trends_sleep: "7h 18m · Stabilny rytm",
+      m_trends_title: "Trendy Zdrowotne",
       m_trends_hrv: "HRV 56 · W Twojej normie",
+      m_acwr_label: "Obciążenie (ACWR)",
+      m_status_prod: "Produktywny",
+      m_recovery_label: "Regeneracja",
+      m_recovery_val: "Za 12h",
+      m_vo2_label: "VO2 Max · Świetny",
+      m_heatmap: "Heatmapa aktywności · 12T",
+      m_gear: "Buty do biegania · 420 / 600 km",
+      m_last_run: "Spokojny bieg · 6,4 km",
+      m_last_run_meta: "34 min · 146 bpm · RPE 6",
+      m_compare_badge: "Efektywność +8,4%",
       m_details: "Szczegóły",
       m_sheet_title: "Dzisiejsze podsumowanie",
       m_sheet_body:
-        "Nocne HRV (56 ms) i tętno spoczynkowe (55 bpm) mieszczą się w Twojej 30-dniowej bazie. Położenie się ok. 22:45 utrzyma świetny rytm.",
+        "Nocne HRV (62 ms) i tętno spoczynkowe (54 bpm) mieszczą się w Twojej 30-dniowej bazie. Idealny moment na 30 min w Strefie 2.",
       m_close: "Zamknij"
     }
   };
@@ -131,6 +159,7 @@
   let lang = navigator.language && navigator.language.toLowerCase().startsWith("pl") ? "pl" : "en";
   let activeTab = "today";
   let recoveryMode = false;
+  let privacyMode = false;
   let selectedTags = new Set([0, 1]);
   let showSheet = false;
   let periodDays = 7;
@@ -139,11 +168,16 @@
   const htmlEl = document.documentElement;
   const screenEl = document.getElementById("phoneScreen");
   const phoneTitleEl = document.getElementById("phoneTitle");
+  const privacyBtn = document.getElementById("privacyToggleBtn");
   const releaseMetaEl = document.getElementById("releaseMeta");
   const downloadBtn = document.getElementById("downloadBtn");
 
   function t(key) {
     return I18N[lang][key] || I18N.en[key] || key;
+  }
+
+  function blurStyle() {
+    return privacyMode ? "filter:blur(5px);transition:filter .2s" : "transition:filter .2s";
   }
 
   function scallopPath(lobes = 10, depth = 5.5) {
@@ -179,15 +213,51 @@
     const arcLen = c * 0.75;
     const fill = (score / 100) * arcLen;
     return `
-      <svg viewBox="0 0 120 120" style="width:124px;height:124px;display:block;margin:0 auto">
+      <svg viewBox="0 0 120 120" style="width:118px;height:118px;display:block;margin:0 auto">
         <circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--surface-hi)" stroke-width="11"
           stroke-dasharray="${arcLen.toFixed(1)} ${c.toFixed(1)}" stroke-linecap="round"
           transform="rotate(135 60 60)"/>
         <circle cx="60" cy="60" r="${r}" fill="none" stroke="${color}" stroke-width="11"
           stroke-dasharray="${fill.toFixed(1)} ${c.toFixed(1)}" stroke-linecap="round"
           transform="rotate(135 60 60)"/>
-        <text x="60" y="64" text-anchor="middle" fill="var(--text)" font-size="26" font-weight="800">${score}%</text>
-        <text x="60" y="80" text-anchor="middle" fill="var(--muted)" font-size="9.5" font-weight="700">${t("m_readiness")}</text>
+        <text x="60" y="64" text-anchor="middle" fill="var(--text)" font-size="25" font-weight="800">${score}%</text>
+        <text x="60" y="79" text-anchor="middle" fill="var(--muted)" font-size="9.5" font-weight="700">${t("m_readiness")}</text>
+      </svg>`;
+  }
+
+  function acwrGaugeSvg() {
+    return `
+      <svg viewBox="0 0 120 72" style="width:104px;height:62px;display:block;margin:0 auto">
+        <path d="M 14 60 A 46 46 0 0 1 106 60" fill="none" stroke="var(--surface-hi)" stroke-width="10" stroke-linecap="round"/>
+        <path d="M 30 25 A 46 46 0 0 1 92 27" fill="none" stroke="var(--good)" stroke-opacity="0.35" stroke-width="10"/>
+        <path d="M 14 60 A 46 46 0 0 1 78 18" fill="none" stroke="var(--good)" stroke-width="10" stroke-linecap="round"/>
+        <circle cx="78" cy="18" r="5" fill="var(--good)" stroke="#fff" stroke-width="2"/>
+        <text x="60" y="62" text-anchor="middle" fill="var(--text)" font-size="18" font-weight="800">1.08</text>
+      </svg>`;
+  }
+
+  function heatmapSvg() {
+    const cells = [];
+    const levels = [0,1,2,0,3,1,0, 2,0,3,2,4,0,1, 0,2,1,3,0,2,1, 1,3,2,0,4,2,0, 0,2,3,1,0,3,2, 2,0,1,3,2,0,4, 1,2,0,3,1,2,0, 0,3,2,4,1,0,2];
+    let idx = 0;
+    for (let c = 0; c < 8; c++) {
+      for (let r = 0; r < 7; r++) {
+        const lv = levels[idx++ % levels.length];
+        const op = lv === 0 ? 0.14 : 0.25 + lv * 0.18;
+        const fill = lv === 0 ? "var(--surface-hi)" : "var(--primary)";
+        cells.push(`<rect x="${c * 32 + 4}" y="${r * 11 + 2}" width="26" height="8" rx="3" fill="${fill}" opacity="${lv === 0 ? 1 : op.toFixed(2)}"/>`);
+      }
+    }
+    return `<svg viewBox="0 0 264 80" style="width:100%;height:74px;display:block">${cells.join("")}</svg>`;
+  }
+
+  function miniGpsSvg() {
+    const pts = privacyMode
+      ? "18,32 24,14 40,16 42,32"
+      : "12,38 18,32 24,14 40,16 42,32 28,42 12,38";
+    return `
+      <svg viewBox="0 0 54 54" style="width:46px;height:46px;flex-shrink:0;background:var(--surface-hi);border-radius:12px">
+        <polyline points="${pts}" fill="none" stroke="var(--good)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>`;
   }
 
@@ -207,11 +277,16 @@
   function renderPhone() {
     const titleMap = {
       today: "Garnew",
+      sport: t("tab_sport"),
       health: t("tab_health"),
-      journal: t("tab_journal"),
-      trends: t("tab_trends")
+      journal: t("tab_journal")
     };
     phoneTitleEl.textContent = titleMap[activeTab] || "Garnew";
+    if (privacyBtn) {
+      privacyBtn.textContent = privacyMode ? "🙈" : "👁";
+      privacyBtn.style.background = privacyMode ? "var(--primary)" : "";
+      privacyBtn.style.color = privacyMode ? "#fff" : "";
+    }
 
     let html = "";
     if (activeTab === "today") {
@@ -223,7 +298,7 @@
       html = `
         <div class="app-card interactive" id="heroReadinessCard">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-            <span class="status-pill" style="background:var(--surface-hi);color:var(--muted)">HRV 62 ms · RHR 54</span>
+            <span class="status-pill" style="background:var(--surface-hi);color:var(--muted);${blurStyle()}">HRV 62 ms · RHR 54</span>
             <span class="status-pill" style="background:var(--surface-hi);color:var(--primary)">? ${t("m_details")}</span>
           </div>
           ${heroRingSvg(score, accent)}
@@ -234,12 +309,19 @@
           </div>
         </div>
 
+        <div class="app-card interactive" id="whatTodayCard" style="background:var(--good-bg);display:flex;justify-content:space-between;align-items:center;padding:11px 14px">
+          <div>
+            <div class="micro-caption">${t("m_what_today")}</div>
+            <div style="font-size:.9rem;font-weight:800;color:var(--good)">⚡ ${recoveryMode ? t("m_what_today_rec") : t("m_what_today_val")}</div>
+          </div>
+          <span class="status-pill" style="background:var(--bg);color:var(--good)">${t("m_recovery_val")}</span>
+        </div>
+
         <div class="bento-2">
           <div class="app-card">
             <div class="micro-caption">${t("m_move")}</div>
             <div class="big-num" style="margin:4px 0 6px">${recoveryMode ? "—" : "5 420"}</div>
             ${wavyBarSvg(recoveryMode ? 100 : 72, "var(--primary)")}
-            <div class="micro-caption" style="margin-top:4px">${recoveryMode ? "Paused" : "/ 7 500"}</div>
           </div>
           <div class="app-card">
             <div class="micro-caption">${t("m_sleep")}</div>
@@ -250,45 +332,64 @@
               <div style="flex:52;background:#6ba3d6"></div>
               <div style="flex:5;background:#e58c5a"></div>
             </div>
-            <span class="status-pill" style="background:var(--good-bg);color:var(--good);font-size:.66rem">${t("m_debt")}</span>
           </div>
         </div>
 
+        <div class="app-card" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:.76rem;font-weight:800">🔥 ${t("m_streak")}</span>
+          <span class="micro-caption">🌙 ${t("m_bedtime")}</span>
+        </div>
+
+        <div class="chip-wrap" style="margin-top:0">
+          ${tags
+            .slice(0, 4)
+            .map(
+              (label, idx) =>
+                `<button type="button" class="tag-chip ${selectedTags.has(idx) ? "selected" : ""}" data-tag-idx="${idx}">${selectedTags.has(idx) ? "✓ " : ""}${label}</button>`
+            )
+            .join("")}
+        </div>
+      `;
+    } else if (activeTab === "sport") {
+      html = `
         <div class="bento-2">
-          <div class="app-card alert interactive" id="radarTileBtn" style="padding:11px 12px">
-            <div style="font-size:.76rem;font-weight:800">🟡 ${t("m_radar_caution")}</div>
-            <div class="micro-caption">3/5 OK</div>
+          <div class="app-card" style="text-align:center">
+            <div class="micro-caption">${t("m_acwr_label")}</div>
+            ${acwrGaugeSvg()}
+            <span class="status-pill" style="background:var(--good-bg);color:var(--good)">${t("m_status_prod")}</span>
           </div>
-          <div class="app-card accent" style="padding:11px 12px">
-            <div style="font-size:.76rem;font-weight:800">🌙 ${t("m_bedtime")}</div>
-            <div class="micro-caption">${t("m_sleep")}</div>
-          </div>
-        </div>
-
-        <div>
-          <div class="micro-caption" style="margin:0 0 6px 4px">${t("m_quick")}</div>
-          <div class="chip-wrap" style="margin-top:0">
-            ${tags
-              .slice(0, 4)
-              .map(
-                (label, idx) =>
-                  `<button type="button" class="tag-chip ${selectedTags.has(idx) ? "selected" : ""}" data-tag-idx="${idx}">${selectedTags.has(idx) ? "✓ " : ""}${label}</button>`
-              )
-              .join("")}
-          </div>
-        </div>
-
-        <div class="app-card interactive" id="ageMiniCard" style="display:flex;align-items:center;gap:12px;padding:12px 14px">
-          <div class="scallop-hero" style="width:66px;height:66px;margin:0;flex-shrink:0">
-            <svg class="scallop-bg" viewBox="0 0 100 100"><path d="${scallopPath(10, 6)}" fill="var(--good-bg)"/></svg>
-            <div class="scallop-content" style="font-size:1.15rem;font-weight:800;color:var(--good)">${t("m_age_val")}</div>
-          </div>
-          <div style="flex:1">
-            <div style="font-size:.86rem;font-weight:800">${t("m_age_title")}</div>
-            <div style="display:flex;gap:6px;margin-top:5px">
-              <span class="status-pill" style="background:var(--good-bg);color:var(--good)">${t("m_age_delta")}</span>
-              <span class="status-pill" style="background:var(--surface-hi);color:var(--good)">${t("m_age_pace")}</span>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div class="app-card" style="padding:10px 12px">
+              <div class="micro-caption">${t("m_recovery_label")}</div>
+              <div style="font-size:1.05rem;font-weight:800;color:var(--good);margin:2px 0 4px">${t("m_recovery_val")}</div>
+              ${wavyBarSvg(75, "var(--good)")}
             </div>
+            <div class="app-card" style="padding:10px 12px">
+              <div class="micro-caption">${t("m_vo2_label")}</div>
+              <div style="font-size:1.15rem;font-weight:800;${blurStyle()}">49.2</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="app-card">
+          <h4>${t("m_heatmap")}</h4>
+          <div style="margin-top:6px">${heatmapSvg()}</div>
+        </div>
+
+        <div class="app-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <strong style="font-size:.78rem">${t("m_gear")}</strong>
+            <span class="status-pill" style="background:var(--good-bg);color:var(--good)">70%</span>
+          </div>
+          ${wavyBarSvg(70, "var(--good)")}
+        </div>
+
+        <div class="app-card" style="display:flex;align-items:center;gap:10px;padding:10px 12px">
+          ${miniGpsSvg()}
+          <div style="flex:1">
+            <div style="font-size:.82rem;font-weight:800">${t("m_last_run")}</div>
+            <div class="micro-caption" style="${blurStyle()}">${t("m_last_run_meta")}</div>
+            <span class="status-pill" style="background:var(--good-bg);color:var(--good);margin-top:4px;font-size:.66rem">${t("m_compare_badge")}</span>
           </div>
         </div>
       `;
@@ -297,7 +398,7 @@
         <div class="app-card accent" style="text-align:center">
           <div class="scallop-hero">
             <svg class="scallop-bg" viewBox="0 0 100 100"><path d="${scallopPath(12, 5.5)}" fill="var(--good-bg)"/></svg>
-            <div class="scallop-content">
+            <div class="scallop-content" style="${blurStyle()}">
               <div style="font-size:1.9rem;font-weight:800;color:var(--good)">${t("m_age_val")}</div>
               <div style="font-size:.68rem;font-weight:700;color:var(--good)">${t("m_age_delta")}</div>
             </div>
@@ -315,13 +416,6 @@
             </div>
           </div>
           <div class="diverging-row">
-            <div class="diverging-top"><span>${t("m_p2")}</span><span style="color:var(--good)">-1.0</span></div>
-            <div class="diverging-track">
-              <div class="diverging-fill" style="right:50%;width:28%;background:var(--good)"></div>
-              <div class="diverging-center"></div>
-            </div>
-          </div>
-          <div class="diverging-row">
             <div class="diverging-top"><span>${t("m_p3")}</span><span style="color:var(--alert)">+0.5</span></div>
             <div class="diverging-track">
               <div class="diverging-fill" style="left:50%;width:18%;background:var(--alert)"></div>
@@ -331,15 +425,29 @@
         </div>
 
         <div class="app-card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h4>${t("m_trends_title")} · ${t("m_trends_hrv")}</h4>
+            <div class="mode-switch">
+              <button type="button" class="pill-btn ${periodDays === 7 ? "active" : ""}" id="p7Btn" style="padding:2px 7px;font-size:.66rem">7D</button>
+              <button type="button" class="pill-btn ${periodDays === 30 ? "active" : ""}" id="p30Btn" style="padding:2px 7px;font-size:.66rem">30D</button>
+            </div>
+          </div>
+          <svg viewBox="0 0 280 76" style="width:100%;height:70px;margin-top:6px">
+            <rect x="0" y="18" width="280" height="30" rx="8" fill="var(--good)" opacity="0.16"/>
+            <polyline fill="none" stroke="var(--good)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"
+              points="${periodDays === 7 ? "10,40 54,30 98,34 142,25 186,40 230,44 270,32" : "10,36 45,32 80,44 115,38 150,28 185,34 220,42 270,30"}"/>
+            <circle cx="270" cy="${periodDays === 7 ? 32 : 30}" r="5" fill="var(--good)" stroke="#fff" stroke-width="2"/>
+          </svg>
+        </div>
+
+        <div class="app-card">
           <h4>${t("m_radar_title")}</h4>
-          <div class="micro-caption">HRV 48 ms (-22%)</div>
-          <div class="norm-bar"><div class="norm-band"></div><div class="norm-dot" style="left:22%;background:var(--alert)"></div></div>
-          <button type="button" id="recoveryToggleBtn" class="pill-btn ${recoveryMode ? "active" : ""}" style="margin-top:10px;border:1px solid var(--border);width:100%">
+          <button type="button" id="recoveryToggleBtn" class="pill-btn ${recoveryMode ? "active" : ""}" style="margin-top:8px;border:1px solid var(--border);width:100%">
             ${recoveryMode ? t("m_recovery_on") : t("m_recovery_off")}
           </button>
         </div>
       `;
-    } else if (activeTab === "journal") {
+    } else {
       const tags = I18N[lang].m_tags;
       html = `
         <div class="app-card" style="padding:10px">
@@ -382,43 +490,6 @@
           ${wavyBarSvg(50, "var(--primary)")}
         </div>
       `;
-    } else {
-      const bars = periodDays === 7 ? [64, 72, 58, 76, 68, 55, 66] : [60, 70, 62, 74, 58, 68, 72, 64, 52, 68, 75, 66];
-      html = `
-        <div style="display:flex;justify-content:flex-end">
-          <div class="mode-switch">
-            <button type="button" class="pill-btn ${periodDays === 7 ? "active" : ""}" id="p7Btn">7D</button>
-            <button type="button" class="pill-btn ${periodDays === 30 ? "active" : ""}" id="p30Btn">30D</button>
-          </div>
-        </div>
-
-        <div class="app-card">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <h4>${t("m_trends_sleep")}</h4>
-            <span class="status-pill interactive" id="trendDetailBtn" style="background:var(--surface-hi);color:var(--primary);cursor:pointer">?</span>
-          </div>
-          <svg viewBox="0 0 280 90" style="width:100%;height:88px;margin-top:8px">
-            <line x1="0" y1="22" x2="280" y2="22" stroke="var(--primary)" stroke-dasharray="4 4" stroke-width="1.5"/>
-            ${bars
-              .map((h, i) => {
-                const slot = 264 / bars.length;
-                const bw = Math.max(10, slot * 0.65);
-                return `<rect x="${(8 + i * slot).toFixed(1)}" y="${90 - h}" width="${bw.toFixed(1)}" height="${h}" rx="5" fill="var(--primary)" opacity="${0.55 + (i % 3) * 0.15}"/>`;
-              })
-              .join("")}
-          </svg>
-        </div>
-
-        <div class="app-card">
-          <h4>${t("m_trends_hrv")}</h4>
-          <svg viewBox="0 0 280 90" style="width:100%;height:88px;margin-top:8px">
-            <rect x="0" y="24" width="280" height="34" rx="8" fill="var(--good)" opacity="0.16"/>
-            <polyline fill="none" stroke="var(--good)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"
-              points="10,44 54,34 98,38 142,29 186,44 230,50 270,38"/>
-            <circle cx="270" cy="38" r="5.5" fill="var(--good)" stroke="#fff" stroke-width="2"/>
-          </svg>
-        </div>
-      `;
     }
 
     if (showSheet) {
@@ -435,17 +506,12 @@
 
     screenEl.innerHTML = html;
 
-    // Bind dynamic handlers
     const heroCard = document.getElementById("heroReadinessCard");
     if (heroCard) heroCard.addEventListener("click", () => { showSheet = true; renderPhone(); });
-    const trendDetail = document.getElementById("trendDetailBtn");
-    if (trendDetail) trendDetail.addEventListener("click", () => { showSheet = true; renderPhone(); });
+    const wtCard = document.getElementById("whatTodayCard");
+    if (wtCard) wtCard.addEventListener("click", () => switchTab("sport"));
     const closeSheet = document.getElementById("closeSheetBtn");
     if (closeSheet) closeSheet.addEventListener("click", () => { showSheet = false; renderPhone(); });
-    const radarBtn = document.getElementById("radarTileBtn");
-    if (radarBtn) radarBtn.addEventListener("click", () => switchTab("health"));
-    const ageCard = document.getElementById("ageMiniCard");
-    if (ageCard) ageCard.addEventListener("click", () => switchTab("health"));
     const recBtn = document.getElementById("recoveryToggleBtn");
     if (recBtn) recBtn.addEventListener("click", () => { recoveryMode = !recoveryMode; renderPhone(); });
     const p7 = document.getElementById("p7Btn");
@@ -505,6 +571,13 @@
       latestReleaseInfo = null;
     }
     updateReleaseMetaText();
+  }
+
+  if (privacyBtn) {
+    privacyBtn.addEventListener("click", () => {
+      privacyMode = !privacyMode;
+      renderPhone();
+    });
   }
 
   document.querySelectorAll("[data-lang]").forEach((btn) => {

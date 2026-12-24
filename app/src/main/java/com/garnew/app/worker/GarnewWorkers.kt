@@ -17,6 +17,7 @@ import com.garnew.app.domain.engine.FitnessAgeEngine
 import com.garnew.app.domain.engine.HealthRadarEngine
 import com.garnew.app.domain.engine.InsightsTranslatorEngine
 import com.garnew.app.domain.engine.ReadinessEngine
+import com.garnew.app.domain.engine.TrainingLoadEngine
 import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.notification.GarnewNotificationManager
 import com.garnew.app.widget.GarnewGlanceWidget
@@ -78,6 +79,7 @@ class MorningSummaryWorker @AssistedInject constructor(
     private val fitnessAgeEngine: FitnessAgeEngine,
     private val healthRadarEngine: HealthRadarEngine,
     private val insightsTranslatorEngine: InsightsTranslatorEngine,
+    private val trainingLoadEngine: TrainingLoadEngine,
     private val notificationManager: GarnewNotificationManager
 ) : CoroutineWorker(appContext, workerParams) {
 
@@ -102,13 +104,23 @@ class MorningSummaryWorker @AssistedInject constructor(
             isRecoveryModeActive = prefs.isRecoveryModeActive
         )
         val fitnessAge = fitnessAgeEngine.compute(metrics, sickDates, prefs.profile)
+        val activities = repository.getSnapshotActivities()
+        val load = trainingLoadEngine.analyze(
+            activities = activities,
+            dailyMetrics = metrics,
+            baseline = baseline,
+            readiness = readiness,
+            radar = radar,
+            hrConfig = prefs.hrZoneConfig
+        )
         val (title, body) = insightsTranslatorEngine.formatMorningWatchNotification(
             readiness,
             fitnessAge,
             radar
         )
 
-        notificationManager.showMorningSummaryNotification(title, body)
+        val enrichedBody = if (radar.isRecoveryModeActive) body else "${load.whatToday.shortTitle} • $body"
+        notificationManager.showMorningSummaryNotification(title, enrichedBody)
         GarnewGlanceWidget.refreshAll(applicationContext)
         return Result.success()
     }

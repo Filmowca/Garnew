@@ -18,10 +18,14 @@ import com.garnew.app.data.updater.GitHubReleaseUpdater
 import com.garnew.app.data.updater.UpdateCheckResult
 import com.garnew.app.domain.engine.BaselineEngine
 import com.garnew.app.domain.engine.FitnessAgeEngine
+import com.garnew.app.domain.engine.FormComparatorEngine
 import com.garnew.app.domain.engine.HabitCorrelationEngine
 import com.garnew.app.domain.engine.HealthRadarEngine
+import com.garnew.app.domain.engine.HeartRateZoneCalculator
 import com.garnew.app.domain.engine.InsightsTranslatorEngine
 import com.garnew.app.domain.engine.ReadinessEngine
+import com.garnew.app.domain.engine.StreakAndBadgeEngine
+import com.garnew.app.domain.engine.TrainingLoadEngine
 import com.garnew.app.domain.model.ActivityRecord
 import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.BaselineSnapshot
@@ -31,17 +35,26 @@ import com.garnew.app.domain.model.DailyInsights
 import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.FitnessAgeResult
+import com.garnew.app.domain.model.FormComparisonResult
+import com.garnew.app.domain.model.GearCategory
+import com.garnew.app.domain.model.GearItem
+import com.garnew.app.domain.model.GearStatus
 import com.garnew.app.domain.model.Gender
 import com.garnew.app.domain.model.HabitAnalysisResult
 import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.HealthRadarResult
+import com.garnew.app.domain.model.HrZoneConfig
+import com.garnew.app.domain.model.HrZoneDistribution
 import com.garnew.app.domain.model.IllnessEpisode
 import com.garnew.app.domain.model.JournalEntry
 import com.garnew.app.domain.model.ReadinessResult
+import com.garnew.app.domain.model.StreakSummary
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.model.ThemeMode
+import com.garnew.app.domain.model.TrainingLoadResult
 import com.garnew.app.domain.model.TrendInsights
 import com.garnew.app.notification.GarnewNotificationManager
+import com.garnew.app.ui.share.ShareCardGenerator
 import com.garnew.app.widget.GarnewGlanceWidget
 import com.garnew.app.worker.WorkScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -89,6 +102,10 @@ data class GarnewUiState(
     val trendPeriodDays: Int = 7,
     val trendMetrics: List<DailyMetric> = emptyList(),
     val trendInsights: TrendInsights? = null,
+    val trainingLoad: TrainingLoadResult? = null,
+    val streakSummary: StreakSummary? = null,
+    val gearStatuses: List<GearStatus> = emptyList(),
+    val defaultComparisonPair: Pair<ActivityRecord, ActivityRecord>? = null,
     val updater: UpdaterUiState = UpdaterUiState(),
     val showSupportPrompt: Boolean = false,
     val showSupportDontShowCheckbox: Boolean = false
@@ -104,6 +121,11 @@ class GarnewViewModel @Inject constructor(
     private val healthRadarEngine: HealthRadarEngine,
     private val habitCorrelationEngine: HabitCorrelationEngine,
     private val insightsTranslatorEngine: InsightsTranslatorEngine,
+    private val trainingLoadEngine: TrainingLoadEngine,
+    private val formComparatorEngine: FormComparatorEngine,
+    private val streakAndBadgeEngine: StreakAndBadgeEngine,
+    private val hrZoneCalculator: HeartRateZoneCalculator,
+    private val shareCardGenerator: ShareCardGenerator,
     private val notificationManager: GarnewNotificationManager,
     private val workScheduler: WorkScheduler,
     private val text: AndroidGarnewTextProvider,
@@ -176,9 +198,10 @@ class GarnewViewModel @Inject constructor(
 
     val uiState: StateFlow<GarnewUiState> = combine(
         coreDataFlow,
+        repository.gearItemsFlow,
         repository.preferencesFlow,
         controlFlow
-    ) { core, prefs, ctrl ->
+    ) { core, gearItems, prefs, ctrl ->
         val sortedMetrics = core.metrics.sortedBy { it.date }
         val today = LocalDate.now()
         val todayMetric = sortedMetrics.lastOrNull()
@@ -190,8 +213,7 @@ class GarnewViewModel @Inject constructor(
         }
         val localizedActivities = core.activities.map { act ->
             act.copy(
-                name = text.resolveDynamicText(act.name),
-                type = text.resolveDynamicText(act.type)
+                name = text.resolveDynamicText(act.name)
             )
         }
         val localizedEpisodes = core.episodes.map { ep ->
@@ -200,6 +222,8 @@ class GarnewViewModel @Inject constructor(
                 note = text.resolveDynamicText(ep.note)
             )
         }
+
+        val gearStatuses = computeGearStatuses(gearItems, core.activities)
 
         val now = System.currentTimeMillis()
         val eligibleForSupport = prefs.onboardingCompleted &&
@@ -218,6 +242,7 @@ class GarnewViewModel @Inject constructor(
                 preferences = prefs,
                 customTags = localizedTags,
                 illnessEpisodes = localizedEpisodes,
+                gearStatuses = gearStatuses,
                 trendPeriodDays = ctrl.periodDays,
                 updater = ctrl.updater,
                 showSupportPrompt = eligibleForSupport,
@@ -272,6 +297,26 @@ class GarnewViewModel @Inject constructor(
             )
         } else null
 
+        val trainingLoad = trainingLoadEngine.analyze(
+            activities = localizedActivities,
+            dailyMetrics = sortedMetrics,
+            baseline = baseline,
+            readiness = readiness,
+            radar = radar,
+            hrConfig = prefs.hrZoneConfig,
+            today = today
+        )
+
+        val streakSummary = streakAndBadgeEngine.evaluate(
+            dailyMetrics = sortedMetrics,
+            journalEntries = core.journals,
+            sleepGoalHours = prefs.profile.sleepGoalHours,
+            isRecoveryModeActive = prefs.isRecoveryModeActive,
+            today = today
+        )
+
+        val defaultPair = formComparatorEngine.findDefaultPair(localizedActivities)
+
         GarnewUiState(
             isLoading = false,
             isSyncing = ctrl.syncing,
@@ -292,6 +337,10 @@ class GarnewViewModel @Inject constructor(
             trendPeriodDays = ctrl.periodDays,
             trendMetrics = periodSlice,
             trendInsights = trendInsights,
+            trainingLoad = trainingLoad,
+            streakSummary = streakSummary,
+            gearStatuses = gearStatuses,
+            defaultComparisonPair = defaultPair,
             updater = ctrl.updater,
             showSupportPrompt = eligibleForSupport,
             showSupportDontShowCheckbox = prefs.supportPromptShownCount >= 1
@@ -302,7 +351,146 @@ class GarnewViewModel @Inject constructor(
         initialValue = GarnewUiState()
     )
 
+    private fun computeGearStatuses(
+        gearItems: List<GearItem>,
+        activities: List<ActivityRecord>
+    ): List<GearStatus> = gearItems.filter { !it.isArchived }.map { gear ->
+        val loggedKm = activities
+            .filter { act ->
+                act.gearId == gear.id ||
+                    (act.gearId == null && act.type == gear.defaultActivityType)
+            }
+            .sumOf { it.distanceKm }
+        val total = gear.initialDistanceKm + loggedKm
+        val frac = (total / gear.maxDistanceKm.coerceAtLeast(1.0)).toFloat().coerceAtLeast(0f)
+        GearStatus(
+            item = gear,
+            loggedDistanceKm = loggedKm,
+            totalDistanceKm = total,
+            wearFraction = frac,
+            isNearLimit = frac in 0.85f..0.999f,
+            isOverLimit = frac >= 1.0f
+        )
+    }
+
+    fun resolveDynamicText(raw: String): String = text.resolveDynamicText(raw)
+
     fun resolveTagDisplay(idOrLabel: String): String = text.resolveTagLabel(idOrLabel)
+
+    fun compareActivities(earlier: ActivityRecord, recent: ActivityRecord): FormComparisonResult =
+        formComparatorEngine.compare(earlier, recent)
+
+    fun hrZoneDistributionFor(activity: ActivityRecord): List<HrZoneDistribution> {
+        val prefs = uiState.value.preferences
+        val rhr = uiState.value.baseline?.rhr?.mean30d?.toInt()
+            ?: uiState.value.todayMetric?.rhr
+            ?: 56
+        return hrZoneCalculator.computeDistribution(activity, prefs.hrZoneConfig, rhr)
+    }
+
+    fun togglePrivacyMode() {
+        val next = !uiState.value.preferences.privacyModeEnabled
+        viewModelScope.launch {
+            repository.setPrivacyMode(next)
+            _messages.emit(
+                text.string(if (next) R.string.privacy_mode_on else R.string.privacy_mode_off)
+            )
+        }
+    }
+
+    fun updateHrZoneConfig(config: HrZoneConfig) {
+        viewModelScope.launch {
+            repository.updateHrZoneConfig(config)
+            _messages.emit(text.string(R.string.msg_profile_updated))
+        }
+    }
+
+    fun saveActivityRpe(activityId: String, rpe: Int, feeling: Int) {
+        viewModelScope.launch {
+            repository.updateActivityRpe(activityId, rpe, feeling)
+            _messages.emit(text.string(R.string.activity_rpe_saved))
+        }
+    }
+
+    fun addGear(name: String, category: GearCategory, defaultActivityType: String, maxKm: Double) {
+        viewModelScope.launch {
+            repository.addGear(name, category, defaultActivityType, maxKm)
+            _messages.emit(text.string(R.string.gear_added_msg))
+        }
+    }
+
+    fun deleteGear(gearId: String) {
+        viewModelScope.launch {
+            repository.deleteGear(gearId)
+            _messages.emit(text.string(R.string.gear_deleted_msg))
+        }
+    }
+
+    fun importActivityFile(uri: Uri) {
+        viewModelScope.launch {
+            repository.importActivityFile(uri).fold(
+                onSuccess = { imported ->
+                    _messages.emit(text.string(R.string.import_success_msg, imported.name, imported.distanceKm))
+                    notificationManager.showPostWorkoutRpeNotification(imported.id, imported.name)
+                    // Check if matching gear is now near/over limit
+                    uiState.value.gearStatuses
+                        .firstOrNull { it.item.id == imported.gearId && (it.isNearLimit || it.isOverLimit) }
+                        ?.let { status ->
+                            notificationManager.showGearWearAlertNotification(
+                                gearName = text.resolveDynamicText(status.item.name),
+                                totalKm = (status.totalDistanceKm + imported.distanceKm).toInt(),
+                                maxKm = status.item.maxDistanceKm.toInt()
+                            )
+                        }
+                    GarnewGlanceWidget.refreshAll(appContext)
+                },
+                onFailure = { err ->
+                    _messages.emit(text.string(R.string.import_error_msg, err.localizedMessage ?: "format"))
+                }
+            )
+        }
+    }
+
+    fun shareWorkoutCard(
+        activity: ActivityRecord,
+        resolvedTitle: String,
+        transparent: Boolean,
+        primaryArgb: Int,
+        surfaceArgb: Int,
+        onSurfaceArgb: Int
+    ) {
+        val privacy = uiState.value.preferences.privacyModeEnabled
+        shareCardGenerator.shareWorkoutCard(
+            activity = activity,
+            resolvedTitle = resolvedTitle,
+            transparent = transparent,
+            privacyTrimGps = privacy,
+            primaryColorArgb = primaryArgb,
+            surfaceColorArgb = surfaceArgb,
+            onSurfaceColorArgb = onSurfaceArgb
+        ).onFailure {
+            viewModelScope.launch { _messages.emit(text.string(R.string.share_error)) }
+        }
+    }
+
+    fun shareFitnessAgeCard(
+        transparent: Boolean,
+        primaryArgb: Int,
+        surfaceArgb: Int,
+        onSurfaceArgb: Int
+    ) {
+        val fa = uiState.value.fitnessAge ?: return
+        shareCardGenerator.shareFitnessAgeCard(
+            fitnessAge = fa,
+            titleLabel = text.string(R.string.fitness_age_title),
+            transparent = transparent,
+            primaryColorArgb = primaryArgb,
+            surfaceColorArgb = surfaceArgb,
+            onSurfaceColorArgb = onSurfaceArgb
+        ).onFailure {
+            viewModelScope.launch { _messages.emit(text.string(R.string.share_error)) }
+        }
+    }
 
     fun setTrendPeriodDays(days: Int) {
         trendPeriodDaysFlow.value = days

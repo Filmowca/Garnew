@@ -4,9 +4,7 @@ package com.garnew.app.config
  * Centralized external links for voluntary project support, documentation, and GitHub releases.
  */
 object SupportLinks {
-    // TODO: podmień na docelowe linki Filmowca
     const val SUPPI_URL = "https://suppi.pl/filmowca"
-    // TODO: podmień na docelowe linki Filmowca
     const val KOFI_URL = "https://ko-fi.com/filmowca"
 
     const val GITHUB_REPO_URL = "https://github.com/Filmowca/Garnew"

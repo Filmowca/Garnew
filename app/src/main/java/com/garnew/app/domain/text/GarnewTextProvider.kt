@@ -29,9 +29,12 @@ object CanonicalTags {
 
     // Demo note & activity keys (stored as @key in Room for seamless EN/PL translation)
     const val DEMO_ACT_RUN = "@demo_act_run"
+    const val DEMO_ACT_BIKE = "@demo_act_bike"
     const val DEMO_ACT_STRENGTH = "@demo_act_strength"
     const val DEMO_ACT_MORNING_WALK = "@demo_act_morning_walk"
     const val DEMO_ACT_RECOVERY_WALK = "@demo_act_recovery_walk"
+    const val DEMO_GEAR_SHOES = "@demo_gear_shoes"
+    const val DEMO_GEAR_BIKE = "@demo_gear_bike"
     const val ACT_TYPE_RUNNING = "@act_type_running"
     const val ACT_TYPE_WALKING = "@act_type_walking"
     const val ACT_TYPE_CYCLING = "@act_type_cycling"
@@ -167,6 +170,10 @@ interface GarnewTextProvider {
 
     fun watchNotificationTitle(score: Int, emoji: String, ageText: String): String
     fun watchNotificationBody(level: HealthRadarLevel, isRecovery: Boolean, moveHeadline: String, bedtime: String): String
+
+    // Sport / What Today
+    fun whatTodayShort(level: String): String
+    fun whatTodayDetail(level: String): String
 }
 
 /**
@@ -443,5 +450,19 @@ class DefaultEnglishTextProvider : GarnewTextProvider {
         isRecovery -> "Recovery Mode active. Rest and hydrate."
         level == HealthRadarLevel.ALERT -> "Health Radar detected a drop. Slow down today."
         else -> "$moveHeadline. Suggested bedtime: $bedtime."
+    }
+
+    override fun whatTodayShort(level: String): String = when (level) {
+        "REST" -> "Rest day"
+        "WALK" -> "Easy 20 min walk"
+        "ZONE2" -> "30 min Zone 2"
+        else -> "40 min steady / tempo"
+    }
+
+    override fun whatTodayDetail(level: String): String = when (level) {
+        "REST" -> "Recovery time or Health Radar suggests taking a full rest day."
+        "WALK" -> "Light movement helps blood flow without adding training strain."
+        "ZONE2" -> "Great balance of readiness and load — ideal for aerobic Zone 2 base work."
+        else -> "High readiness and balanced ACWR — you can safely push a quality session."
     }
 }

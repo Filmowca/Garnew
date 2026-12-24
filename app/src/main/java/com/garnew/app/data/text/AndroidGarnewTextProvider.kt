@@ -66,9 +66,12 @@ class AndroidGarnewTextProvider @Inject constructor(
 
     override fun resolveDynamicText(raw: String): String = when (raw) {
         CanonicalTags.DEMO_ACT_RUN -> str(R.string.demo_act_run)
+        CanonicalTags.DEMO_ACT_BIKE -> str(R.string.demo_act_bike)
         CanonicalTags.DEMO_ACT_STRENGTH -> str(R.string.demo_act_strength)
         CanonicalTags.DEMO_ACT_MORNING_WALK -> str(R.string.demo_act_morning_walk)
         CanonicalTags.DEMO_ACT_RECOVERY_WALK -> str(R.string.demo_act_recovery_walk)
+        CanonicalTags.DEMO_GEAR_SHOES -> str(R.string.demo_gear_shoes)
+        CanonicalTags.DEMO_GEAR_BIKE -> str(R.string.demo_gear_bike)
         CanonicalTags.ACT_TYPE_RUNNING -> str(R.string.act_type_running)
         CanonicalTags.ACT_TYPE_WALKING -> str(R.string.act_type_walking)
         CanonicalTags.ACT_TYPE_CYCLING -> str(R.string.act_type_cycling)
@@ -400,6 +403,20 @@ class AndroidGarnewTextProvider @Inject constructor(
         isRecovery -> str(R.string.notif_watch_body_recovery)
         level == HealthRadarLevel.ALERT -> str(R.string.notif_watch_body_alert)
         else -> str(R.string.notif_watch_body_normal, moveHeadline, bedtime)
+    }
+
+    override fun whatTodayShort(level: String): String = when (level) {
+        "REST" -> str(R.string.what_today_rest)
+        "WALK" -> str(R.string.what_today_walk)
+        "ZONE2" -> str(R.string.what_today_zone2)
+        else -> str(R.string.what_today_tempo)
+    }
+
+    override fun whatTodayDetail(level: String): String = when (level) {
+        "REST" -> str(R.string.what_today_detail_rest)
+        "WALK" -> str(R.string.what_today_detail_walk)
+        "ZONE2" -> str(R.string.what_today_detail_zone2)
+        else -> str(R.string.what_today_detail_tempo)
     }
 
     fun string(resId: Int, vararg args: Any): String = str(resId, *args)

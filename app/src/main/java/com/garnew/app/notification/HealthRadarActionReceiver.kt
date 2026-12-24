@@ -59,6 +59,21 @@ class HealthRadarActionReceiver : BroadcastReceiver() {
                         )
                         workScheduler.scheduleRecoveryFollowUp48h()
                     }
+
+                    GarnewNotificationManager.ACTION_WORKOUT_RPE_EASY,
+                    GarnewNotificationManager.ACTION_WORKOUT_RPE_MODERATE,
+                    GarnewNotificationManager.ACTION_WORKOUT_RPE_HARD -> {
+                        val activityId = intent.getStringExtra(GarnewNotificationManager.EXTRA_ACTIVITY_ID)
+                        if (!activityId.isNullOrBlank()) {
+                            val (rpe, feeling) = when (action) {
+                                GarnewNotificationManager.ACTION_WORKOUT_RPE_EASY -> 3 to 5
+                                GarnewNotificationManager.ACTION_WORKOUT_RPE_MODERATE -> 6 to 4
+                                else -> 9 to 2
+                            }
+                            repository.updateActivityRpe(activityId, rpe, feeling)
+                        }
+                        notificationManager.cancelRpeNotification()
+                    }
                 }
                 notificationManager.cancelRadarNotifications()
                 GarnewGlanceWidget.refreshAll(context)

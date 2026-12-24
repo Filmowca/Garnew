@@ -7,6 +7,7 @@ import androidx.room.Query
 import com.garnew.app.data.local.entity.ActivityEntity
 import com.garnew.app.data.local.entity.CustomTagEntity
 import com.garnew.app.data.local.entity.DailyMetricEntity
+import com.garnew.app.data.local.entity.GearEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
 import kotlinx.coroutines.flow.Flow
@@ -40,10 +41,46 @@ interface ActivityDao {
     @Query("SELECT * FROM activities ORDER BY dateIso DESC")
     suspend fun getAll(): List<ActivityEntity>
 
+    @Query("SELECT * FROM activities WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): ActivityEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: ActivityEntity)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<ActivityEntity>)
 
+    @Query("UPDATE activities SET rpe = :rpe, feeling = :feeling WHERE id = :id")
+    suspend fun updateRpeAndFeeling(id: String, rpe: Int?, feeling: Int?)
+
+    @Query("UPDATE activities SET gearId = :gearId WHERE id = :id")
+    suspend fun updateGear(id: String, gearId: String?)
+
     @Query("DELETE FROM activities")
+    suspend fun clearAll()
+}
+
+@Dao
+interface GearDao {
+    @Query("SELECT * FROM gear_items ORDER BY isArchived ASC, createdAtEpochMs ASC")
+    fun observeAll(): Flow<List<GearEntity>>
+
+    @Query("SELECT * FROM gear_items ORDER BY isArchived ASC, createdAtEpochMs ASC")
+    suspend fun getAll(): List<GearEntity>
+
+    @Query("SELECT COUNT(*) FROM gear_items")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: GearEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<GearEntity>)
+
+    @Query("DELETE FROM gear_items WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM gear_items")
     suspend fun clearAll()
 }
 
