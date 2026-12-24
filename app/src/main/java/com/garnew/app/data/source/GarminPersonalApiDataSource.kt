@@ -1,10 +1,12 @@
 package com.garnew.app.data.source
 
+import com.garnew.app.R
 import com.garnew.app.data.local.dao.ActivityDao
 import com.garnew.app.data.local.dao.DailyMetricDao
 import com.garnew.app.data.preferences.UserPreferencesRepository
 import com.garnew.app.data.remote.GarminDtoMapper
 import com.garnew.app.data.remote.GarminPersonalApiService
+import com.garnew.app.data.text.AndroidGarnewTextProvider
 import com.garnew.app.domain.model.ConnectionTestResult
 import com.garnew.app.domain.model.SyncResult
 import java.io.IOException
@@ -13,16 +15,13 @@ import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Implementacja klienta Garmin Connect Personal API.
- * Pobiera codzienne podsumowania, sesje snu, HRV oraz aktywności z ostatnich N dni.
- */
 @Singleton
 class GarminPersonalApiDataSource @Inject constructor(
     private val apiService: GarminPersonalApiService,
     private val preferencesRepository: UserPreferencesRepository,
     private val dailyMetricDao: DailyMetricDao,
-    private val activityDao: ActivityDao
+    private val activityDao: ActivityDao,
+    private val text: AndroidGarnewTextProvider
 ) : GarminDataSource {
 
     override suspend fun syncDays(days: Int): SyncResult {
@@ -31,7 +30,7 @@ class GarminPersonalApiDataSource @Inject constructor(
             return SyncResult(
                 success = false,
                 syncedDays = 0,
-                messagePl = "Brak klucza Garmin Personal API. Wklej go w Ustawieniach (connect.garmin.com/app/settings/personalApiToken)."
+                message = text.string(R.string.msg_api_missing_key)
             )
         }
 
@@ -45,7 +44,7 @@ class GarminPersonalApiDataSource @Inject constructor(
                 return SyncResult(
                     success = false,
                     syncedDays = 0,
-                    messagePl = mapHttpError(dailyResp.code())
+                    message = mapHttpError(dailyResp.code())
                 )
             }
 
@@ -61,44 +60,29 @@ class GarminPersonalApiDataSource @Inject constructor(
             val mappedDailies = GarminDtoMapper.mergeToDailyEntities(dailies, sleeps, hrvs)
             val mappedActivities = activities.map(GarminDtoMapper::mapActivity)
 
-            if (mappedDailies.isNotEmpty()) {
-                dailyMetricDao.upsertAll(mappedDailies)
-            }
-            if (mappedActivities.isNotEmpty()) {
-                activityDao.upsertAll(mappedActivities)
-            }
+            if (mappedDailies.isNotEmpty()) dailyMetricDao.upsertAll(mappedDailies)
+            if (mappedActivities.isNotEmpty()) activityDao.upsertAll(mappedActivities)
 
             SyncResult(
                 success = true,
                 syncedDays = mappedDailies.size,
-                messagePl = if (mappedDailies.isNotEmpty()) {
-                    "Zsynchronizowano ${mappedDailies.size} dni oraz ${mappedActivities.size} aktywności z Garmin Connect."
+                message = if (mappedDailies.isNotEmpty()) {
+                    text.string(R.string.msg_api_synced, mappedDailies.size, mappedActivities.size)
                 } else {
-                    "Połączenie działa, ale Garmin nie zwrócił nowych zapisów dla wybranego okresu."
+                    text.string(R.string.msg_api_synced_empty)
                 }
             )
         } catch (e: IOException) {
-            SyncResult(
-                success = false,
-                syncedDays = 0,
-                messagePl = "Brak połączenia z serwerem Garmin. Sprawdź internet i spróbuj ponownie (dane lokalne pozostają dostępne)."
-            )
+            SyncResult(false, 0, text.string(R.string.msg_api_no_network))
         } catch (e: Exception) {
-            SyncResult(
-                success = false,
-                syncedDays = 0,
-                messagePl = "Nieoczekiwany błąd synchronizacji: ${e.localizedMessage ?: "nieznany problem"}."
-            )
+            SyncResult(false, 0, text.string(R.string.msg_api_unexpected, e.localizedMessage ?: "unknown"))
         }
     }
 
     override suspend fun testConnection(): ConnectionTestResult {
         val token = preferencesRepository.getDecryptedApiToken()
         if (token.isBlank()) {
-            return ConnectionTestResult(
-                success = false,
-                messagePl = "Najpierw wklej swój token z connect.garmin.com/app/settings/personalApiToken."
-            )
+            return ConnectionTestResult(false, text.string(R.string.msg_api_missing_key))
         }
 
         val endInstant = Instant.now()
@@ -111,34 +95,21 @@ class GarminPersonalApiDataSource @Inject constructor(
                 endEpochSec = endInstant.epochSecond
             )
             if (response.isSuccessful) {
-                ConnectionTestResult(
-                    success = true,
-                    messagePl = "Połączenie z Garmin Connect Personal API działa poprawnie!"
-                )
+                ConnectionTestResult(true, text.string(R.string.msg_api_test_ok))
             } else {
-                ConnectionTestResult(
-                    success = false,
-                    messagePl = mapHttpError(response.code())
-                )
+                ConnectionTestResult(false, mapHttpError(response.code()))
             }
         } catch (e: IOException) {
-            ConnectionTestResult(
-                success = false,
-                messagePl = "Nie udało się połączyć z internetem lub serwerem Garmin."
-            )
+            ConnectionTestResult(false, text.string(R.string.msg_api_test_no_net))
         } catch (e: Exception) {
-            ConnectionTestResult(
-                success = false,
-                messagePl = "Błąd testu połączenia: ${e.localizedMessage ?: "nieznany błąd"}."
-            )
+            ConnectionTestResult(false, text.string(R.string.msg_api_test_err, e.localizedMessage ?: "unknown"))
         }
     }
 
     private fun mapHttpError(code: Int): String = when (code) {
-        401, 403 -> "Twój klucz Garmin Personal API wygasł lub jest nieprawidłowy (HTTP $code). " +
-            "Otwórz connect.garmin.com/app/settings/personalApiToken, wygeneruj nowy token i wklej go w Ustawieniach."
-        429 -> "Przekroczono limit zapytań Garmin API (HTTP 429). Odczekaj kilkanaście minut przed kolejną synchronizacją."
-        in 500..599 -> "Serwery Garmin Connect są chwilowo niedostępne (HTTP $code). Spróbuj ponownie za chwilę."
-        else -> "Garmin API zwróciło błąd (HTTP $code). Sprawdź konfigurację tokena i spróbuj ponownie."
+        401, 403 -> text.string(R.string.msg_api_http_auth, code)
+        429 -> text.string(R.string.msg_api_http_rate)
+        in 500..599 -> text.string(R.string.msg_api_http_server, code)
+        else -> text.string(R.string.msg_api_http_other, code)
     }
 }

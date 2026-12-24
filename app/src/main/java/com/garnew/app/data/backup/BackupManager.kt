@@ -2,6 +2,7 @@ package com.garnew.app.data.backup
 
 import android.content.Context
 import android.net.Uri
+import com.garnew.app.R
 import com.garnew.app.data.local.dao.ActivityDao
 import com.garnew.app.data.local.dao.CustomTagDao
 import com.garnew.app.data.local.dao.DailyMetricDao
@@ -13,7 +14,11 @@ import com.garnew.app.data.local.entity.DailyMetricEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
 import com.garnew.app.data.preferences.UserPreferencesRepository
+import com.garnew.app.data.text.AndroidGarnewTextProvider
+import com.garnew.app.domain.model.AppLanguage
+import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.Gender
+import com.garnew.app.domain.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -24,6 +29,10 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Pretty-printed, versioned JSON backup (`schemaVersion = 1`) via Android SAF.
+ * SECURITY: Never exports the encrypted Garmin Personal API key in plain text.
+ */
 @Serializable
 data class GarnewBackupPayload(
     val schemaVersion: Int = 1,
@@ -31,6 +40,13 @@ data class GarnewBackupPayload(
     val profileBirthDateIso: String,
     val profileGender: String,
     val profileSleepGoalHours: Double,
+    val themeMode: String = ThemeMode.SYSTEM.name,
+    val colorPalette: String = ColorPaletteId.DYNAMIC.name,
+    val amoledTrueBlack: Boolean = false,
+    val appLanguage: String = AppLanguage.SYSTEM.name,
+    val supportPromptDismissedForever: Boolean = false,
+    val supportPromptShownCount: Int = 0,
+    val lastSupportPromptEpochMs: Long = 0L,
     val dailyMetrics: List<BackupDailyMetric>,
     val activities: List<BackupActivity>,
     val journalEntries: List<BackupJournalEntry>,
@@ -105,9 +121,6 @@ data class BackupIllnessEpisode(
     val isActive: Boolean
 )
 
-/**
- * Obsługa pełnej kopii zapasowej (eksport i import JSON) przez Android Storage Access Framework (SAF).
- */
 @Singleton
 class BackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -117,15 +130,24 @@ class BackupManager @Inject constructor(
     private val customTagDao: CustomTagDao,
     private val illnessEpisodeDao: IllnessEpisodeDao,
     private val preferencesRepository: UserPreferencesRepository,
+    private val text: AndroidGarnewTextProvider,
     private val json: Json
 ) {
     suspend fun exportToUri(uri: Uri): Result<String> = runCatching {
         val prefs = preferencesRepository.getSnapshot()
         val payload = GarnewBackupPayload(
+            schemaVersion = 1,
             exportedAtIso = Instant.now().toString(),
             profileBirthDateIso = prefs.profile.birthDate.toString(),
             profileGender = prefs.profile.gender.name,
             profileSleepGoalHours = prefs.profile.sleepGoalHours,
+            themeMode = prefs.themeMode.name,
+            colorPalette = prefs.colorPalette.name,
+            amoledTrueBlack = prefs.amoledTrueBlack,
+            appLanguage = prefs.appLanguage.name,
+            supportPromptDismissedForever = prefs.supportPromptDismissedForever,
+            supportPromptShownCount = prefs.supportPromptShownCount,
+            lastSupportPromptEpochMs = prefs.lastSupportPromptEpochMs,
             dailyMetrics = dailyMetricDao.getAll().map {
                 BackupDailyMetric(
                     dateIso = it.dateIso,
@@ -198,15 +220,15 @@ class BackupManager @Inject constructor(
         val serialized = json.encodeToString(payload)
         context.contentResolver.openOutputStream(uri)?.use { stream ->
             stream.write(serialized.toByteArray(Charsets.UTF_8))
-        } ?: error("Nie udało się otworzyć pliku do zapisu.")
+        } ?: error("Output stream unavailable")
 
-        "Zapisano kopię zapasową (${payload.dailyMetrics.size} dni, ${payload.journalEntries.size} wpisów dziennika)."
+        text.string(R.string.msg_backup_exported, payload.dailyMetrics.size, payload.journalEntries.size)
     }
 
     suspend fun importFromUri(uri: Uri): Result<String> = runCatching {
         val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
             stream.bufferedReader(Charsets.UTF_8).readText()
-        } ?: error("Nie udało się odczytać wybranego pliku.")
+        } ?: error("Input stream unavailable")
 
         val payload = json.decodeFromString<GarnewBackupPayload>(raw)
 
@@ -215,6 +237,21 @@ class BackupManager @Inject constructor(
         val gender = runCatching { Gender.valueOf(payload.profileGender) }
             .getOrDefault(Gender.MALE)
         preferencesRepository.updateProfile(birthDate, gender, payload.profileSleepGoalHours)
+
+        val themeMode = runCatching { ThemeMode.valueOf(payload.themeMode) }.getOrDefault(ThemeMode.SYSTEM)
+        val palette = runCatching { ColorPaletteId.valueOf(payload.colorPalette) }.getOrDefault(ColorPaletteId.DYNAMIC)
+        val lang = runCatching { AppLanguage.valueOf(payload.appLanguage) }.getOrDefault(AppLanguage.SYSTEM)
+        preferencesRepository.updateAppearance(
+            themeMode = themeMode,
+            colorPalette = palette,
+            amoledTrueBlack = payload.amoledTrueBlack,
+            appLanguage = lang
+        )
+        preferencesRepository.restoreSupportPromptPreference(
+            dismissedForever = payload.supportPromptDismissedForever,
+            shownCount = payload.supportPromptShownCount,
+            lastShownEpochMs = payload.lastSupportPromptEpochMs
+        )
 
         dailyMetricDao.clearAll()
         activityDao.clearAll()
@@ -293,6 +330,6 @@ class BackupManager @Inject constructor(
         val activeEpisode = payload.illnessEpisodes.any { it.isActive }
         preferencesRepository.setRecoveryMode(activeEpisode)
 
-        "Przywrócono kopię zapasową (${payload.dailyMetrics.size} dni, ${payload.journalEntries.size} wpisów)."
+        text.string(R.string.msg_backup_imported, payload.dailyMetrics.size, payload.journalEntries.size)
     }
 }

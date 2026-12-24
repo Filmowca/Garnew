@@ -1,88 +1,150 @@
-# Garnew – Osobisty Wellness Hub dla użytkowników Garmin (Android, Material You)
+<p align="center">
+  <strong>🇬🇧 English</strong> &nbsp;|&nbsp; <a href="README.pl.md">🇵🇱 Polski</a>
+</p>
 
-**Garnew** to natywna aplikacja na system Android napisana w **Kotlinie + Jetpack Compose (Material 3 / Material You)**, zaprojektowana jako przejrzysty, codzienny zamiennik widoku Garmin Connect dla zwykłego użytkownika.
+<h1 align="center">Garnew</h1>
 
-Łączy prostotę i inspirację filozofią **Whoop** (Gotowość, Wiek Sprawnościowy, Radar Zdrowia / Tryb Regeneracji, Dziennik Nawyków i korelacje) ze **100% lokalnymi, deterministycznymi silnikami analitycznymi** — bez płatnych chmur, subskrypcji i zewnętrznych serwerów.
+<p align="center">
+  <strong>A calm, 100% local-first Material You wellness hub for Garmin users on Android.</strong><br/>
+  Readiness · Fitness Age · Health Radar · Habit Correlations · Zero cloud servers · Zero AI subscriptions.
+</p>
+
+<p align="center">
+  <a href="https://filmowca.github.io/Garnew/">Live Demo</a> ·
+  <a href="#download--updates">Download</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#privacy--permissions-transparency">Privacy</a> ·
+  <a href="PRIVACY_POLICY.md">Privacy Policy</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="#support-the-project">Support</a>
+</p>
 
 ---
 
-## Kluczowe funkcje
+**Garnew** is a native Android companion built with **Kotlin + Jetpack Compose (Material 3 / Material You)** designed as a friendly, everyday alternative to the standard Garmin Connect dashboard. Inspired by the clarity of **WHOOP** (Readiness, Fitness Age, Health Radar / Recovery Mode, and Habit Journal correlations), Garnew runs **100% deterministic statistical engines locally on your phone** — no paid subscriptions, no AI APIs, no ads, and no tracking.
 
-- **Ekran „Dziś”:** 3 pierścienie postępu (**Gotowość**, **Ruch**, **Sen**), karta **„W skrócie”** tłumacząca dzień ludzkim językiem + sugerowana pora pójścia spać, karta **Radaru Zdrowia**, szybki **Check-in** oraz podgląd **Wieku Sprawnościowego**.
-- **Ekran „Zdrowie”:** **Wiek Sprawnościowy** i **Tempo zmian** (np. `0,85x`) liczone z 5 filarów (RHR, HRV, regularność i długość snu, kroki, minuty intensywne) + wskazanie 1–2 największych dźwigni poprawy; pełny **Radar Zdrowia** (5 parametrów nocnych względem 30-dniowej bazy) oraz **Tryb Regeneracji (Choroby)** z zawieszeniem celów i przypomnieniem po 48 godzinach.
-- **Ekran „Dziennik”:** 5-sekundowy check-in nawyków i objawów, własne tagi oraz sekcja **„Co na Ciebie działa”** porównująca poranną Gotowość, HRV, RHR i sen głęboki w dni z danym tagiem kontra bez niego (plus wykrywanie wczesnych sygnałów przed objawami).
-- **Ekran „Trendy”:** Własne wykresy Compose `Canvas` (7 dni / 30 dni) dla Snu (fazy), HRV/RHR (z pasmem osobistej normy), Stresu i Body Battery oraz Aktywności — pod każdym wykresem proste wyjaśnienie **„Dlaczego ten wykres tak wygląda?”**.
-- **Powiadomienia pod Garmin Instinct 3:** Zwięzły *Poranny skrót* oraz interaktywny *Alert Radaru Zdrowia* z przyciskami akcji (**Czuję się OK**, **Stres / Zmęczenie**, **Objawy infekcji**) działającymi również prosto z zegarka.
-- **Widżet na pulpit (Jetpack Glance):** Zaokrąglony widżet Material You dopasowany do tapety (Gotowość %, Wiek Sprawnościowy, status Radaru, hasło dnia).
-- **Tryb Demo + Garmin Personal API:** Przy pierwszym uruchomieniu aplikacja generuje 45 dni realistycznych danych demo z korelacjami nawyków i epizodem infekcji. W Ustawieniach można w każdej chwili przełączyć źródło na własny klucz Garmin Connect Personal API (szyfrowany w Android Keystore) oraz wyeksportować/zaimportować pełną kopię JSON (SAF).
+> **Informational Notice:** Garnew is an independent wellness project not affiliated with Garmin Ltd. or WHOOP, Inc. Metrics and insights are for general informational wellness only and do not constitute medical advice or diagnosis.
 
 ---
 
-## Architektura projektu (Clean Architecture + MVVM)
+## Download & Updates
 
+### 1. Direct APK (GitHub Releases — Recommended)
+Download the latest signed `garnew-v*-github-release.apk` directly from the **[Releases page](https://github.com/Filmowca/Garnew/releases)**.
+
+### 2. Built-in In-App Updater (`github` edition)
+The GitHub edition includes a lightweight manual updater under **Settings → Backup & Updates**. It queries the official GitHub Releases API, selects only signed `*-github-release.apk` assets, verifies package integrity, and hands off to Android's system package installer via `FileProvider`.
+
+### 3. Obtainium Support
+Track and update Garnew automatically via **[Obtainium](https://github.com/ImranR98/Obtainium)** using this repository URL:
 ```text
-app/src/main/java/com/garnew/app/
-├── data/
-│   ├── backup/          # Eksport i import pełnej bazy JSON (Android SAF)
-│   ├── local/           # Room (encjie, DAO, GarnewDatabase, mappery)
-│   ├── preferences/     # DataStore Preferences + ApiKeyCipher (Android Keystore AES-GCM)
-│   ├── remote/          # GarminPersonalApiService (Retrofit), DTO, GarminDtoMapper
-│   ├── repository/      # GarnewRepository (offline-first Single Source of Truth)
-│   └── source/          # Abstrakcja GarminDataSource: DemoGarminDataSource & GarminPersonalApiDataSource
-├── domain/
-│   ├── engine/          # 6 lokalnych silników: Baseline, Readiness, FitnessAge,
-│   │                    # HealthRadar, HabitCorrelation, InsightsTranslator
-│   └── model/           # Czyste modele domenowe
-├── di/                  # Hilt AppModule
-├── notification/        # Kanały powiadomień + HealthRadarActionReceiver
-├── ui/
-│   ├── components/      # Własne wykresy Canvas i komponenty Material You
-│   ├── navigation/      # Bottom NavigationBar (4 zakładki) + Ustawienia w TopAppBar
-│   ├── screens/         # TodayScreen, HealthScreen, JournalScreen, TrendsScreen, SettingsScreen
-│   ├── theme/           # Material You Dynamic Color + ciepła paleta fallback (jasna / OLED ciemna)
-│   └── viewmodel/       # GarnewViewModel (Unidirectional Data Flow / StateFlow)
-├── widget/              # GarnewGlanceWidget (Jetpack Glance Material You)
-└── worker/              # WorkManager: synchronizacja w tle, poranny skrót, sprawdzenie po 48h
+https://github.com/Filmowca/Garnew
 ```
+Obtainium automatically picks the signed `*-github-release.apk` asset from GitHub Releases.
+
+### 4. Samsung Galaxy Store Edition (`galaxy` flavor)
+A dedicated `galaxy` build flavor is published for **Samsung Galaxy Store**. It uses the exact same `applicationId` (`com.garnew.app`) and features, while cleanly omitting the built-in updater and `REQUEST_INSTALL_PACKAGES` permission. See [`store/galaxy/README.md`](store/galaxy/README.md).
+
+### 5. Fallback / CI Debug Builds
+Every push to `main` builds a testable `garnew-github-debug.apk` under the **[GitHub Actions](https://github.com/Filmowca/Garnew/actions)** tab.
 
 ---
 
-## Jak pobrać gotowy plik APK z GitHub Actions (bez Android Studio)
+## Screenshots & Visual Showcase
 
-Repozytorium zawiera gotowy workflow [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml), który automatycznie uruchamia testy jednostkowe i buduje instalacyjny plik APK przy każdym `push` na gałąź `main` oraz na żądanie (`workflow_dispatch`).
-
-1. Wypchnij kod na GitHub (gałąź `main`) lub przejdź do zakładki **Actions** w repozytorium.
-2. Wybierz najnowszy uruchomiony workflow **Build Garnew APK** (lub kliknij **Run workflow**).
-3. Po zakończeniu zjedź na dół strony do sekcji **Artifacts** i pobierz paczkę **`Garnew-debug-apk`**.
-4. Rozpakuj archiwum ZIP, prześlij plik `Garnew-debug.apk` na telefon z Androidem (Android 8.0+ / zalecany Android 12+ dla Material You) i zainstaluj go (zezwalając na instalację z nieznanych źródeł dla wybranej przeglądarki lub menedżera plików).
+Visual showcase frames live in [`docs/screenshots/framed/`](docs/screenshots/framed/) (see [`docs/screenshots/README.md`](docs/screenshots/README.md) for framing instructions), or try all 8 color palettes live in the **[Interactive Web Demo](https://filmowca.github.io/Garnew/)**.
 
 ---
 
-## Jak skonfigurować Garmin Connect Personal API
+## Features
 
-1. Zaloguj się na swoje konto Garmin w przeglądarce: `https://connect.garmin.com`
-2. Przejdź do strony generowania tokena osobistego:
-   `https://connect.garmin.com/app/settings/personalApiToken`
-3. Wygeneruj nowy token i skopiuj go.
-4. W aplikacji **Garnew** otwórz **Ustawienia** (ikona koła zębatego w prawym górnym rogu):
-   - Przełącz źródło danych na **Garmin API**,
-   - Wklej token i kliknij **Zapisz klucz** (klucz zostanie zaszyfrowany sprzętowym Android Keystore),
-   - Kliknij **Testuj i synchronizuj teraz**.
-
-> **Wskazówka:** Jeśli Garmin zaktualizuje nazwy pól JSON w swoim API, wszystkie mapowania znajdują się w jednym pliku: `app/src/main/java/com/garnew/app/data/remote/GarminDtoMapper.kt`.
+- **Today — 3 Material You Progress Rings:** Glanceable **Readiness (0–100%)**, adaptive **Movement Goal** (scales down automatically on strained days instead of rigid 10,000 steps), and **Sleep** with 7-day Sleep Debt and a realistic tonight bedtime suggestion.
+- **Plain-Language “In Brief” Summary:** No walls of numbers. Every key metric displays a personal 30-day baseline range bar and 1–2 plain English or Polish sentences explaining what it means for your day.
+- **Fitness Age & Aging Pace:** Transparent biological Fitness Age and pace indicator (e.g., `0.85x — Slowing down`) computed locally across 5 pillars (**RHR**, **HRV**, **Sleep Regularity & Duration**, **Daily Steps**, **Weekly Intensity Minutes**) plus the top 1–2 levers for improvement.
+- **Health Radar & Recovery Mode (Illness):** Monitors 5 overnight biomarkers (**HRV, RHR, Respiration Rate, Overnight Stress, SpO2**) against your clean 30-day baseline (sick days are automatically excluded). Activating **Recovery Mode** pauses step goals, protects streaks, displays gentle recovery tips, and schedules a 48-hour check-in.
+- **5-Second Habit Journal & Local Correlations (“What works for you”):** Log habits & symptoms in 5 seconds; once a tag reaches 4+ logged days vs 4+ unlogged days, Garnew surfaces concrete next-morning deltas (`+11% Readiness`, `-15% HRV`, `+18 min deep sleep`) plus early symptom precursor detection.
+- **Refreshed Garmin Trends (7d / 30d):** Custom lightweight Compose `Canvas` charts for Sleep Stages, Heart & Recovery (HRV/RHR with shaded 30d norm band), Stress & Body Battery, and Activities — each with a contextual *“Why does this chart look like this?”* box.
+- **Material You + 6 Pastels + Monochrome + AMOLED True Black:** Dynamic Color on Android 12+, plus **Sage, Lavender, Peach, Sky, Sand, Blush, Monochrome**, Light/Dark/System modes, and **AMOLED True Black** (`#000000` canvas, `#121212` cards).
+- **Garmin Watch-Friendly Notifications:** Concise Morning Summary titles (`Garnew • Readiness 84% 🟢 | Age: 30.2 yrs`) and interactive Health Radar alerts with quick-action buttons (**I feel OK**, **Stress / Fatigue**, **Infection symptoms**) that work straight from Garmin watches (e.g. Instinct 3).
+- **Material You Home Screen Widget (Jetpack Glance):** Wallpaper-adaptive widget showing Readiness, Fitness Age, Health Radar status, and daily motto.
+- **45-Day Demo Mode + Official Garmin Personal API:** Explore immediately with 45 days of coherent demo data, or switch to your own Garmin Personal API token (encrypted in **Android Keystore**) anytime.
+- **Full JSON Backup (Android SAF):** Export and restore your database, profile, themes, and journal to a pretty-printed JSON file with zero storage permissions (API key is never exported in plain text).
+- **Full Bilingual Support (EN / PL):** English default + polished Polish, switchable per-app via **System / English / Polski**.
 
 ---
 
-## Lokalna kompilacja i testy (dla programistów)
+## Privacy & Permissions Transparency
 
-Wymagania: **JDK 17** oraz **Android SDK (API 35)**.
+Garnew runs **100% locally on your device**. Android cloud auto-backup is disabled (`allowBackup="false"`), there are zero analytics SDKs, and your Garmin Personal API token is encrypted using AES-256-GCM in **Android Keystore**.
+
+| Permission | Editions | Purpose on Device |
+| :--- | :--- | :--- |
+| `INTERNET` | GitHub & Galaxy | Direct HTTPS calls from your phone to official Garmin Connect Personal API (`apis.garmin.com`) when you opt in; in the GitHub edition, also checks GitHub Releases when you tap *Check for updates*. |
+| `ACCESS_NETWORK_STATE` | GitHub & Galaxy | Checks connectivity cleanly before background WorkManager syncs to preserve battery. |
+| `POST_NOTIFICATIONS` | GitHub & Galaxy | Optional Morning Summary, Health Radar alerts (with watch quick actions), and 48h Recovery Mode check-in. |
+| `RECEIVE_BOOT_COMPLETED` | GitHub & Galaxy | Allows Android WorkManager to reschedule your periodic background sync and morning brief after a device reboot. |
+| `REQUEST_INSTALL_PACKAGES` | **GitHub only** *(removed in Galaxy)* | Used solely by the manual In-App Updater to hand off a verified signed APK to Android's package installer. |
+
+Read the full bilingual **[Privacy Policy](PRIVACY_POLICY.md)**.
+
+---
+
+## FAQ
+
+**Is Garnew free?**
+Yes — 100% free for personal use, with zero ads, paywalls, or subscriptions.
+
+**What does “Source-Available — Free for Personal Use” mean?**
+You can freely inspect the entire source code to verify privacy, security, and formulas, and use the app for free personally. Copying, modifying, redistributing, or commercial use requires written permission from the author (see [`LICENSE`](LICENSE)).
+
+**How do I get a Garmin Personal API key?**
+1. Sign in at `connect.garmin.com` in your browser.
+2. Open `connect.garmin.com/app/settings/personalApiToken` and generate a personal token.
+3. In Garnew, open **Settings → Data Source**, switch to **Garmin API**, paste the token (encrypted via Android Keystore), and tap **Test & sync now**.
+
+**Is any of my health data collected or sent to AI?**
+No. Zero health data leaves your device. All analytics run deterministically in local Kotlin code.
+
+**Is Garnew affiliated with Garmin or a medical device?**
+No. Garnew is an independent personal project and is strictly for general wellness awareness — never medical advice or diagnosis.
+
+**How do updates work?**
+On the GitHub edition, tap **Settings → Backup & Updates → Check for updates** or track the repo in **Obtainium**. On the Galaxy edition, updates arrive directly via **Samsung Galaxy Store**.
+
+---
+
+## Support the Project
+
+Garnew is developed independently in spare time and kept free and ad-free. If it helps make your mornings calmer, voluntary support is always appreciated — see [`SUPPORT.md`](SUPPORT.md).
+
+---
+
+## License & Transparency
+
+Copyright © 2026 Filmowca. All rights reserved.
+Licensed under **Source-Available — Free for Personal Use (All Rights Reserved)**. See [`LICENSE`](LICENSE).
+
+---
+
+## Credits & Acknowledgements
+
+- Inspired by the visual clarity of **WHOOP** and modern **Android Material You** design principles.
+- Built with Kotlin, Jetpack Compose, Material 3, Room, DataStore, Hilt, WorkManager, Jetpack Glance, Retrofit, and OkHttp.
+
+---
+
+## Build & Tech
+
+- **Stack:** Kotlin `2.0.21`, Jetpack Compose (Material 3), Clean Architecture + MVVM, Room, DataStore + Android Keystore, Hilt, WorkManager, Jetpack Glance, Retrofit + Kotlinx Serialization.
+- **SDK:** `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`, JDK 17, Gradle `8.11.1`.
 
 ```bash
-# Testy jednostkowe silników analitycznych i mapperów
-./gradlew testDebugUnitTest
+# Run unit tests (domain engines, DTO mapper, updater asset selection)
+./gradlew testGithubDebugUnitTest
 
-# Budowa pakietu instalacyjnego Debug APK
-./gradlew assembleDebug
+# Build debug APKs for both distribution flavors
+./gradlew assembleGithubDebug assembleGalaxyDebug
+
+# Build R8-minified release APKs (uses KEYSTORE_* env vars when present)
+./gradlew assembleGithubRelease assembleGalaxyRelease
 ```
-
-Gotowy plik APK znajdziesz w `app/build/outputs/apk/debug/app-debug.apk`.

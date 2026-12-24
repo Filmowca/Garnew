@@ -10,6 +10,8 @@ import com.garnew.app.data.local.dao.DailyMetricDao
 import com.garnew.app.data.local.dao.IllnessEpisodeDao
 import com.garnew.app.data.local.dao.JournalDao
 import com.garnew.app.data.remote.GarminPersonalApiService
+import com.garnew.app.data.text.AndroidGarnewTextProvider
+import com.garnew.app.domain.text.GarnewTextProvider
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -27,6 +29,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
+
+    @Provides
+    @Singleton
+    fun provideTextProvider(impl: AndroidGarnewTextProvider): GarnewTextProvider = impl
 
     @Provides
     @Singleton

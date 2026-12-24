@@ -8,32 +8,24 @@ import com.garnew.app.domain.model.HabitCorrelation
 import com.garnew.app.domain.model.JournalEntry
 import com.garnew.app.domain.model.PendingHabitProgress
 import com.garnew.app.domain.model.TagCategory
+import com.garnew.app.domain.text.CanonicalTags
+import com.garnew.app.domain.text.DefaultEnglishTextProvider
+import com.garnew.app.domain.text.GarnewTextProvider
 import java.time.LocalDate
-import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Silnik Korelacji Nawyków i Wczesnych Sygnałów Objawów (HabitCorrelationEngine).
- *
- * 1. Dla każdego tagu nawyku porównuje metryki Z NASTĘPNEGO PORANKA (dzień D+1):
- *    - Gotowość (uproszczony indeks regeneracji porannej dla spójności historycznej)
- *    - HRV (% różnicy)
- *    - RHR (różnica w bpm)
- *    - Sen głęboki (różnica w min)
- *    - Długość snu (różnica w min)
- *    w dni Z danym tagiem (dzień D) kontra dni BEZ tego tagu (wykluczając dni choroby).
- * 2. Korelacja jest pokazywana dopiero po osiągnięciu minimalnej próby:
- *    min. 4 dni Z tagiem oraz min. 4 dni BEZ tagu.
- *    Dla pozostałych tagów zwracany jest pasek postępu ("Zebrałeś X/4 dni").
- * 3. Wczesne sygnały objawów: jeśli użytkownik wielokrotnie logował objaw (min. 2 razy,
- *    np. "Ból gardła"), silnik bada średnią zmianę HRV i RHR na 1 dzień przed pierwszym
- *    dniem zalogowania objawu względem zdrowej bazy.
+ * Local Habit Correlation & Early Symptom Precursor Engine.
+ * Compares next-morning metrics (D+1) on days WITH vs WITHOUT each habit tag
+ * (minimum sample: 4 days with & 4 days without, excluding sick days).
  */
 @Singleton
-class HabitCorrelationEngine @Inject constructor() {
+class HabitCorrelationEngine @Inject constructor(
+    private val text: GarnewTextProvider = DefaultEnglishTextProvider()
+) {
 
     companion object {
         const val MIN_SAMPLE_DAYS = 4
@@ -50,10 +42,15 @@ class HabitCorrelationEngine @Inject constructor() {
         }
 
         val metricByDate = metrics.associateBy { it.date }
-        val journalByDate = journalEntries.associateBy { it.date }
-        val sickDates = journalEntries.filter { it.isSickDay }.map { it.date }.toSet()
+        val normalizedJournals = journalEntries.map { entry ->
+            entry.copy(
+                habits = entry.habits.map(CanonicalTags::canonicalize),
+                symptoms = entry.symptoms.map(CanonicalTags::canonicalize)
+            )
+        }
+        val journalByDate = normalizedJournals.associateBy { it.date }
+        val sickDates = normalizedJournals.filter { it.isSickDay }.map { it.date }.toSet()
 
-        // Obliczamy zdrową bazę do spójnego historycznego wskaźnika gotowości porannej
         val healthyMetrics = metrics.filter { it.date !in sickDates }.ifEmpty { metrics }
         val meanHrv = healthyMetrics.map { it.hrv }.average().coerceAtLeast(15.0)
         val meanRhr = healthyMetrics.map { it.rhr.toDouble() }.average().coerceAtLeast(40.0)
@@ -67,7 +64,6 @@ class HabitCorrelationEngine @Inject constructor() {
             return hrvPart * 0.35 + rhrPart * 0.25 + sleepPart * 0.25 + bbPart * 0.15
         }
 
-        // Wszystkie pary (dzień D -> metryki z następnego poranka D+1), gdzie D+1 nie jest dniem choroby
         val validPairs: List<Pair<LocalDate, DailyMetric>> = metrics.mapNotNull { m ->
             val prevDate = m.date.minusDays(1)
             if (m.date in sickDates || prevDate in sickDates) return@mapNotNull null
@@ -75,25 +71,27 @@ class HabitCorrelationEngine @Inject constructor() {
             prevDate to m
         }
 
-        val habitTagLabels = (
-            availableTags.filter { it.category == TagCategory.HABIT && !it.isHidden }.map { it.label } +
-                journalEntries.flatMap { it.habits }
+        val habitTagKeys = (
+            availableTags
+                .filter { it.category == TagCategory.HABIT && !it.isHidden }
+                .map { if (it.isDefault) CanonicalTags.canonicalize(it.id) else CanonicalTags.canonicalize(it.label) } +
+                normalizedJournals.flatMap { it.habits }
             ).distinct()
 
         val correlations = mutableListOf<HabitCorrelation>()
         val pending = mutableListOf<PendingHabitProgress>()
 
-        for (tag in habitTagLabels) {
-            val withTag = validPairs.filter { (d, _) -> tag in journalByDate[d]?.habits.orEmpty() }
-            val withoutTag = validPairs.filter { (d, _) -> tag !in journalByDate[d]?.habits.orEmpty() }
+        for (tagKey in habitTagKeys) {
+            val displayLabel = text.resolveTagLabel(tagKey)
+            val withTag = validPairs.filter { (d, _) -> tagKey in journalByDate[d]?.habits.orEmpty() }
+            val withoutTag = validPairs.filter { (d, _) -> tagKey !in journalByDate[d]?.habits.orEmpty() }
 
             if (withTag.size >= MIN_SAMPLE_DAYS && withoutTag.size >= MIN_SAMPLE_DAYS) {
                 val withMetrics = withTag.map { it.second }
                 val withoutMetrics = withoutTag.map { it.second }
 
-                val readinessWith = withMetrics.map { dailyReadinessProxy(it) }.average()
-                val readinessWithout = withoutMetrics.map { dailyReadinessProxy(it) }.average()
-                val readinessDelta = readinessWith - readinessWithout
+                val readinessDelta = withMetrics.map { dailyReadinessProxy(it) }.average() -
+                    withoutMetrics.map { dailyReadinessProxy(it) }.average()
 
                 val hrvWith = withMetrics.map { it.hrv }.average()
                 val hrvWithout = withoutMetrics.map { it.hrv }.average().coerceAtLeast(1.0)
@@ -108,27 +106,25 @@ class HabitCorrelationEngine @Inject constructor() {
                 val sleepDelta = withMetrics.map { it.sleepDurationMin.toDouble() }.average() -
                     withoutMetrics.map { it.sleepDurationMin.toDouble() }.average()
 
-                // Pozytywny wpływ, gdy rośnie gotowość i HRV lub spada RHR
                 val compositeImpact = readinessDelta + hrvDeltaPct * 0.45 - rhrDelta * 2.0
                 val isPositive = compositeImpact >= 0.0
 
                 val (primaryLabel, secondaryLabel) = formatImpactLabels(
-                    readinessDelta = readinessDelta,
-                    hrvDeltaPct = hrvDeltaPct,
-                    rhrDelta = rhrDelta,
-                    deepDelta = deepDelta
+                    readinessDelta,
+                    hrvDeltaPct,
+                    rhrDelta,
+                    deepDelta
                 )
-
-                val summaryPl = buildCorrelationSummary(
-                    tag = tag,
-                    isPositive = isPositive,
-                    readinessDelta = readinessDelta,
-                    hrvDeltaPct = hrvDeltaPct,
-                    deepDelta = deepDelta
-                )
+                val deepClause = if (abs(deepDelta) >= 6.0) {
+                    val sign = if (deepDelta > 0) "+" else ""
+                    text.corrDeepClause("$sign${deepDelta.roundToInt()}")
+                } else {
+                    ""
+                }
 
                 correlations += HabitCorrelation(
-                    tagLabel = tag,
+                    tagKey = tagKey,
+                    tagLabel = displayLabel,
                     daysWithTag = withTag.size,
                     daysWithoutTag = withoutTag.size,
                     readinessDeltaPct = round1(readinessDelta),
@@ -137,27 +133,33 @@ class HabitCorrelationEngine @Inject constructor() {
                     deepSleepDeltaMin = round1(deepDelta),
                     sleepDurationDeltaMin = round1(sleepDelta),
                     isPositive = isPositive,
-                    primaryImpactLabelPl = primaryLabel,
-                    secondaryImpactLabelPl = secondaryLabel,
-                    summaryPl = summaryPl
+                    primaryImpactLabel = primaryLabel,
+                    secondaryImpactLabel = secondaryLabel,
+                    summary = text.corrSummary(
+                        tag = displayLabel,
+                        isPositive = isPositive,
+                        absReadiness = abs(readinessDelta).roundToInt(),
+                        absHrv = abs(hrvDeltaPct).roundToInt(),
+                        deepClause = deepClause
+                    )
                 )
             } else if (withTag.isNotEmpty()) {
                 pending += PendingHabitProgress(
-                    tagLabel = tag,
+                    tagKey = tagKey,
+                    tagLabel = displayLabel,
                     daysLogged = withTag.size,
                     requiredDays = MIN_SAMPLE_DAYS
                 )
             }
         }
 
-        // Sortowanie od najsilniejszego efektu (zarówno pozytywnego, jak i negatywnego)
         val sortedCorrelations = correlations.sortedByDescending {
             abs(it.readinessDeltaPct) + abs(it.hrvDeltaPct) * 0.5
         }
 
         val earlySignals = detectEarlySymptomSignals(
             metrics = metrics,
-            journalEntries = journalEntries,
+            journalEntries = normalizedJournals,
             meanHrv = meanHrv,
             meanRhr = meanRhr
         )
@@ -169,9 +171,6 @@ class HabitCorrelationEngine @Inject constructor() {
         )
     }
 
-    /**
-     * Sprawdza średnią zmianę HRV oraz RHR na 1 dzień przed zalogowaniem pierwszego dnia objawu.
-     */
     private fun detectEarlySymptomSignals(
         metrics: List<DailyMetric>,
         journalEntries: List<JournalEntry>,
@@ -180,17 +179,15 @@ class HabitCorrelationEngine @Inject constructor() {
     ): List<EarlySymptomSignal> {
         val metricByDate = metrics.associateBy { it.date }
         val journalByDate = journalEntries.associateBy { it.date }
-
         val allSymptoms = journalEntries.flatMap { it.symptoms }.distinct()
         val signals = mutableListOf<EarlySymptomSignal>()
 
-        for (symptom in allSymptoms) {
-            // Wybieramy dni rozpoczęcia objawu (dzień D ma objaw, a D-1 nie miał tego objawu)
+        for (symptomKey in allSymptoms) {
             val onsetDates = journalEntries
-                .filter { symptom in it.symptoms }
+                .filter { symptomKey in it.symptoms }
                 .map { it.date }
                 .sorted()
-                .filter { date -> symptom !in journalByDate[date.minusDays(1)]?.symptoms.orEmpty() }
+                .filter { date -> symptomKey !in journalByDate[date.minusDays(1)]?.symptoms.orEmpty() }
 
             val dayBeforeMetrics = onsetDates.mapNotNull { metricByDate[it.minusDays(1)] }
             if (dayBeforeMetrics.size >= 2) {
@@ -201,18 +198,23 @@ class HabitCorrelationEngine @Inject constructor() {
                 val rhrChangeBpm = avgPreRhr - meanRhr
 
                 if (hrvChangePct <= -6.0 || rhrChangeBpm >= 1.8) {
+                    val symptomLabel = text.resolveTagLabel(symptomKey)
                     val hrvTxt = "${hrvChangePct.roundToInt()}%"
                     val rhrSign = if (rhrChangeBpm >= 0) "+" else ""
-                    val rhrTxt = "$rhrSign${String.format(Locale("pl", "PL"), "%.1f", rhrChangeBpm)} bpm"
-                    val observation = "Na 1 dzień przed pojawieniem się objawu „$symptom” Twoje HRV spadało średnio o $hrvTxt, " +
-                        "a tętno spoczynkowe zmieniało się o $rhrTxt (na podstawie ${dayBeforeMetrics.size} epizodów)."
+                    val rhrTxt = "$rhrSign${String.format(text.currentLocale(), "%.1f", rhrChangeBpm)} bpm"
 
                     signals += EarlySymptomSignal(
-                        symptomLabel = symptom,
+                        symptomKey = symptomKey,
+                        symptomLabel = symptomLabel,
                         occurrences = dayBeforeMetrics.size,
                         hrvChangeDayBeforePct = round1(hrvChangePct),
                         rhrChangeDayBeforeBpm = round1(rhrChangeBpm),
-                        observationPl = observation
+                        observation = text.earlySymptomObservation(
+                            symptom = symptomLabel,
+                            hrvTxt = hrvTxt,
+                            rhrTxt = rhrTxt,
+                            occurrences = dayBeforeMetrics.size
+                        )
                     )
                 }
             }
@@ -231,35 +233,13 @@ class HabitCorrelationEngine @Inject constructor() {
         val dSign = if (deepDelta >= 0) "+" else ""
         val rhrSign = if (rhrDelta >= 0) "+" else ""
 
-        val primary = "$rSign${readinessDelta.roundToInt()}% Gotowość"
+        val primary = text.corrPrimaryReadiness("$rSign${readinessDelta.roundToInt()}")
         val secondary = when {
-            abs(hrvDeltaPct) >= 5.0 -> "$hSign${hrvDeltaPct.roundToInt()}% HRV"
-            abs(deepDelta) >= 6.0 -> "$dSign${deepDelta.roundToInt()} min sen głęboki"
-            else -> "$rhrSign${String.format(Locale("pl", "PL"), "%.1f", rhrDelta)} bpm RHR"
+            abs(hrvDeltaPct) >= 5.0 -> text.corrSecondaryHrv("$hSign${hrvDeltaPct.roundToInt()}")
+            abs(deepDelta) >= 6.0 -> text.corrSecondaryDeep("$dSign${deepDelta.roundToInt()}")
+            else -> text.corrSecondaryRhr("$rhrSign${String.format(text.currentLocale(), "%.1f", rhrDelta)}")
         }
         return primary to secondary
-    }
-
-    private fun buildCorrelationSummary(
-        tag: String,
-        isPositive: Boolean,
-        readinessDelta: Double,
-        hrvDeltaPct: Double,
-        deepDelta: Double
-    ): String {
-        val deepPart = if (abs(deepDelta) >= 6.0) {
-            val sign = if (deepDelta > 0) "+" else ""
-            " i zmienia sen głęboki o $sign${deepDelta.roundToInt()} min"
-        } else {
-            ""
-        }
-        return if (isPositive) {
-            "Po dniach z tagiem „$tag” Twoja poranna Gotowość była wyższa średnio o +${abs(readinessDelta).roundToInt()}% " +
-                "(HRV +${abs(hrvDeltaPct).roundToInt()}%)$deepPart."
-        } else {
-            "Po dniach z tagiem „$tag” poranna Gotowość spadała średnio o -${abs(readinessDelta).roundToInt()}% " +
-                "(HRV -${abs(hrvDeltaPct).roundToInt()}%)$deepPart."
-        }
     }
 
     private fun round1(value: Double): Double = (value * 10.0).roundToInt() / 10.0

@@ -36,11 +36,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.garnew.app.R
 import com.garnew.app.domain.model.BaselineMetric
 import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.HealthRadarLevel
@@ -142,9 +144,6 @@ fun radarAccentColor(level: HealthRadarLevel): Color {
     }
 }
 
-/**
- * Pierścień postępu w stylu Whoop / Material You rysowany na natywnym Canvas.
- */
 @Composable
 fun MetricProgressRing(
     progress: Float,
@@ -219,13 +218,10 @@ fun MetricProgressRing(
     }
 }
 
-/**
- * Wizualny pasek zakresu osobistej normy (poniżej / w normie / powyżej) + ludzkie wyjaśnienie.
- */
 @Composable
 fun PersonalNormBar(
     metric: BaselineMetric,
-    explanationPl: String,
+    explanation: String,
     isFlagged: Boolean = false,
     isSevere: Boolean = false,
     modifier: Modifier = Modifier
@@ -252,24 +248,24 @@ fun PersonalNormBar(
         else -> sem.onCautionContainer
     }
 
-    val currentFormatted = when (metric.unit) {
-        "bpm", "pkt", "kroków" -> "${metric.currentValue.roundToInt()} ${metric.unit}"
-        "min" -> {
+    val locale = Locale.getDefault()
+    val currentFormatted = when (metric.key) {
+        "rhr", "nightStress", "steps" -> "${metric.currentValue.roundToInt()} ${metric.unit}"
+        "sleep" -> {
             val mins = metric.currentValue.roundToInt()
             "${mins / 60}h ${mins % 60}m"
         }
-        else -> "${String.format(Locale("pl", "PL"), "%.1f", metric.currentValue)} ${metric.unit}"
+        else -> "${String.format(locale, "%.1f", metric.currentValue)} ${metric.unit}"
     }
-    val meanFormatted = when (metric.unit) {
-        "bpm", "pkt", "kroków" -> "${metric.mean30d.roundToInt()} ${metric.unit}"
-        "min" -> {
+    val meanFormatted = when (metric.key) {
+        "rhr", "nightStress", "steps" -> "${metric.mean30d.roundToInt()} ${metric.unit}"
+        "sleep" -> {
             val mins = metric.mean30d.roundToInt()
             "${mins / 60}h ${mins % 60}m"
         }
-        else -> "${String.format(Locale("pl", "PL"), "%.1f", metric.mean30d)} ${metric.unit}"
+        else -> "${String.format(locale, "%.1f", metric.mean30d)} ${metric.unit}"
     }
 
-    // Pozycja markera na osi Z-score w zakresie [-2.5, +2.5] -> [0.0, 1.0]
     val markerFraction = ((metric.zScore.toFloat() + 2.5f) / 5.0f).coerceIn(0.04f, 0.96f)
     val trackBg = MaterialTheme.colorScheme.surfaceVariant
     val normalBandColor = sem.good.copy(alpha = 0.25f)
@@ -282,13 +278,13 @@ fun PersonalNormBar(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = metric.labelPl,
+                    text = metric.label,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Dziś: $currentFormatted • Twoja norma: $meanFormatted",
+                    text = stringResource(R.string.today_norm_format, currentFormatted, meanFormatted),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -303,7 +299,6 @@ fun PersonalNormBar(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Pasek z zaznaczonym pasmem normy osobistej (Z od -1 do +1 -> [0.30, 0.70])
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -313,14 +308,12 @@ fun PersonalNormBar(
             val centerY = size.height / 2f
             val topY = centerY - barHeight / 2f
 
-            // Tło paska
             drawRoundRect(
                 color = trackBg,
                 topLeft = Offset(0f, topY),
                 size = Size(size.width, barHeight),
                 cornerRadius = CornerRadius(barHeight / 2f, barHeight / 2f)
             )
-            // Pasmo osobistej normy (-1 SD .. +1 SD)
             val normLeft = size.width * 0.30f
             val normWidth = size.width * 0.40f
             drawRoundRect(
@@ -329,14 +322,12 @@ fun PersonalNormBar(
                 size = Size(normWidth, barHeight),
                 cornerRadius = CornerRadius(barHeight / 2f, barHeight / 2f)
             )
-            // Środek (średnia 30d)
             drawLine(
                 color = accent.copy(alpha = 0.45f),
                 start = Offset(size.width * 0.5f, topY - 2.dp.toPx()),
                 end = Offset(size.width * 0.5f, topY + barHeight + 2.dp.toPx()),
                 strokeWidth = 1.5.dp.toPx()
             )
-            // Marker aktualnego wyniku
             val markerX = size.width * markerFraction
             drawCircle(
                 color = Color.White,
@@ -355,17 +346,17 @@ fun PersonalNormBar(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Poniżej normy",
+                text = stringResource(R.string.status_below_norm),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "Twoja norma",
+                text = stringResource(R.string.status_normal_label),
                 style = MaterialTheme.typography.labelSmall,
                 color = sem.good
             )
             Text(
-                text = "Powyżej normy",
+                text = stringResource(R.string.status_above_norm),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -373,16 +364,13 @@ fun PersonalNormBar(
 
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = explanationPl,
+            text = explanation,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
-/**
- * Wykres liniowy trendu w Canvas z zaznaczonym pasmem osobistej normy (mean ± SD).
- */
 @Composable
 fun TrendLineChart(
     values: List<Double>,
@@ -395,7 +383,7 @@ fun TrendLineChart(
 ) {
     if (values.size < 2) {
         Text(
-            text = "Za mało punktów danych do wyświetlenia wykresu.",
+            text = stringResource(R.string.not_enough_chart_data),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -427,7 +415,6 @@ fun TrendLineChart(
                 return h - frac * h
             }
 
-            // Poziome linie siatki
             listOf(0.2f, 0.5f, 0.8f).forEach { frac ->
                 drawLine(
                     color = gridColor,
@@ -437,7 +424,6 @@ fun TrendLineChart(
                 )
             }
 
-            // Pasmo osobistej normy
             if (bandLow != null && bandHigh != null) {
                 val topY = yFor(bandHigh)
                 val bottomY = yFor(bandLow)
@@ -480,7 +466,6 @@ fun TrendLineChart(
                 style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round)
             )
 
-            // Punkty (w widoku 7-dniowym wszystkie, w 30-dniowym co kilka + ostatni)
             val stride = if (values.size <= 10) 1 else 5
             points.forEachIndexed { idx, pt ->
                 if (idx % stride == 0 || idx == points.lastIndex) {
@@ -504,7 +489,11 @@ fun TrendLineChart(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "Śr. ${String.format(Locale("pl", "PL"), "%.1f", values.average())} $unit",
+                text = stringResource(
+                    R.string.avg_label_format,
+                    String.format(Locale.getDefault(), "%.1f", values.average()),
+                    unit
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = lineColor
@@ -518,9 +507,6 @@ fun TrendLineChart(
     }
 }
 
-/**
- * Wykres faz snu (Głęboki / REM / Płytki / Czuwanie) jako skumulowane słupki na Canvas.
- */
 @Composable
 fun SleepStagesChart(
     metrics: List<DailyMetric>,
@@ -544,7 +530,6 @@ fun SleepStagesChart(
             val barWidth = (slotWidth * 0.62f).coerceIn(5.dp.toPx(), 24.dp.toPx())
             val h = size.height
 
-            // Linia celu snu
             val goalY = h - (goalMinutes.toFloat() / maxMinutes.toFloat()) * h
             drawLine(
                 color = goalLineColor,
@@ -589,7 +574,7 @@ fun SleepStagesChart(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "Cel: ${goalMinutes / 60}h ${goalMinutes % 60}m",
+                text = stringResource(R.string.trends_sleep_goal_format, "${goalMinutes / 60}h ${goalMinutes % 60}m"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -605,17 +590,14 @@ fun SleepStagesChart(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            LegendDot(color = sem.sleepDeep, label = "Głęboki")
-            LegendDot(color = sem.sleepRem, label = "REM")
-            LegendDot(color = sem.sleepLight, label = "Płytki")
-            LegendDot(color = sem.sleepAwake, label = "Czuwanie")
+            LegendDot(color = sem.sleepDeep, label = stringResource(R.string.stage_deep))
+            LegendDot(color = sem.sleepRem, label = stringResource(R.string.stage_rem))
+            LegendDot(color = sem.sleepLight, label = stringResource(R.string.stage_light))
+            LegendDot(color = sem.sleepAwake, label = stringResource(R.string.stage_awake))
         }
     }
 }
 
-/**
- * Podwójny wykres Body Battery (linia poranna) i Stres dzienny (słupki) na Canvas.
- */
 @Composable
 fun StressBodyBatteryChart(
     metrics: List<DailyMetric>,
@@ -638,7 +620,6 @@ fun StressBodyBatteryChart(
             val slotW = size.width / count.coerceAtLeast(1)
             val barW = (slotW * 0.48f).coerceIn(4.dp.toPx(), 18.dp.toPx())
 
-            // Słupki stresu (0..100)
             metrics.forEachIndexed { idx, m ->
                 val barH = (m.avgStress.coerceIn(0, 100) / 100f) * h
                 val x = idx * slotW + (slotW - barW) / 2f
@@ -650,7 +631,6 @@ fun StressBodyBatteryChart(
                 )
             }
 
-            // Krzywa porannego Body Battery (0..100)
             val path = Path()
             val pts = metrics.mapIndexed { idx, m ->
                 val x = idx * slotW + slotW / 2f
@@ -686,8 +666,8 @@ fun StressBodyBatteryChart(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                LegendDot(color = bbColor, label = "Body Battery")
-                LegendDot(color = sem.caution, label = "Stres")
+                LegendDot(color = bbColor, label = stringResource(R.string.legend_body_battery))
+                LegendDot(color = sem.caution, label = stringResource(R.string.legend_stress))
             }
             Text(
                 text = metrics.last().date.format(shortDateFmt),

@@ -1,5 +1,6 @@
 package com.garnew.app.data.remote
 
+import com.garnew.app.domain.text.CanonicalTags
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -25,11 +26,11 @@ class GarminDtoMapperTest {
         val sleeps = listOf(
             GarminSleepSummaryDto(
                 calendarDate = "2026-04-20",
-                durationInSeconds = 27600, // 460 min
-                deepSleepSeconds = 5400, // 90 min
-                remSleepSeconds = 6000, // 100 min
-                lightSleepSeconds = 16200, // 270 min
-                awakeSeconds = 900, // 15 min
+                durationInSeconds = 27600,
+                deepSleepSeconds = 5400,
+                remSleepSeconds = 6000,
+                lightSleepSeconds = 16200,
+                awakeSeconds = 900,
                 avgSleepStress = 14.2,
                 avgRespiration = 13.5,
                 avgSpo2 = 97.3
@@ -59,11 +60,11 @@ class GarminDtoMapperTest {
     }
 
     @Test
-    fun mapActivity_translatesGarminTypeToPolish() {
+    fun mapActivity_mapsGarminTypeToCanonicalKey() {
         val entity = GarminDtoMapper.mapActivity(
             GarminActivityDto(
                 activityId = "123",
-                activityName = "Poranny bieg",
+                activityName = "Morning run",
                 activityType = "RUNNING",
                 startTimeEpochSec = 1776672000L,
                 durationInSeconds = 2100,
@@ -73,7 +74,7 @@ class GarminDtoMapperTest {
                 trainingLoad = 82.4
             )
         )
-        assertEquals("Bieganie", entity.type)
+        assertEquals(CanonicalTags.ACT_TYPE_RUNNING, entity.type)
         assertEquals(35, entity.durationMin)
         assertEquals(82, entity.trainingLoad)
     }

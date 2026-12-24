@@ -28,7 +28,9 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.garnew.app.MainActivity
+import com.garnew.app.R
 import com.garnew.app.data.repository.GarnewRepository
+import com.garnew.app.data.text.AndroidGarnewTextProvider
 import com.garnew.app.domain.engine.BaselineEngine
 import com.garnew.app.domain.engine.FitnessAgeEngine
 import com.garnew.app.domain.engine.HealthRadarEngine
@@ -39,14 +41,15 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
-import java.util.Locale
 
 data class WidgetSnapshot(
     val readinessScore: Int,
+    val readinessLabel: String,
     val fitnessAgeText: String,
+    val fitnessAgeLabel: String,
     val radarEmoji: String,
-    val radarLabelPl: String,
-    val mottoPl: String
+    val radarLabel: String,
+    val motto: String
 )
 
 @EntryPoint
@@ -58,11 +61,12 @@ interface GarnewWidgetEntryPoint {
     fun fitnessAgeEngine(): FitnessAgeEngine
     fun healthRadarEngine(): HealthRadarEngine
     fun insightsTranslatorEngine(): InsightsTranslatorEngine
+    fun textProvider(): AndroidGarnewTextProvider
 }
 
 /**
- * Nowoczesny widżet Material You (Jetpack Glance), dopasowujący się do kolorów tapety.
- * Wyświetla dzisiejszą Gotowość (%), Wiek Sprawnościowy, status Radaru Zdrowia i hasło dnia.
+ * Rounded Material You Glance Widget displaying Readiness %, Fitness Age,
+ * Health Radar status, and the short daily motto in EN or PL.
  */
 class GarnewGlanceWidget : GlanceAppWidget() {
 
@@ -79,6 +83,7 @@ class GarnewGlanceWidget : GlanceAppWidget() {
         return runCatching {
             val ep = EntryPointAccessors.fromApplication(context, GarnewWidgetEntryPoint::class.java)
             val repo = ep.repository()
+            val text = ep.textProvider()
             repo.ensureInitialized()
             val metrics = repo.getSnapshotDailyMetrics()
             val prefs = repo.getSnapshotPreferences()
@@ -105,25 +110,44 @@ class GarnewGlanceWidget : GlanceAppWidget() {
                     radar = radar,
                     fitnessAge = fitnessAge
                 )
+                val ageFormatted = String.format(text.currentLocale(), "%.1f", fitnessAge.fitnessAge)
                 WidgetSnapshot(
                     readinessScore = readiness.score,
-                    fitnessAgeText = "${String.format(Locale("pl", "PL"), "%.1f", fitnessAge.fitnessAge)} lat",
+                    readinessLabel = text.string(R.string.ring_readiness),
+                    fitnessAgeText = text.string(R.string.fitness_age_years_format, ageFormatted),
+                    fitnessAgeLabel = text.string(R.string.fitness_age_title),
                     radarEmoji = if (radar.isRecoveryModeActive) "🛡️" else radar.level.badgeEmoji,
-                    radarLabelPl = if (radar.isRecoveryModeActive) "Regeneracja" else radar.level.titlePl,
-                    mottoPl = insights.widgetMottoPl
+                    radarLabel = if (radar.isRecoveryModeActive) {
+                        text.string(R.string.ring_recovery)
+                    } else {
+                        radar.levelTitle
+                    },
+                    motto = insights.widgetMotto
                 )
             } else {
-                defaultSnapshot()
+                defaultSnapshot(text)
             }
-        }.getOrElse { defaultSnapshot() }
+        }.getOrElse {
+            WidgetSnapshot(
+                readinessScore = 80,
+                readinessLabel = "Readiness",
+                fitnessAgeText = "30.5 yrs",
+                fitnessAgeLabel = "Fitness Age",
+                radarEmoji = HealthRadarLevel.NORMAL.badgeEmoji,
+                radarLabel = "In range",
+                motto = "Open Garnew to sync"
+            )
+        }
     }
 
-    private fun defaultSnapshot() = WidgetSnapshot(
+    private fun defaultSnapshot(text: AndroidGarnewTextProvider) = WidgetSnapshot(
         readinessScore = 80,
-        fitnessAgeText = "30,5 lat",
+        readinessLabel = text.string(R.string.ring_readiness),
+        fitnessAgeText = text.string(R.string.fitness_age_years_format, "30.5"),
+        fitnessAgeLabel = text.string(R.string.fitness_age_title),
         radarEmoji = HealthRadarLevel.NORMAL.badgeEmoji,
-        radarLabelPl = "W normie",
-        mottoPl = "Otwórz Garnew, aby zsynchronizować"
+        radarLabel = text.string(R.string.radar_level_normal),
+        motto = text.string(R.string.widget_default_motto)
     )
 
     @Composable
@@ -151,7 +175,7 @@ class GarnewGlanceWidget : GlanceAppWidget() {
                 )
                 Spacer(modifier = GlanceModifier.defaultWeight())
                 Text(
-                    text = "${snapshot.radarEmoji} ${snapshot.radarLabelPl}",
+                    text = "${snapshot.radarEmoji} ${snapshot.radarLabel}",
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurfaceVariant,
                         fontWeight = FontWeight.Medium,
@@ -176,7 +200,7 @@ class GarnewGlanceWidget : GlanceAppWidget() {
                         )
                     )
                     Text(
-                        text = "Gotowość",
+                        text = snapshot.readinessLabel,
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurfaceVariant,
                             fontSize = 12.sp
@@ -194,7 +218,7 @@ class GarnewGlanceWidget : GlanceAppWidget() {
                         )
                     )
                     Text(
-                        text = "Wiek Sprawnościowy",
+                        text = snapshot.fitnessAgeLabel,
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurfaceVariant,
                             fontSize = 11.sp
@@ -206,7 +230,7 @@ class GarnewGlanceWidget : GlanceAppWidget() {
             Spacer(modifier = GlanceModifier.height(8.dp))
 
             Text(
-                text = snapshot.mottoPl,
+                text = snapshot.motto,
                 style = TextStyle(
                     color = GlanceTheme.colors.primary,
                     fontWeight = FontWeight.Medium,

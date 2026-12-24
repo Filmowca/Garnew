@@ -9,27 +9,50 @@ enum class DataSourceMode {
     GARMIN_API
 }
 
-enum class Gender(val displayNamePl: String) {
-    FEMALE("Kobieta"),
-    MALE("Mężczyzna"),
-    OTHER("Inna / Nie podaję")
+enum class AppLanguage(val tag: String) {
+    SYSTEM(""),
+    ENGLISH("en"),
+    POLISH("pl")
 }
 
-enum class TagCategory(val displayNamePl: String) {
-    HABIT("Nawyki"),
-    SYMPTOM("Samopoczucie i objawy")
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK
 }
 
-enum class MetricStatus(val labelPl: String) {
-    BELOW_NORMAL("Poniżej normy"),
-    NORMAL("W normie"),
-    ABOVE_NORMAL("Powyżej normy")
+enum class ColorPaletteId {
+    DYNAMIC,
+    SAGE,
+    LAVENDER,
+    PEACH,
+    SKY,
+    SAND,
+    BLUSH,
+    MONOCHROME
 }
 
-enum class HealthRadarLevel(val titlePl: String, val badgeEmoji: String) {
-    NORMAL("W normie", "🟢"),
-    CAUTION("Uwaga / Obciążenie", "🟡"),
-    ALERT("Alert zdrowotny", "🔴")
+enum class Gender {
+    FEMALE,
+    MALE,
+    OTHER
+}
+
+enum class TagCategory {
+    HABIT,
+    SYMPTOM
+}
+
+enum class MetricStatus {
+    BELOW_NORMAL,
+    NORMAL,
+    ABOVE_NORMAL
+}
+
+enum class HealthRadarLevel(val badgeEmoji: String) {
+    NORMAL("🟢"),
+    CAUTION("🟡"),
+    ALERT("🔴")
 }
 
 data class UserProfile(
@@ -46,24 +69,22 @@ data class UserProfile(
 data class DailyMetric(
     val date: LocalDate,
     val steps: Int,
-    val rhr: Int, // Tętno spoczynkowe (bpm)
-    val hrv: Double, // Zmienność rytmu serca (ms, nocna średnia)
+    val rhr: Int,
+    val hrv: Double,
     val sleepDurationMin: Int,
     val deepSleepMin: Int,
     val remSleepMin: Int,
     val lightSleepMin: Int,
     val awakeMin: Int,
-    /** Minuty względem północy (np. 23:00 = -60, 00:30 = +30) */
     val bedtimeOffsetMin: Int,
-    /** Minuty od północy (np. 07:00 = 420) */
     val wakeTimeMin: Int,
     val bodyBatteryMorning: Int,
     val bodyBatteryMin: Int,
     val bodyBatteryMax: Int,
     val avgStress: Int,
     val nightStress: Int,
-    val respirationRate: Double, // oddechy/min w nocy
-    val spo2: Double, // % SpO2 w nocy
+    val respirationRate: Double,
+    val spo2: Double,
     val intensityMinutesModerate: Int,
     val intensityMinutesVigorous: Int
 ) {
@@ -114,7 +135,7 @@ data class IllnessEpisode(
 
 data class BaselineMetric(
     val key: String,
-    val labelPl: String,
+    val label: String,
     val unit: String,
     val currentValue: Double,
     val mean30d: Double,
@@ -124,7 +145,6 @@ data class BaselineMetric(
     val formattedDelta: String,
     val normalLow: Double,
     val normalHigh: Double,
-    /** Czy wyższa wartość oznacza lepszy wynik (np. HRV = true, RHR = false) */
     val higherIsBetter: Boolean,
     val sampleSize: Int
 )
@@ -143,8 +163,8 @@ data class MovementGoal(
     val targetSteps: Int,
     val currentSteps: Int,
     val progressFraction: Float,
-    val headlinePl: String,
-    val suggestionPl: String,
+    val headline: String,
+    val suggestion: String,
     val isSuspendedForRecovery: Boolean
 )
 
@@ -153,13 +173,13 @@ data class SleepDebtInfo(
     val avgSleepMin7d: Int,
     val goalMinutes: Int,
     val suggestedBedtime: LocalTime,
-    val explanationPl: String
+    val explanation: String
 )
 
 data class ReadinessResult(
-    val score: Int, // 0..100
+    val score: Int,
     val statusLevel: HealthRadarLevel,
-    val labelPl: String,
+    val label: String,
     val hrvContribution: Int,
     val rhrContribution: Int,
     val sleepContribution: Int,
@@ -171,21 +191,22 @@ data class ReadinessResult(
 
 data class FitnessPillar(
     val id: String,
-    val namePl: String,
-    val currentSummaryPl: String,
-    val targetSummaryPl: String,
-    /** Ujemna wartość = odmładza (np. -1.2 roku), dodatnia = postarza (+0.8 roku) */
+    val name: String,
+    val currentSummary: String,
+    val targetSummary: String,
     val ageImpactYears: Double,
-    val scoreNormalized: Float, // 0f..1f
-    val tipPl: String
+    val formattedImpact: String,
+    val scoreNormalized: Float,
+    val tip: String
 )
 
 data class FitnessAgeResult(
     val chronologicalAge: Double,
     val fitnessAge: Double,
-    val deltaYears: Double, // fitnessAge - chronologicalAge
-    val agingPace: Double, // np. 0.85x (spowalniasz), 1.15x (przyspieszasz)
-    val agingPaceLabelPl: String,
+    val deltaYears: Double,
+    val formattedDelta: String,
+    val agingPace: Double,
+    val agingPaceLabel: String,
     val pillars: List<FitnessPillar>,
     val topLevers: List<FitnessPillar>
 )
@@ -194,22 +215,24 @@ data class RadarParameterCheck(
     val metric: BaselineMetric,
     val isFlagged: Boolean,
     val isSevere: Boolean,
-    val humanNotePl: String
+    val humanNote: String
 )
 
 data class HealthRadarResult(
     val level: HealthRadarLevel,
-    val headlinePl: String,
-    val summaryPl: String,
+    val levelTitle: String,
+    val headline: String,
+    val summary: String,
     val checks: List<RadarParameterCheck>,
     val flaggedCount: Int,
     val severeCount: Int,
     val isRecoveryModeActive: Boolean,
-    val recoveryTipsPl: List<String>,
-    val medicalDisclaimerPl: String
+    val recoveryTips: List<String>,
+    val medicalDisclaimer: String
 )
 
 data class HabitCorrelation(
+    val tagKey: String,
     val tagLabel: String,
     val daysWithTag: Int,
     val daysWithoutTag: Int,
@@ -219,23 +242,25 @@ data class HabitCorrelation(
     val deepSleepDeltaMin: Double,
     val sleepDurationDeltaMin: Double,
     val isPositive: Boolean,
-    val primaryImpactLabelPl: String,
-    val secondaryImpactLabelPl: String,
-    val summaryPl: String
+    val primaryImpactLabel: String,
+    val secondaryImpactLabel: String,
+    val summary: String
 )
 
 data class PendingHabitProgress(
+    val tagKey: String,
     val tagLabel: String,
     val daysLogged: Int,
     val requiredDays: Int
 )
 
 data class EarlySymptomSignal(
+    val symptomKey: String,
     val symptomLabel: String,
     val occurrences: Int,
     val hrvChangeDayBeforePct: Double,
     val rhrChangeDayBeforeBpm: Double,
-    val observationPl: String
+    val observation: String
 )
 
 data class HabitAnalysisResult(
@@ -245,27 +270,27 @@ data class HabitAnalysisResult(
 )
 
 data class DailyInsights(
-    val greetingPl: String,
-    val headlinePl: String,
-    val summarySentencesPl: List<String>,
-    val bedtimeAdvicePl: String,
-    val widgetMottoPl: String
+    val greeting: String,
+    val headline: String,
+    val summarySentences: List<String>,
+    val bedtimeAdvice: String,
+    val widgetMotto: String
 )
 
 data class TrendInsights(
-    val sleepExplanationPl: String,
-    val heartExplanationPl: String,
-    val stressExplanationPl: String,
-    val activityExplanationPl: String
+    val sleepExplanation: String,
+    val heartExplanation: String,
+    val stressExplanation: String,
+    val activityExplanation: String
 )
 
 data class SyncResult(
     val success: Boolean,
     val syncedDays: Int,
-    val messagePl: String
+    val message: String
 )
 
 data class ConnectionTestResult(
     val success: Boolean,
-    val messagePl: String
+    val message: String
 )

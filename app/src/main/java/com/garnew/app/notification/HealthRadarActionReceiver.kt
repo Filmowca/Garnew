@@ -3,7 +3,10 @@ package com.garnew.app.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.garnew.app.R
 import com.garnew.app.data.repository.GarnewRepository
+import com.garnew.app.data.text.AndroidGarnewTextProvider
+import com.garnew.app.domain.text.CanonicalTags
 import com.garnew.app.widget.GarnewGlanceWidget
 import com.garnew.app.worker.WorkScheduler
 import dagger.hilt.android.AndroidEntryPoint
@@ -13,16 +16,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/**
- * Obsługuje kliknięcia przycisków akcji na powiadomieniu Radaru Zdrowia
- * (zarówno na ekranie telefonu, jak i bezpośrednio z zegarka Garmin).
- */
 @AndroidEntryPoint
 class HealthRadarActionReceiver : BroadcastReceiver() {
 
     @Inject lateinit var repository: GarnewRepository
     @Inject lateinit var notificationManager: GarnewNotificationManager
     @Inject lateinit var workScheduler: WorkScheduler
+    @Inject lateinit var text: AndroidGarnewTextProvider
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
@@ -35,9 +35,8 @@ class HealthRadarActionReceiver : BroadcastReceiver() {
                         repository.logQuickRadarAction(
                             symptomOrHabitLabel = null,
                             activateRecoveryMode = false,
-                            note = "Odpowiedź z powiadomienia: Czuję się OK"
+                            note = text.string(R.string.radar_note_feel_ok)
                         )
-                        // Jeśli aktywny był Tryb Regeneracji i kliknięto po 48h "Czuję się OK", wyłączamy go
                         if (repository.getSnapshotPreferences().isRecoveryModeActive) {
                             repository.setRecoveryMode(active = false)
                             workScheduler.cancelRecoveryFollowUp()
@@ -46,17 +45,17 @@ class HealthRadarActionReceiver : BroadcastReceiver() {
 
                     GarnewNotificationManager.ACTION_RADAR_STRESS_FATIGUE -> {
                         repository.logQuickRadarAction(
-                            symptomOrHabitLabel = "Stres / Przemęczenie",
+                            symptomOrHabitLabel = CanonicalTags.SYM_STRESS_FATIGUE,
                             activateRecoveryMode = false,
-                            note = "Zapisano z powiadomienia Radaru Zdrowia"
+                            note = text.string(R.string.radar_note_from_notif)
                         )
                     }
 
                     GarnewNotificationManager.ACTION_RADAR_INFECTION -> {
                         repository.logQuickRadarAction(
-                            symptomOrHabitLabel = "Katar / infekcja",
+                            symptomOrHabitLabel = CanonicalTags.SYM_COLD,
                             activateRecoveryMode = true,
-                            note = "Tryb Regeneracji włączony z powiadomienia Radaru Zdrowia"
+                            note = text.string(R.string.radar_note_recovery_notif)
                         )
                         workScheduler.scheduleRecoveryFollowUp48h()
                     }

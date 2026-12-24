@@ -10,8 +10,11 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.garnew.app.domain.model.AppLanguage
+import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.Gender
+import com.garnew.app.domain.model.ThemeMode
 import com.garnew.app.domain.model.UserProfile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -27,14 +30,23 @@ data class UserPreferences(
     val profile: UserProfile = UserProfile(),
     val dataSourceMode: DataSourceMode = DataSourceMode.DEMO,
     val hasApiToken: Boolean = false,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val colorPalette: ColorPaletteId = ColorPaletteId.DYNAMIC,
+    val amoledTrueBlack: Boolean = false,
+    val onboardingCompleted: Boolean = false,
     val morningSummaryEnabled: Boolean = true,
     val morningSummaryHour: Int = 7,
     val morningSummaryMinute: Int = 30,
     val healthRadarAlertsEnabled: Boolean = true,
     val lastSyncEpochMs: Long = 0L,
-    val lastSyncStatusPl: String = "Gotowe do synchronizacji",
+    val lastSyncStatus: String = "",
     val isRecoveryModeActive: Boolean = false,
-    val demoSeedVersion: Int = 1
+    val demoSeedVersion: Int = 1,
+    val firstInstallEpochMs: Long = 0L,
+    val lastSupportPromptEpochMs: Long = 0L,
+    val supportPromptShownCount: Int = 0,
+    val supportPromptDismissedForever: Boolean = false
 )
 
 @Singleton
@@ -48,6 +60,11 @@ class UserPreferencesRepository @Inject constructor(
         val SLEEP_GOAL_HOURS = doublePreferencesKey("sleep_goal_hours")
         val DATA_SOURCE_MODE = stringPreferencesKey("data_source_mode")
         val ENCRYPTED_API_TOKEN = stringPreferencesKey("encrypted_api_token")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val COLOR_PALETTE = stringPreferencesKey("color_palette")
+        val AMOLED_TRUE_BLACK = booleanPreferencesKey("amoled_true_black")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val MORNING_SUMMARY_ENABLED = booleanPreferencesKey("morning_summary_enabled")
         val MORNING_SUMMARY_HOUR = intPreferencesKey("morning_summary_hour")
         val MORNING_SUMMARY_MINUTE = intPreferencesKey("morning_summary_minute")
@@ -56,6 +73,10 @@ class UserPreferencesRepository @Inject constructor(
         val LAST_SYNC_STATUS = stringPreferencesKey("last_sync_status")
         val RECOVERY_MODE_ACTIVE = booleanPreferencesKey("recovery_mode_active")
         val DEMO_SEED_VERSION = intPreferencesKey("demo_seed_version")
+        val FIRST_INSTALL_EPOCH_MS = longPreferencesKey("first_install_epoch_ms")
+        val LAST_SUPPORT_PROMPT_EPOCH_MS = longPreferencesKey("last_support_prompt_epoch_ms")
+        val SUPPORT_PROMPT_SHOWN_COUNT = intPreferencesKey("support_prompt_shown_count")
+        val SUPPORT_PROMPT_DISMISSED_FOREVER = booleanPreferencesKey("support_prompt_dismissed_forever")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.garnewDataStore.data.map { prefs ->
@@ -68,6 +89,15 @@ class UserPreferencesRepository @Inject constructor(
         val mode = prefs[Keys.DATA_SOURCE_MODE]
             ?.let { runCatching { DataSourceMode.valueOf(it) }.getOrNull() }
             ?: DataSourceMode.DEMO
+        val language = prefs[Keys.APP_LANGUAGE]
+            ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
+            ?: AppLanguage.SYSTEM
+        val themeMode = prefs[Keys.THEME_MODE]
+            ?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
+            ?: ThemeMode.SYSTEM
+        val palette = prefs[Keys.COLOR_PALETTE]
+            ?.let { runCatching { ColorPaletteId.valueOf(it) }.getOrNull() }
+            ?: ColorPaletteId.DYNAMIC
 
         UserPreferences(
             profile = UserProfile(
@@ -77,18 +107,35 @@ class UserPreferencesRepository @Inject constructor(
             ),
             dataSourceMode = mode,
             hasApiToken = !prefs[Keys.ENCRYPTED_API_TOKEN].isNullOrBlank(),
+            appLanguage = language,
+            themeMode = themeMode,
+            colorPalette = palette,
+            amoledTrueBlack = prefs[Keys.AMOLED_TRUE_BLACK] ?: false,
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             morningSummaryEnabled = prefs[Keys.MORNING_SUMMARY_ENABLED] ?: true,
             morningSummaryHour = prefs[Keys.MORNING_SUMMARY_HOUR] ?: 7,
             morningSummaryMinute = prefs[Keys.MORNING_SUMMARY_MINUTE] ?: 30,
             healthRadarAlertsEnabled = prefs[Keys.HEALTH_RADAR_ALERTS_ENABLED] ?: true,
             lastSyncEpochMs = prefs[Keys.LAST_SYNC_EPOCH_MS] ?: 0L,
-            lastSyncStatusPl = prefs[Keys.LAST_SYNC_STATUS] ?: "Gotowe do synchronizacji",
+            lastSyncStatus = prefs[Keys.LAST_SYNC_STATUS].orEmpty(),
             isRecoveryModeActive = prefs[Keys.RECOVERY_MODE_ACTIVE] ?: false,
-            demoSeedVersion = prefs[Keys.DEMO_SEED_VERSION] ?: 1
+            demoSeedVersion = prefs[Keys.DEMO_SEED_VERSION] ?: 1,
+            firstInstallEpochMs = prefs[Keys.FIRST_INSTALL_EPOCH_MS] ?: 0L,
+            lastSupportPromptEpochMs = prefs[Keys.LAST_SUPPORT_PROMPT_EPOCH_MS] ?: 0L,
+            supportPromptShownCount = prefs[Keys.SUPPORT_PROMPT_SHOWN_COUNT] ?: 0,
+            supportPromptDismissedForever = prefs[Keys.SUPPORT_PROMPT_DISMISSED_FOREVER] ?: false
         )
     }
 
     suspend fun getSnapshot(): UserPreferences = preferencesFlow.first()
+
+    suspend fun ensureFirstInstallTimestamp() {
+        context.garnewDataStore.edit { prefs ->
+            if ((prefs[Keys.FIRST_INSTALL_EPOCH_MS] ?: 0L) == 0L) {
+                prefs[Keys.FIRST_INSTALL_EPOCH_MS] = System.currentTimeMillis()
+            }
+        }
+    }
 
     suspend fun getDecryptedApiToken(): String {
         val encrypted = context.garnewDataStore.data.first()[Keys.ENCRYPTED_API_TOKEN].orEmpty()
@@ -108,6 +155,26 @@ class UserPreferencesRepository @Inject constructor(
             prefs[Keys.BIRTH_DATE_ISO] = birthDate.toString()
             prefs[Keys.GENDER] = gender.name
             prefs[Keys.SLEEP_GOAL_HOURS] = sleepGoalHours.coerceIn(5.0, 11.0)
+        }
+    }
+
+    suspend fun updateAppearance(
+        themeMode: ThemeMode? = null,
+        colorPalette: ColorPaletteId? = null,
+        amoledTrueBlack: Boolean? = null,
+        appLanguage: AppLanguage? = null
+    ) {
+        context.garnewDataStore.edit { prefs ->
+            themeMode?.let { prefs[Keys.THEME_MODE] = it.name }
+            colorPalette?.let { prefs[Keys.COLOR_PALETTE] = it.name }
+            amoledTrueBlack?.let { prefs[Keys.AMOLED_TRUE_BLACK] = it }
+            appLanguage?.let { prefs[Keys.APP_LANGUAGE] = it.name }
+        }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.garnewDataStore.edit { prefs ->
+            prefs[Keys.ONBOARDING_COMPLETED] = completed
         }
     }
 
@@ -131,16 +198,38 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    suspend fun updateSyncStatus(epochMs: Long, statusPl: String) {
+    suspend fun updateSyncStatus(epochMs: Long, status: String) {
         context.garnewDataStore.edit { prefs ->
             prefs[Keys.LAST_SYNC_EPOCH_MS] = epochMs
-            prefs[Keys.LAST_SYNC_STATUS] = statusPl
+            prefs[Keys.LAST_SYNC_STATUS] = status
         }
     }
 
     suspend fun setRecoveryMode(active: Boolean) {
         context.garnewDataStore.edit { prefs ->
             prefs[Keys.RECOVERY_MODE_ACTIVE] = active
+        }
+    }
+
+    suspend fun recordSupportPromptDismissed(dontShowAgain: Boolean) {
+        context.garnewDataStore.edit { prefs ->
+            prefs[Keys.LAST_SUPPORT_PROMPT_EPOCH_MS] = System.currentTimeMillis()
+            prefs[Keys.SUPPORT_PROMPT_SHOWN_COUNT] = (prefs[Keys.SUPPORT_PROMPT_SHOWN_COUNT] ?: 0) + 1
+            if (dontShowAgain) {
+                prefs[Keys.SUPPORT_PROMPT_DISMISSED_FOREVER] = true
+            }
+        }
+    }
+
+    suspend fun restoreSupportPromptPreference(
+        dismissedForever: Boolean,
+        shownCount: Int,
+        lastShownEpochMs: Long
+    ) {
+        context.garnewDataStore.edit { prefs ->
+            prefs[Keys.SUPPORT_PROMPT_DISMISSED_FOREVER] = dismissedForever
+            prefs[Keys.SUPPORT_PROMPT_SHOWN_COUNT] = shownCount.coerceAtLeast(0)
+            prefs[Keys.LAST_SUPPORT_PROMPT_EPOCH_MS] = lastShownEpochMs.coerceAtLeast(0L)
         }
     }
 

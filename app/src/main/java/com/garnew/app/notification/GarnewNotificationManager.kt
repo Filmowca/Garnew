@@ -13,17 +13,19 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.garnew.app.MainActivity
 import com.garnew.app.R
+import com.garnew.app.data.text.AndroidGarnewTextProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Zarządza powiadomieniami zoptymalizowanymi pod kątem zwięzłości i czytelności
- * na zegarkach Garmin (w tym Garmin Instinct 3) oraz interaktywnych przycisków akcji.
+ * Manages notifications optimized for small Garmin watch screens (including Instinct 3)
+ * with interactive quick-action buttons backed by [HealthRadarActionReceiver].
  */
 @Singleton
 class GarnewNotificationManager @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val text: AndroidGarnewTextProvider
 ) {
 
     companion object {
@@ -44,18 +46,18 @@ class GarnewNotificationManager @Inject constructor(
 
         val morningChannel = NotificationChannel(
             CHANNEL_MORNING,
-            "Poranny skrót",
+            text.string(R.string.notif_channel_morning_name),
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Zwięzłe poranne podsumowanie Gotowości i Wieku Sprawnościowego."
+            description = text.string(R.string.notif_channel_morning_desc)
         }
 
         val radarChannel = NotificationChannel(
             CHANNEL_RADAR,
-            "Radar Zdrowia",
+            text.string(R.string.notif_channel_radar_name),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Alerty o wyraźnym odchyleniu nocnych parametrów z szybkimi przyciskami odpowiedzi."
+            description = text.string(R.string.notif_channel_radar_desc)
         }
 
         manager.createNotificationChannel(morningChannel)
@@ -82,19 +84,19 @@ class GarnewNotificationManager @Inject constructor(
 
         val okAction = NotificationCompat.Action.Builder(
             0,
-            "Czuję się OK",
+            text.string(R.string.notif_action_ok),
             radarActionPendingIntent(ACTION_RADAR_FEEL_OK, 201)
         ).build()
 
         val stressAction = NotificationCompat.Action.Builder(
             0,
-            "Stres / Zmęczenie",
+            text.string(R.string.notif_action_stress),
             radarActionPendingIntent(ACTION_RADAR_STRESS_FATIGUE, 202)
         ).build()
 
         val infectionAction = NotificationCompat.Action.Builder(
             0,
-            "Objawy infekcji",
+            text.string(R.string.notif_action_infection),
             radarActionPendingIntent(ACTION_RADAR_INFECTION, 203)
         ).build()
 
@@ -116,8 +118,8 @@ class GarnewNotificationManager @Inject constructor(
 
     fun showRecoveryFollowUpNotification() {
         if (!canPostNotifications()) return
-        val title = "Garnew • Jak się dziś czujesz?"
-        val body = "Minęło 48 godzin w Trybie Regeneracji. Otwórz aplikację, aby sprawdzić trend HRV i zdecydować, czy wracasz do normalnych celów."
+        val title = text.string(R.string.notif_followup_title)
+        val body = text.string(R.string.notif_followup_body)
         val notification = NotificationCompat.Builder(context, CHANNEL_RADAR)
             .setSmallIcon(R.drawable.ic_notification_garnew)
             .setContentTitle(title)
@@ -128,7 +130,7 @@ class GarnewNotificationManager @Inject constructor(
             .addAction(
                 NotificationCompat.Action.Builder(
                     0,
-                    "Czuję się OK",
+                    text.string(R.string.notif_action_ok),
                     radarActionPendingIntent(ACTION_RADAR_FEEL_OK, 204)
                 ).build()
             )

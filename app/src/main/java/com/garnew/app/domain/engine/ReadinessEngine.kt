@@ -7,25 +7,21 @@ import com.garnew.app.domain.model.MovementGoal
 import com.garnew.app.domain.model.ReadinessResult
 import com.garnew.app.domain.model.SleepDebtInfo
 import com.garnew.app.domain.model.UserProfile
+import com.garnew.app.domain.text.DefaultEnglishTextProvider
+import com.garnew.app.domain.text.GarnewTextProvider
 import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
 
 /**
- * Silnik Gotowości, Adaptacyjnego Celu Ruchu i Długu Sennego (ReadinessEngine).
- *
- * Wzór na Gotowość (0–100%):
- *   Gotowość = 0.35 * S_HRV + 0.25 * S_RHR + 0.25 * S_Sen + 0.15 * S_BodyBattery
- *
- * gdzie każda składowa S_* jest skalowana względem osobistej 30-dniowej bazy użytkownika:
- *   - S_HRV:         clamp(75 + z_HRV * 16, 15, 100)
- *   - S_RHR:         clamp(75 - z_RHR * 16, 15, 100)   (niższe RHR = lepsza regeneracja)
- *   - S_Sen:         połączenie realizacji celu snu (65%) i udziału faz głębokiej+REM (35%)
- *   - S_BodyBattery: poranny wynik Body Battery z lekką korektą względem typowego maksimum
+ * Readiness, Adaptive Movement Goal & 7-Day Sleep Debt Engine.
+ * Readiness (0–100%) = 0.35 * S_HRV + 0.25 * S_RHR + 0.25 * S_Sleep + 0.15 * S_BodyBattery.
  */
 @Singleton
-class ReadinessEngine @Inject constructor() {
+class ReadinessEngine @Inject constructor(
+    private val text: GarnewTextProvider = DefaultEnglishTextProvider()
+) {
 
     fun compute(
         metrics: List<DailyMetric>,
@@ -49,7 +45,6 @@ class ReadinessEngine @Inject constructor() {
         }
         val qualityFactor = (restorativeRatio / 0.42).coerceIn(0.55, 1.1)
         val sleepScore = ((sleepRatio * 0.68 + qualityFactor * 0.32) * 92.0).coerceIn(15.0, 100.0)
-
         val bbScore = today.bodyBatteryMorning.toDouble().coerceIn(10.0, 100.0)
 
         var weightedScore = (
@@ -59,7 +54,6 @@ class ReadinessEngine @Inject constructor() {
                 bbScore * 0.15
             ).roundToInt().coerceIn(5, 100)
 
-        // Jeśli aktywny jest Alert zdrowotny lub Tryb Regeneracji, wynik nie powinien wprowadzać w błąd
         if (radarLevel == HealthRadarLevel.ALERT) {
             weightedScore = weightedScore.coerceAtMost(58)
         }
@@ -71,13 +65,6 @@ class ReadinessEngine @Inject constructor() {
             isRecoveryModeActive || weightedScore < 50 -> HealthRadarLevel.ALERT
             weightedScore < 72 -> HealthRadarLevel.CAUTION
             else -> HealthRadarLevel.NORMAL
-        }
-
-        val labelPl = when {
-            isRecoveryModeActive -> "Tryb Regeneracji"
-            weightedScore >= 75 -> "Wysoka gotowość"
-            weightedScore >= 52 -> "Umiarkowana gotowość"
-            else -> "Czas na regenerację"
         }
 
         val movementGoal = computeAdaptiveMovementGoal(
@@ -96,7 +83,7 @@ class ReadinessEngine @Inject constructor() {
         return ReadinessResult(
             score = weightedScore,
             statusLevel = statusLevel,
-            labelPl = labelPl,
+            label = text.readinessLabel(isRecoveryModeActive, weightedScore),
             hrvContribution = hrvScore.roundToInt(),
             rhrContribution = rhrScore.roundToInt(),
             sleepContribution = sleepScore.roundToInt(),
@@ -115,33 +102,22 @@ class ReadinessEngine @Inject constructor() {
         isRecoveryModeActive: Boolean
     ): MovementGoal {
         if (isRecoveryModeActive) {
+            val (headline, suggestion) = text.movementSuspended()
             return MovementGoal(
                 targetSteps = 0,
                 currentSteps = today.steps,
                 progressFraction = 1f,
-                headlinePl = "Cele zawieszone",
-                suggestionPl = "Tryb Regeneracji chroni Twoje serie — dziś skup się na odpoczynku i płynach.",
+                headline = headline,
+                suggestion = suggestion,
                 isSuspendedForRecovery = true
             )
         }
 
         val baseSteps = baselineSteps.coerceIn(5500.0, 11500.0)
-        val (multiplier, headline, suggestion) = when {
-            radarLevel == HealthRadarLevel.ALERT || readinessScore < 50 -> Triple(
-                0.55,
-                "Spokojny spacer 15–20 min",
-                "Organizm wysyła sygnały zmęczenia. Postaw na lekki spacer lub rozciąganie zamiast intensywnego wysiłku."
-            )
-            radarLevel == HealthRadarLevel.CAUTION || readinessScore < 72 -> Triple(
-                0.80,
-                "Umiarkowany ruch 25–30 min",
-                "Dobry dzień na żwawy spacer, jogę lub spokojną jazdę na rowerze bez przeciążania tętna."
-            )
-            else -> Triple(
-                1.08,
-                "Świetny dzień na 30–40 min aktywności",
-                "Twoja regeneracja jest wysoka — możesz śmiało zaplanować trening lub dłuższy, energiczny marsz."
-            )
+        val (multiplier, pair) = when {
+            radarLevel == HealthRadarLevel.ALERT || readinessScore < 50 -> 0.55 to text.movementLight()
+            radarLevel == HealthRadarLevel.CAUTION || readinessScore < 72 -> 0.80 to text.movementModerate()
+            else -> 1.08 to text.movementActive()
         }
 
         val target = ((baseSteps * multiplier) / 500.0).roundToInt() * 500
@@ -152,16 +128,12 @@ class ReadinessEngine @Inject constructor() {
             targetSteps = safeTarget,
             currentSteps = today.steps,
             progressFraction = fraction,
-            headlinePl = headline,
-            suggestionPl = suggestion,
+            headline = pair.first,
+            suggestion = pair.second,
             isSuspendedForRecovery = false
         )
     }
 
-    /**
-     * Liczy skumulowany dług senny z ostatnich 7 dni względem osobistego celu snu
-     * i proponuje realistyczną godzinę położenia się spać (odrabiając ok. 45% długu jednej nocy, maks. +60 min).
-     */
     private fun computeSleepDebt(
         recent7Days: List<DailyMetric>,
         goalMinutes: Int
@@ -172,7 +144,7 @@ class ReadinessEngine @Inject constructor() {
                 avgSleepMin7d = goalMinutes,
                 goalMinutes = goalMinutes,
                 suggestedBedtime = LocalTime.of(22, 45),
-                explanationPl = "Trzymaj stałą porę snu, aby wspierać rytm dobowy."
+                explanation = text.sleepDebtDefault()
             )
         }
 
@@ -180,23 +152,19 @@ class ReadinessEngine @Inject constructor() {
         val debtMin = totalDeficit.coerceAtLeast(0)
         val avgSleep = recent7Days.map { it.sleepDurationMin }.average().roundToInt()
 
-        // Średnia pora pobudki z ostatnich 7 dni
         val avgWakeMin = recent7Days.map { it.wakeTimeMin }.average().roundToInt().coerceIn(300, 600)
-        // Ile dodatkowego snu warto dziś dołożyć (bez nierealistycznego spania o 19:00)
         val recoveryBonusMin = (debtMin * 0.45).roundToInt().coerceIn(0, 60)
-        val desiredSleepTonight = goalMinutes + recoveryBonusMin + 15 // +15 min na zaśnięcie
+        val desiredSleepTonight = goalMinutes + recoveryBonusMin + 15
 
         val rawBedtimeMin = (avgWakeMin - desiredSleepTonight + 24 * 60) % (24 * 60)
-        // Zaokrąglamy do 5 minut
         val roundedBedtimeMin = ((rawBedtimeMin + 2) / 5) * 5 % (24 * 60)
         val suggestedBedtime = LocalTime.of(roundedBedtimeMin / 60, roundedBedtimeMin % 60)
+        val bedtimeStr = formatTime(suggestedBedtime)
 
         val explanation = when {
-            debtMin >= 90 -> "Masz ok. ${formatDurationPl(debtMin)} długu sennego z ostatniego tygodnia. " +
-                "Położenie się około ${formatTime(suggestedBedtime)} pomoże bezpiecznie nadrobić zaległości."
-            debtMin >= 30 -> "Niewielki dług senny (${formatDurationPl(debtMin)} w 7 dni). " +
-                "Zacznij wyciszać się ok. ${formatTime(suggestedBedtime)}."
-            else -> "Brak długu sennego! Utrzymaj stałą porę snu około ${formatTime(suggestedBedtime)}."
+            debtMin >= 90 -> text.sleepDebtHigh(formatDuration(debtMin), bedtimeStr)
+            debtMin >= 30 -> text.sleepDebtMild(formatDuration(debtMin), bedtimeStr)
+            else -> text.sleepDebtNone(bedtimeStr)
         }
 
         return SleepDebtInfo(
@@ -204,12 +172,12 @@ class ReadinessEngine @Inject constructor() {
             avgSleepMin7d = avgSleep,
             goalMinutes = goalMinutes,
             suggestedBedtime = suggestedBedtime,
-            explanationPl = explanation
+            explanation = explanation
         )
     }
 
     companion object {
-        fun formatDurationPl(minutes: Int): String {
+        fun formatDuration(minutes: Int): String {
             val h = minutes / 60
             val m = minutes % 60
             return when {

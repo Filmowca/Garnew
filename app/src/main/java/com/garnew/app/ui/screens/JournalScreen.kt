@@ -43,9 +43,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.garnew.app.R
 import com.garnew.app.domain.model.TagCategory
+import com.garnew.app.domain.text.CanonicalTags
 import com.garnew.app.ui.components.GarnewCard
 import com.garnew.app.ui.components.StatusPill
 import com.garnew.app.ui.theme.GarnewThemeExtras
@@ -57,6 +60,7 @@ fun JournalScreen(
     state: GarnewUiState,
     onSaveCheckIn: (habits: List<String>, symptoms: List<String>, note: String, isSickDay: Boolean) -> Unit,
     onAddCustomTag: (label: String, category: TagCategory) -> Unit,
+    onDialogOpenChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val sem = GarnewThemeExtras.semantic
@@ -68,15 +72,23 @@ fun JournalScreen(
         state.customTags.filter { it.category == TagCategory.SYMPTOM && !it.isHidden }
     }
 
-    var selectedHabits by remember { mutableStateOf(state.todayJournal?.habits.orEmpty().toSet()) }
-    var selectedSymptoms by remember { mutableStateOf(state.todayJournal?.symptoms.orEmpty().toSet()) }
+    var selectedHabitKeys by remember {
+        mutableStateOf(state.todayJournal?.habits.orEmpty().map(CanonicalTags::canonicalize).toSet())
+    }
+    var selectedSymptomKeys by remember {
+        mutableStateOf(state.todayJournal?.symptoms.orEmpty().map(CanonicalTags::canonicalize).toSet())
+    }
     var note by remember { mutableStateOf(state.todayJournal?.note.orEmpty()) }
     var showAddTagDialog by remember { mutableStateOf(false) }
 
+    LaunchedEffect(showAddTagDialog) {
+        onDialogOpenChange(showAddTagDialog)
+    }
+
     LaunchedEffect(state.todayJournal?.updatedAtEpochMs) {
         state.todayJournal?.let { j ->
-            selectedHabits = j.habits.toSet()
-            selectedSymptoms = j.symptoms.toSet()
+            selectedHabitKeys = j.habits.map(CanonicalTags::canonicalize).toSet()
+            selectedSymptomKeys = j.symptoms.map(CanonicalTags::canonicalize).toSet()
             note = j.note
         }
     }
@@ -86,7 +98,6 @@ fun JournalScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Karta 1: Check-in w 5 sekund
         item {
             GarnewCard {
                 Row(
@@ -96,12 +107,12 @@ fun JournalScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Check-in w 5 sekund",
+                            text = stringResource(R.string.journal_checkin_title),
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Kliknij tagi z dzisiejszego dnia — jutro rano sprawdzimy ich wpływ na sen i HRV.",
+                            text = stringResource(R.string.journal_checkin_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -109,13 +120,13 @@ fun JournalScreen(
                     TextButton(onClick = { showAddTagDialog = true }) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Własny")
+                        Text(stringResource(R.string.journal_btn_custom))
                     }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
-                    text = "Nawyki",
+                    text = stringResource(R.string.tag_category_habit),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -125,15 +136,12 @@ fun JournalScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     habitTags.forEach { tag ->
-                        val isSelected = tag.label in selectedHabits
+                        val key = if (tag.isDefault) tag.id else tag.label
+                        val isSelected = key in selectedHabitKeys
                         FilterChip(
                             selected = isSelected,
                             onClick = {
-                                selectedHabits = if (isSelected) {
-                                    selectedHabits - tag.label
-                                } else {
-                                    selectedHabits + tag.label
-                                }
+                                selectedHabitKeys = if (isSelected) selectedHabitKeys - key else selectedHabitKeys + key
                             },
                             leadingIcon = if (isSelected) {
                                 { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
@@ -146,7 +154,7 @@ fun JournalScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
-                    text = "Samopoczucie i objawy",
+                    text = stringResource(R.string.tag_category_symptom),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.tertiary
                 )
@@ -156,15 +164,12 @@ fun JournalScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     symptomTags.forEach { tag ->
-                        val isSelected = tag.label in selectedSymptoms
+                        val key = if (tag.isDefault) tag.id else tag.label
+                        val isSelected = key in selectedSymptomKeys
                         FilterChip(
                             selected = isSelected,
                             onClick = {
-                                selectedSymptoms = if (isSelected) {
-                                    selectedSymptoms - tag.label
-                                } else {
-                                    selectedSymptoms + tag.label
-                                }
+                                selectedSymptomKeys = if (isSelected) selectedSymptomKeys - key else selectedSymptomKeys + key
                             },
                             leadingIcon = if (isSelected) {
                                 { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
@@ -179,8 +184,8 @@ fun JournalScreen(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Krótka notatka (opcjonalnie)") },
-                    placeholder = { Text("Np. późny lot, cięższy dzień w pracy...") },
+                    label = { Text(stringResource(R.string.journal_note_label)) },
+                    placeholder = { Text(stringResource(R.string.journal_note_placeholder)) },
                     shape = RoundedCornerShape(16.dp),
                     minLines = 2,
                     maxLines = 3,
@@ -190,14 +195,11 @@ fun JournalScreen(
                 Spacer(modifier = Modifier.height(14.dp))
                 Button(
                     onClick = {
-                        val isSick = state.preferences.isRecoveryModeActive || selectedSymptoms.any {
-                            it.contains("infekc", ignoreCase = true) ||
-                                it.contains("gorączk", ignoreCase = true) ||
-                                it.contains("gardł", ignoreCase = true)
-                        }
+                        val isSick = state.preferences.isRecoveryModeActive ||
+                            selectedSymptomKeys.any(CanonicalTags::looksLikeInfection)
                         onSaveCheckIn(
-                            selectedHabits.toList(),
-                            selectedSymptoms.toList(),
+                            selectedHabitKeys.toList(),
+                            selectedSymptomKeys.toList(),
                             note,
                             isSick
                         )
@@ -205,12 +207,11 @@ fun JournalScreen(
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Zapisz dzisiejszy wpis")
+                    Text(stringResource(R.string.journal_btn_save))
                 }
             }
         }
 
-        // Karta 2: Wczesne sygnały objawów (jeśli wykryto powtarzalny wzorzec)
         if (state.habitAnalysis.earlySymptomSignals.isNotEmpty()) {
             item {
                 GarnewCard(containerColor = sem.cautionContainer.copy(alpha = 0.72f)) {
@@ -222,7 +223,7 @@ fun JournalScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Twoje wczesne sygnały organizmu",
+                            text = stringResource(R.string.journal_early_signals_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = sem.onCautionContainer
                         )
@@ -238,13 +239,13 @@ fun JournalScreen(
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Text(
-                                    text = "Przed objawem: ${signal.symptomLabel}",
+                                    text = stringResource(R.string.journal_early_before_format, signal.symptomLabel),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = signal.observationPl,
+                                    text = signal.observation,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -255,7 +256,6 @@ fun JournalScreen(
             }
         }
 
-        // Karta 3: Sekcja "Co na Ciebie działa" — odkryte korelacje
         item {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -268,7 +268,7 @@ fun JournalScreen(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Co na Ciebie działa",
+                    text = stringResource(R.string.journal_what_works_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -279,12 +279,12 @@ fun JournalScreen(
             item {
                 GarnewCard {
                     Text(
-                        text = "Zbieramy Twoje pierwsze wzorce",
+                        text = stringResource(R.string.journal_collecting_title),
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Zaloguj dowolny nawyk przez minimum 4 dni, a Garnew porówna Twoje nocne HRV, RHR, sen głęboki i Gotowość następnego poranka.",
+                        text = stringResource(R.string.journal_collecting_sub),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -322,14 +322,22 @@ fun JournalScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Próba: ${corr.daysWithTag} dni z tagiem vs ${corr.daysWithoutTag} bez",
+                                    text = stringResource(
+                                        R.string.journal_sample_format,
+                                        corr.daysWithTag,
+                                        corr.daysWithoutTag
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                         StatusPill(
-                            text = if (corr.isPositive) "Pomaga" else "Obciąża",
+                            text = if (corr.isPositive) {
+                                stringResource(R.string.journal_helps)
+                            } else {
+                                stringResource(R.string.journal_strains)
+                            },
                             containerColor = pillBg,
                             contentColor = pillFg
                         )
@@ -338,12 +346,12 @@ fun JournalScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatusPill(
-                            text = corr.primaryImpactLabelPl,
+                            text = corr.primaryImpactLabel,
                             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
                             contentColor = accent
                         )
                         StatusPill(
-                            text = corr.secondaryImpactLabelPl,
+                            text = corr.secondaryImpactLabel,
                             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
                             contentColor = MaterialTheme.colorScheme.onSurface
                         )
@@ -351,7 +359,7 @@ fun JournalScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = corr.summaryPl,
+                        text = corr.summary,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -359,7 +367,6 @@ fun JournalScreen(
             }
         }
 
-        // Karta 4: Tagi w trakcie zbierania danych (pasek postępu X/4)
         if (state.habitAnalysis.pendingHabits.isNotEmpty()) {
             item {
                 GarnewCard {
@@ -371,7 +378,7 @@ fun JournalScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "W trakcie zbierania danych",
+                            text = stringResource(R.string.journal_pending_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -394,7 +401,11 @@ fun JournalScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Zebrałeś ${pending.daysLogged}/${pending.requiredDays} dni, żeby poznać wpływ",
+                                    text = stringResource(
+                                        R.string.journal_pending_progress_format,
+                                        pending.daysLogged,
+                                        pending.requiredDays
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -437,14 +448,14 @@ fun AddCustomTagDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nowy własny tag") },
+        title = { Text(stringResource(R.string.dialog_new_tag_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it },
-                    label = { Text("Nazwa tagu") },
-                    placeholder = { Text("Np. Sauna, Melatonina, Bieg poranny") },
+                    label = { Text(stringResource(R.string.dialog_new_tag_label)) },
+                    placeholder = { Text(stringResource(R.string.dialog_new_tag_placeholder)) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -453,13 +464,13 @@ fun AddCustomTagDialog(
                     FilterChip(
                         selected = selectedCategory == TagCategory.HABIT,
                         onClick = { selectedCategory = TagCategory.HABIT },
-                        label = { Text("Nawyk") },
+                        label = { Text(stringResource(R.string.dialog_tag_habit)) },
                         shape = CircleShape
                     )
                     FilterChip(
                         selected = selectedCategory == TagCategory.SYMPTOM,
                         onClick = { selectedCategory = TagCategory.SYMPTOM },
-                        label = { Text("Objaw") },
+                        label = { Text(stringResource(R.string.dialog_tag_symptom)) },
                         shape = CircleShape
                     )
                 }
@@ -471,12 +482,12 @@ fun AddCustomTagDialog(
                 enabled = label.trim().length >= 2,
                 shape = CircleShape
             ) {
-                Text("Dodaj")
+                Text(stringResource(R.string.add))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Anuluj")
+                Text(stringResource(R.string.cancel))
             }
         }
     )

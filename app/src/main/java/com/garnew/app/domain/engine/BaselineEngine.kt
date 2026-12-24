@@ -4,8 +4,9 @@ import com.garnew.app.domain.model.BaselineMetric
 import com.garnew.app.domain.model.BaselineSnapshot
 import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.MetricStatus
+import com.garnew.app.domain.text.DefaultEnglishTextProvider
+import com.garnew.app.domain.text.GarnewTextProvider
 import java.time.LocalDate
-import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
@@ -14,19 +15,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * Silnik Osobistej Normy (BaselineEngine).
- *
- * Dla każdej kluczowej metryki wylicza kroczącą 30-dniową średnią, odchylenie standardowe (SD)
- * oraz aktualny Z-score:
- *
- *   Z = (wartość_dzisiejsza - średnia_30d) / max(SD_30d, minFloorSd)
- *
- * Kluczowa zasada bezpieczeństwa bazy:
- * Dni oznaczone jako Choroba (isSickDay = true) oraz dzień dzisiejszy są WYKLUCZANE z obliczenia
- * kroczącej normy, aby infekcja nie zaniżała zdrowej bazy użytkownika.
+ * Rolling 30-day Personal Baseline Engine.
+ * Computes rolling mean, sample SD, and Z-score for each core metric while
+ * excluding sick days (`isSickDay = true`) and today so illness does not distort the baseline.
  */
 @Singleton
-class BaselineEngine @Inject constructor() {
+class BaselineEngine @Inject constructor(
+    private val text: GarnewTextProvider = DefaultEnglishTextProvider()
+) {
 
     fun compute(
         metrics: List<DailyMetric>,
@@ -41,22 +37,18 @@ class BaselineEngine @Inject constructor() {
             sorted.last()
         }
 
-        // Okno referencyjne: do 30 poprzednich dni kalendarzowych z wykluczeniem dni choroby
         val windowStart = todayMetric.date.minusDays(30)
         val cleanHistory = sorted.filter { m ->
             m.date.isBefore(todayMetric.date) &&
                 !m.date.isBefore(windowStart) &&
                 m.date !in sickDates
         }.ifEmpty {
-            // Fallback jeśli użytkownik dopiero zaczął korzystać z aplikacji
             sorted.filter { it.date !in sickDates }.ifEmpty { sorted }
         }
 
         return BaselineSnapshot(
             hrv = buildMetric(
                 key = "hrv",
-                labelPl = "Zmienność rytmu serca (HRV)",
-                unit = "ms",
                 current = todayMetric.hrv,
                 values = cleanHistory.map { it.hrv },
                 minFloorSd = 3.5,
@@ -65,8 +57,6 @@ class BaselineEngine @Inject constructor() {
             ),
             rhr = buildMetric(
                 key = "rhr",
-                labelPl = "Tętno spoczynkowe (RHR)",
-                unit = "bpm",
                 current = todayMetric.rhr.toDouble(),
                 values = cleanHistory.map { it.rhr.toDouble() },
                 minFloorSd = 1.8,
@@ -75,8 +65,6 @@ class BaselineEngine @Inject constructor() {
             ),
             respirationRate = buildMetric(
                 key = "respiration",
-                labelPl = "Częstość oddechów",
-                unit = "odd./min",
                 current = todayMetric.respirationRate,
                 values = cleanHistory.map { it.respirationRate },
                 minFloorSd = 0.45,
@@ -85,8 +73,6 @@ class BaselineEngine @Inject constructor() {
             ),
             sleepDuration = buildMetric(
                 key = "sleep",
-                labelPl = "Długość snu",
-                unit = "min",
                 current = todayMetric.sleepDurationMin.toDouble(),
                 values = cleanHistory.map { it.sleepDurationMin.toDouble() },
                 minFloorSd = 25.0,
@@ -95,8 +81,6 @@ class BaselineEngine @Inject constructor() {
             ),
             nightStress = buildMetric(
                 key = "nightStress",
-                labelPl = "Stres w nocy",
-                unit = "pkt",
                 current = todayMetric.nightStress.toDouble(),
                 values = cleanHistory.map { it.nightStress.toDouble() },
                 minFloorSd = 3.0,
@@ -105,8 +89,6 @@ class BaselineEngine @Inject constructor() {
             ),
             spo2 = buildMetric(
                 key = "spo2",
-                labelPl = "Saturacja (SpO2)",
-                unit = "%",
                 current = todayMetric.spo2,
                 values = cleanHistory.map { it.spo2 },
                 minFloorSd = 0.55,
@@ -115,8 +97,6 @@ class BaselineEngine @Inject constructor() {
             ),
             steps = buildMetric(
                 key = "steps",
-                labelPl = "Kroki dzienne",
-                unit = "kroków",
                 current = todayMetric.steps.toDouble(),
                 values = cleanHistory.map { it.steps.toDouble() },
                 minFloorSd = 1200.0,
@@ -128,8 +108,6 @@ class BaselineEngine @Inject constructor() {
 
     private fun buildMetric(
         key: String,
-        labelPl: String,
-        unit: String,
         current: Double,
         values: List<Double>,
         minFloorSd: Double,
@@ -152,12 +130,13 @@ class BaselineEngine @Inject constructor() {
             else -> MetricStatus.NORMAL
         }
 
+        val unit = text.metricUnit(key)
         val diff = current - mean
-        val formattedDelta = formatDelta(diff, mean, unit, formatAsPercent)
+        val formattedDelta = formatDelta(key, diff, mean, unit, formatAsPercent)
 
         return BaselineMetric(
             key = key,
-            labelPl = labelPl,
+            label = text.metricLabel(key),
             unit = unit,
             currentValue = current,
             mean30d = mean,
@@ -173,6 +152,7 @@ class BaselineEngine @Inject constructor() {
     }
 
     private fun formatDelta(
+        key: String,
         diff: Double,
         mean: Double,
         unit: String,
@@ -181,20 +161,20 @@ class BaselineEngine @Inject constructor() {
         val sign = if (diff >= 0) "+" else ""
         if (formatAsPercent && abs(mean) > 0.001) {
             val pct = ((diff / mean) * 100.0).roundToInt()
-            return if (pct == 0) "w normie" else "$sign$pct%"
+            return if (pct == 0) text.statusInNorm() else "$sign$pct%"
         }
-        return when (unit) {
-            "bpm", "pkt", "kroków" -> {
+        return when (key) {
+            "rhr", "nightStress", "steps" -> {
                 val rounded = diff.roundToInt()
-                if (rounded == 0) "w normie" else "$sign$rounded $unit"
+                if (rounded == 0) text.statusInNorm() else "$sign$rounded $unit"
             }
-            "min" -> {
+            "sleep" -> {
                 val rounded = diff.roundToInt()
-                if (abs(rounded) < 5) "w normie" else "$sign$rounded min"
+                if (abs(rounded) < 5) text.statusInNorm() else "$sign$rounded $unit"
             }
             else -> {
-                val formatted = String.format(Locale("pl", "PL"), "%.1f", diff)
-                if (abs(diff) < 0.05) "w normie" else "$sign$formatted $unit"
+                val formatted = String.format(text.currentLocale(), "%.1f", diff)
+                if (abs(diff) < 0.05) text.statusInNorm() else "$sign$formatted $unit"
             }
         }
     }

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Unit Tests & Debug Builds (GitHub + Galaxy)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle & cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests (GitHub Debug)
+        run: ./gradlew testGithubDebugUnitTest
+
+      - name: Build GitHub Debug APK
+        run: ./gradlew assembleGithubDebug
+
+      - name: Build Galaxy Debug APK
+        run: ./gradlew assembleGalaxyDebug
+
+      - name: Verify Galaxy manifest excludes REQUEST_INSTALL_PACKAGES
+        run: |
+          MERGED="app/build/intermediates/merged_manifests/galaxyDebug/processGalaxyDebugManifest/AndroidManifest.xml"
+          if grep -q "REQUEST_INSTALL_PACKAGES" "$MERGED"; then
+            echo "ERROR: galaxyDebug merged manifest must not contain REQUEST_INSTALL_PACKAGES!"
+            exit 1
+          fi
+          echo "OK: galaxyDebug merged manifest is clean."
+
+      - name: Prepare garnew-github-debug.apk
+        run: cp app/build/outputs/apk/github/debug/app-github-debug.apk garnew-github-debug.apk
+
+      - name: Upload garnew-github-debug.apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: garnew-github-debug-apk
+          path: garnew-github-debug.apk
+          retention-days: 30

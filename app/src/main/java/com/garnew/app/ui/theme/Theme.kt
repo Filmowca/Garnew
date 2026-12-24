@@ -3,67 +3,13 @@ package com.garnew.app.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
-
-private val WarmLightColorScheme = lightColorScheme(
-    primary = WarmPrimaryLight,
-    onPrimary = WarmOnPrimaryLight,
-    primaryContainer = WarmPrimaryContainerLight,
-    onPrimaryContainer = WarmOnPrimaryContainerLight,
-    secondary = WarmSecondaryLight,
-    onSecondary = WarmOnSecondaryLight,
-    secondaryContainer = WarmSecondaryContainerLight,
-    onSecondaryContainer = WarmOnSecondaryContainerLight,
-    tertiary = WarmTertiaryLight,
-    onTertiary = WarmOnTertiaryLight,
-    tertiaryContainer = WarmTertiaryContainerLight,
-    onTertiaryContainer = WarmOnTertiaryContainerLight,
-    background = WarmBackgroundLight,
-    onBackground = WarmOnBackgroundLight,
-    surface = WarmSurfaceLight,
-    onSurface = WarmOnSurfaceLight,
-    surfaceVariant = WarmSurfaceVariantLight,
-    onSurfaceVariant = WarmOnSurfaceVariantLight,
-    surfaceContainerLowest = WarmSurfaceContainerLowestLight,
-    surfaceContainerLow = WarmSurfaceContainerLowLight,
-    surfaceContainer = WarmSurfaceContainerLight,
-    surfaceContainerHigh = WarmSurfaceContainerHighLight,
-    outline = WarmOutlineLight,
-    outlineVariant = WarmOutlineVariantLight,
-)
-
-private val WarmDarkColorScheme = darkColorScheme(
-    primary = WarmPrimaryDark,
-    onPrimary = WarmOnPrimaryDark,
-    primaryContainer = WarmPrimaryContainerDark,
-    onPrimaryContainer = WarmOnPrimaryContainerDark,
-    secondary = WarmSecondaryDark,
-    onSecondary = WarmOnSecondaryDark,
-    secondaryContainer = WarmSecondaryContainerDark,
-    onSecondaryContainer = WarmOnSecondaryContainerDark,
-    tertiary = WarmTertiaryDark,
-    onTertiary = WarmOnTertiaryDark,
-    tertiaryContainer = WarmTertiaryContainerDark,
-    onTertiaryContainer = WarmOnTertiaryContainerDark,
-    background = WarmBackgroundDark,
-    onBackground = WarmOnBackgroundDark,
-    surface = WarmSurfaceDark,
-    onSurface = WarmOnSurfaceDark,
-    surfaceVariant = WarmSurfaceVariantDark,
-    onSurfaceVariant = WarmOnSurfaceVariantDark,
-    surfaceContainerLowest = WarmSurfaceContainerLowestDark,
-    surfaceContainerLow = WarmSurfaceContainerLowDark,
-    surfaceContainer = WarmSurfaceContainerDark,
-    surfaceContainerHigh = WarmSurfaceContainerHighDark,
-    outline = WarmOutlineDark,
-    outlineVariant = WarmOutlineVariantDark,
-)
+import com.garnew.app.domain.model.ColorPaletteId
+import com.garnew.app.domain.model.ThemeMode
 
 object GarnewThemeExtras {
     val semantic: GarnewSemanticColors
@@ -73,24 +19,47 @@ object GarnewThemeExtras {
 
 @Composable
 fun GarnewTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    colorPalette: ColorPaletteId = ColorPaletteId.DYNAMIC,
+    amoledTrueBlack: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> WarmDarkColorScheme
-        else -> WarmLightColorScheme
+    val systemDark = isSystemInDarkTheme()
+    val useDark = when (themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
     }
 
-    val semanticColors = if (darkTheme) DarkSemanticColors else LightSemanticColors
+    val context = LocalContext.current
+    val baseScheme = when (colorPalette) {
+        ColorPaletteId.DYNAMIC -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (useDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            } else {
+                if (useDark) SageDarkScheme else SageLightScheme
+            }
+        }
+        ColorPaletteId.SAGE -> if (useDark) SageDarkScheme else SageLightScheme
+        ColorPaletteId.LAVENDER -> if (useDark) LavenderDarkScheme else LavenderLightScheme
+        ColorPaletteId.PEACH -> if (useDark) PeachDarkScheme else PeachLightScheme
+        ColorPaletteId.SKY -> if (useDark) SkyDarkScheme else SkyLightScheme
+        ColorPaletteId.SAND -> if (useDark) SandDarkScheme else SandLightScheme
+        ColorPaletteId.BLUSH -> if (useDark) BlushDarkScheme else BlushLightScheme
+        ColorPaletteId.MONOCHROME -> if (useDark) MonochromeDarkScheme else MonochromeLightScheme
+    }
+
+    val finalScheme = if (useDark && amoledTrueBlack) {
+        baseScheme.withAmoledTrueBlack()
+    } else {
+        baseScheme
+    }
+
+    val semanticColors = if (useDark) DarkSemanticColors else LightSemanticColors
 
     CompositionLocalProvider(LocalGarnewSemanticColors provides semanticColors) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = finalScheme,
             typography = GarnewTypography,
             content = content
         )

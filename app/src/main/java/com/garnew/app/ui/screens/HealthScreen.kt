@@ -40,11 +40,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.garnew.app.domain.engine.FitnessAgeEngine
+import com.garnew.app.R
 import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.TagCategory
+import com.garnew.app.domain.text.CanonicalTags
 import com.garnew.app.ui.components.GarnewCard
 import com.garnew.app.ui.components.PersonalNormBar
 import com.garnew.app.ui.components.StatusPill
@@ -65,33 +67,30 @@ fun HealthScreen(
     modifier: Modifier = Modifier
 ) {
     val sem = GarnewThemeExtras.semantic
+    val locale = Locale.getDefault()
     val fitnessAge = state.fitnessAge
     val radar = state.radar
     val symptomTags = remember(state.customTags) {
-        state.customTags.filter { it.category == TagCategory.SYMPTOM && !it.isHidden }.map { it.label }
-            .ifEmpty {
-                listOf(
-                    "Ból gardła", "Katar / infekcja", "Gorączka", "Alergia",
-                    "Stres / Przemęczenie", "Alkohol / Kac", "Ból mięśni", "Ból głowy"
-                )
-            }
+        state.customTags.filter { it.category == TagCategory.SYMPTOM && !it.isHidden }
     }
 
-    var selectedSymptoms by remember(state.todayJournal) {
-        mutableStateOf(state.todayJournal?.symptoms.orEmpty().toSet())
+    var selectedSymptomKeys by remember(state.todayJournal) {
+        mutableStateOf(
+            state.todayJournal?.symptoms.orEmpty().map(CanonicalTags::canonicalize).toSet()
+        )
     }
-    val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale("pl", "PL"))
+    val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", locale)
+    val manualRecoveryNote = stringResource(R.string.radar_note_manual_recovery)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // SEKCJA 1: Wiek Sprawnościowy i Tempo Starzenia
         if (fitnessAge != null) {
             item {
-                val ageTxt = String.format(Locale("pl", "PL"), "%.1f", fitnessAge.fitnessAge)
-                val chronoTxt = String.format(Locale("pl", "PL"), "%.1f", fitnessAge.chronologicalAge)
+                val ageTxt = String.format(locale, "%.1f", fitnessAge.fitnessAge)
+                val chronoTxt = String.format(locale, "%.1f", fitnessAge.chronologicalAge)
                 val isYounger = fitnessAge.deltaYears <= 0.0
 
                 GarnewCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)) {
@@ -101,12 +100,12 @@ fun HealthScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Wiek Sprawnościowy",
+                            text = stringResource(R.string.fitness_age_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         StatusPill(
-                            text = fitnessAge.agingPaceLabelPl,
+                            text = fitnessAge.agingPaceLabel,
                             containerColor = if (fitnessAge.agingPace <= 1.0) sem.goodContainer else sem.cautionContainer,
                             contentColor = if (fitnessAge.agingPace <= 1.0) sem.onGoodContainer else sem.onCautionContainer
                         )
@@ -119,21 +118,27 @@ fun HealthScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "$ageTxt lat",
+                            text = stringResource(R.string.fitness_age_years_format, ageTxt),
                             style = MaterialTheme.typography.displayLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Column(modifier = Modifier.padding(bottom = 8.dp)) {
                             Text(
-                                text = "Wiek metrykalny: $chronoTxt lat",
+                                text = stringResource(R.string.fitness_age_chrono_format, chronoTxt),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 text = if (isYounger) {
-                                    "Młodszy o ${String.format(Locale("pl", "PL"), "%.1f", -fitnessAge.deltaYears)} roku"
+                                    stringResource(
+                                        R.string.fitness_age_younger_format,
+                                        String.format(locale, "%.1f", -fitnessAge.deltaYears)
+                                    )
                                 } else {
-                                    "Wyższy o +${String.format(Locale("pl", "PL"), "%.1f", fitnessAge.deltaYears)} roku"
+                                    stringResource(
+                                        R.string.fitness_age_older_format,
+                                        String.format(locale, "%.1f", fitnessAge.deltaYears)
+                                    )
                                 },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (isYounger) sem.good else sem.caution
@@ -143,18 +148,17 @@ fun HealthScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Obliczane lokalnie z ostatnich 30 dni (z pominięciem dni choroby) na bazie 5 filarów zdrowia.",
+                        text = stringResource(R.string.fitness_age_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            // 5 filarów Wieku Sprawnościowego
             item {
                 GarnewCard {
                     Text(
-                        text = "5 filarów Twojej formy",
+                        text = stringResource(R.string.fitness_age_pillars_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -171,18 +175,18 @@ fun HealthScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = pillar.namePl,
+                                        text = pillar.name,
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = pillar.currentSummaryPl,
+                                        text = pillar.currentSummary,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 StatusPill(
-                                    text = FitnessAgeEngine.formatYearsDeltaPl(pillar.ageImpactYears),
+                                    text = pillar.formattedImpact,
                                     containerColor = if (good) sem.goodContainer else sem.cautionContainer,
                                     contentColor = if (good) sem.onGoodContainer else sem.onCautionContainer
                                 )
@@ -199,7 +203,7 @@ fun HealthScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = pillar.targetSummaryPl,
+                                text = pillar.targetSummary,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -214,7 +218,6 @@ fun HealthScreen(
                 }
             }
 
-            // Sekcja "Co teraz da Ci najwięcej?"
             if (fitnessAge.topLevers.isNotEmpty()) {
                 item {
                     GarnewCard(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.48f)) {
@@ -226,7 +229,7 @@ fun HealthScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Co teraz da Ci najwięcej?",
+                                text = stringResource(R.string.fitness_age_top_levers_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -240,13 +243,13 @@ fun HealthScreen(
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Text(
-                                        text = "${idx + 1}. ${lever.namePl} (${FitnessAgeEngine.formatYearsDeltaPl(lever.ageImpactYears)})",
+                                        text = "${idx + 1}. ${lever.name} (${lever.formattedImpact})",
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = lever.tipPl,
+                                        text = lever.tip,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -261,7 +264,6 @@ fun HealthScreen(
             }
         }
 
-        // SEKCJA 2: Radar Zdrowia i Tryb Regeneracji (Choroby)
         if (radar != null) {
             item {
                 val activeLevel = if (radar.isRecoveryModeActive) HealthRadarLevel.ALERT else radar.level
@@ -279,7 +281,7 @@ fun HealthScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Radar Zdrowia • ${radar.level.titlePl}",
+                                text = stringResource(R.string.today_radar_alert_title, radar.levelTitle),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = radarContentColor(activeLevel)
                             )
@@ -289,13 +291,12 @@ fun HealthScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = radar.summaryPl,
+                        text = radar.summary,
                         style = MaterialTheme.typography.bodyMedium,
                         color = radarContentColor(activeLevel).copy(alpha = 0.92f)
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
-                    // Przełącznik Trybu Regeneracji (Choroby)
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
@@ -319,12 +320,12 @@ fun HealthScreen(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
                                     Text(
-                                        text = "Tryb Regeneracji (Choroby)",
+                                        text = stringResource(R.string.health_recovery_toggle_title),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Zawiesza cele kroków i chroni Twoją bazę 30d",
+                                        text = stringResource(R.string.health_recovery_toggle_sub),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -335,15 +336,14 @@ fun HealthScreen(
                                 onCheckedChange = { enable ->
                                     onToggleRecoveryMode(
                                         enable,
-                                        selectedSymptoms.toList(),
-                                        if (enable) "Włączono ręcznie w Radarze Zdrowia" else ""
+                                        selectedSymptomKeys.toList(),
+                                        if (enable) manualRecoveryNote else ""
                                     )
                                 }
                             )
                         }
                     }
 
-                    // Wskazówki regeneracyjne + zastrzeżenie niemedyczne, gdy Tryb Regeneracji aktywny
                     if (radar.isRecoveryModeActive) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Surface(
@@ -352,12 +352,12 @@ fun HealthScreen(
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Text(
-                                    text = "Spokojny plan regeneracji (przypomnienie za 48h)",
+                                    text = stringResource(R.string.health_recovery_plan_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                radar.recoveryTipsPl.forEach { tip ->
+                                radar.recoveryTips.forEach { tip ->
                                     Text(
                                         text = "• $tip",
                                         style = MaterialTheme.typography.bodySmall,
@@ -377,7 +377,7 @@ fun HealthScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = radar.medicalDisclaimerPl,
+                                        text = radar.medicalDisclaimer,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -388,17 +388,16 @@ fun HealthScreen(
                 }
             }
 
-            // Szybki wybór objawów na dziś
             item {
                 GarnewCard {
                     Text(
-                        text = "Jak się dziś czujesz?",
+                        text = stringResource(R.string.health_how_feel_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Zaznacz objawy — pomoże to Garnew rozpoznać wczesne sygnały w przyszłości.",
+                        text = stringResource(R.string.health_how_feel_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -407,59 +406,53 @@ fun HealthScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        symptomTags.forEach { symptom ->
-                            val isSelected = symptom in selectedSymptoms
+                        symptomTags.forEach { tag ->
+                            val key = if (tag.isDefault) tag.id else tag.label
+                            val isSelected = key in selectedSymptomKeys
                             FilterChip(
                                 selected = isSelected,
                                 onClick = {
-                                    selectedSymptoms = if (isSelected) {
-                                        selectedSymptoms - symptom
+                                    selectedSymptomKeys = if (isSelected) {
+                                        selectedSymptomKeys - key
                                     } else {
-                                        selectedSymptoms + symptom
+                                        selectedSymptomKeys + key
                                     }
                                 },
-                                label = { Text(symptom) },
+                                label = { Text(tag.label) },
                                 shape = CircleShape
                             )
                         }
                     }
-                    if (selectedSymptoms.isNotEmpty()) {
+                    if (selectedSymptomKeys.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(12.dp))
-                        val looksLikeInfection = selectedSymptoms.any {
-                            it.contains("infekc", ignoreCase = true) ||
-                                it.contains("gardł", ignoreCase = true) ||
-                                it.contains("gorączk", ignoreCase = true)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
-                                onClick = {
-                                    onQuickLogSymptoms(selectedSymptoms.toList(), looksLikeInfection)
-                                },
-                                shape = CircleShape,
-                                colors = if (looksLikeInfection) {
-                                    ButtonDefaults.buttonColors(containerColor = radarAccentColor(HealthRadarLevel.ALERT))
-                                } else {
-                                    ButtonDefaults.buttonColors()
-                                }
-                            ) {
-                                Text(
-                                    if (looksLikeInfection && !radar.isRecoveryModeActive) {
-                                        "Zapisz i włącz Tryb Regeneracji"
-                                    } else {
-                                        "Zapisz objawy na dziś"
-                                    }
-                                )
+                        val looksLikeInfection = selectedSymptomKeys.any(CanonicalTags::looksLikeInfection)
+                        Button(
+                            onClick = {
+                                onQuickLogSymptoms(selectedSymptomKeys.toList(), looksLikeInfection)
+                            },
+                            shape = CircleShape,
+                            colors = if (looksLikeInfection) {
+                                ButtonDefaults.buttonColors(containerColor = radarAccentColor(HealthRadarLevel.ALERT))
+                            } else {
+                                ButtonDefaults.buttonColors()
                             }
+                        ) {
+                            Text(
+                                if (looksLikeInfection && !radar.isRecoveryModeActive) {
+                                    stringResource(R.string.health_btn_save_recovery)
+                                } else {
+                                    stringResource(R.string.health_btn_save_symptoms)
+                                }
+                            )
                         }
                     }
                 }
             }
 
-            // 5 parametrów nocnych względem osobistej normy użytkownika
             item {
                 GarnewCard {
                     Text(
-                        text = "Parametry nocne względem Twojej normy (30 dni)",
+                        text = stringResource(R.string.health_overnight_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -467,7 +460,7 @@ fun HealthScreen(
                     radar.checks.forEachIndexed { idx, check ->
                         PersonalNormBar(
                             metric = check.metric,
-                            explanationPl = check.humanNotePl,
+                            explanation = check.humanNote,
                             isFlagged = check.isFlagged,
                             isSevere = check.isSevere
                         )
@@ -482,9 +475,9 @@ fun HealthScreen(
             }
         }
 
-        // Historia ostatnich epizodów regeneracji / infekcji
         if (state.illnessEpisodes.isNotEmpty()) {
             item {
+                val ongoingSuffix = stringResource(R.string.health_episode_ongoing)
                 GarnewCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -494,7 +487,7 @@ fun HealthScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Historia epizodów",
+                            text = stringResource(R.string.health_history_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -507,7 +500,7 @@ fun HealthScreen(
                                 append(" – ")
                                 append(ep.endDate.format(dateFmt))
                             } else if (ep.isActive) {
-                                append(" – trwa")
+                                append(ongoingSuffix)
                             }
                         }
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -523,7 +516,11 @@ fun HealthScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 StatusPill(
-                                    text = if (ep.isActive) "Aktywny" else "Zakończony",
+                                    text = if (ep.isActive) {
+                                        stringResource(R.string.health_episode_active)
+                                    } else {
+                                        stringResource(R.string.health_episode_closed)
+                                    },
                                     containerColor = if (ep.isActive) sem.alertContainer else sem.goodContainer,
                                     contentColor = if (ep.isActive) sem.onAlertContainer else sem.onGoodContainer
                                 )

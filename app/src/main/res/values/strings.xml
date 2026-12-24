@@ -1,6 +1,543 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Garnew</string>
-    <string name="widget_name">Garnew • Gotowość</string>
-    <string name="widget_description">Dzisiejsza Gotowość, Wiek Sprawnościowy i status Radaru Zdrowia.</string>
+    <string name="widget_name">Garnew • Readiness</string>
+    <string name="widget_description">Today\'s Readiness, Fitness Age, and Health Radar status.</string>
+
+    <!-- Navigation & Top Bar -->
+    <string name="nav_today">Today</string>
+    <string name="nav_health">Health</string>
+    <string name="nav_journal">Journal</string>
+    <string name="nav_trends">Trends</string>
+    <string name="nav_settings">Settings</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_sync_now">Sync now</string>
+    <string name="cd_see_details">See details</string>
+
+    <!-- Greetings & General -->
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Hello</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="greeting_night">Rest well</string>
+    <string name="loading_wellness">Preparing your wellness data…</string>
+    <string name="badge_demo_mode">Demo Mode</string>
+    <string name="synced_at">Synced %1$s</string>
+    <string name="not_synced_yet">Not synced yet</string>
+    <string name="status_in_norm">In range</string>
+    <string name="status_below_norm">Below range</string>
+    <string name="status_above_norm">Above range</string>
+    <string name="status_normal_label">Your range</string>
+    <string name="today_norm_format">Today: %1$s • Your norm: %2$s</string>
+    <string name="avg_label_format">Avg %1$s %2$s</string>
+    <string name="not_enough_chart_data">Not enough data points to display this chart yet.</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="add">Add</string>
+    <string name="skip">Skip</string>
+    <string name="next">Next</string>
+    <string name="done">Done</string>
+    <string name="close">Close</string>
+    <string name="close_wait_format">Close (%1$ds)</string>
+
+    <!-- Gender & Data Sources -->
+    <string name="gender_female">Female</string>
+    <string name="gender_male">Male</string>
+    <string name="gender_other">Other / Prefer not to say</string>
+    <string name="tag_category_habit">Habits</string>
+    <string name="tag_category_symptom">Well-being &amp; Symptoms</string>
+    <string name="source_demo">Demo Mode</string>
+    <string name="source_garmin_api">Garmin API</string>
+
+    <!-- Default Tags (Habits & Symptoms) -->
+    <string name="tag_habit_late_dinner">Late dinner</string>
+    <string name="tag_habit_coffee_15">Coffee after 3 PM</string>
+    <string name="tag_habit_alcohol">Alcohol</string>
+    <string name="tag_habit_walk">Walk</string>
+    <string name="tag_habit_workout">Workout</string>
+    <string name="tag_habit_magnesium">Magnesium / Supplements</string>
+    <string name="tag_habit_screen_bed">Screen before bed</string>
+    <string name="tag_habit_high_stress">High stress</string>
+
+    <string name="tag_sym_sore_throat">Sore throat</string>
+    <string name="tag_sym_cold">Cold / Infection</string>
+    <string name="tag_sym_fever">Fever</string>
+    <string name="tag_sym_allergy">Allergy</string>
+    <string name="tag_sym_stress_fatigue">Stress / Fatigue</string>
+    <string name="tag_sym_hangover">Alcohol / Hangover</string>
+    <string name="tag_sym_muscle_ache">Muscle soreness</string>
+    <string name="tag_sym_headache">Headache</string>
+
+    <!-- Baseline Metric Names -->
+    <string name="metric_hrv">Heart Rate Variability (HRV)</string>
+    <string name="metric_rhr">Resting Heart Rate (RHR)</string>
+    <string name="metric_respiration">Respiration Rate</string>
+    <string name="metric_sleep">Sleep Duration</string>
+    <string name="metric_night_stress">Overnight Stress</string>
+    <string name="metric_spo2">Blood Oxygen (SpO2)</string>
+    <string name="metric_steps">Daily Steps</string>
+    <string name="metric_short_hrv">HRV</string>
+    <string name="metric_short_rhr">RHR</string>
+    <string name="metric_short_resp">respiration</string>
+    <string name="metric_short_night_stress">overnight stress</string>
+    <string name="metric_short_spo2">SpO2</string>
+    <string name="unit_bpm">bpm</string>
+    <string name="unit_ms">ms</string>
+    <string name="unit_brpm">br/min</string>
+    <string name="unit_pts">pts</string>
+    <string name="unit_steps">steps</string>
+    <string name="unit_min">min</string>
+
+    <!-- Readiness & Movement & Sleep Debt -->
+    <string name="readiness_recovery_mode">Recovery Mode</string>
+    <string name="readiness_high">High readiness</string>
+    <string name="readiness_moderate">Moderate readiness</string>
+    <string name="readiness_low">Time to recover</string>
+    <string name="movement_suspended_title">Goals paused</string>
+    <string name="movement_suspended_desc">Recovery Mode protects your streaks — focus on rest and hydration today.</string>
+    <string name="movement_light_title">Gentle 15–20 min walk</string>
+    <string name="movement_light_desc">Your body shows signs of strain. Choose an easy walk or light stretching over intense effort.</string>
+    <string name="movement_moderate_title">Moderate 25–30 min movement</string>
+    <string name="movement_moderate_desc">A great day for a brisk walk, yoga, or easy cycling without pushing your heart rate too hard.</string>
+    <string name="movement_active_title">Great day for 30–40 min activity</string>
+    <string name="movement_active_desc">Your recovery is strong — feel free to plan a workout or a longer, energetic walk.</string>
+    <string name="sleep_debt_default">Keep a consistent bedtime to support your circadian rhythm.</string>
+    <string name="sleep_debt_high">You have about %1$s of sleep debt from the past week. Heading to bed around %2$s will help catch up safely.</string>
+    <string name="sleep_debt_mild">Mild sleep debt (%1$s over 7 days). Start winding down around %2$s.</string>
+    <string name="sleep_debt_none">No sleep debt! Keep your consistent bedtime around %1$s.</string>
+
+    <!-- Fitness Age -->
+    <string name="fitness_age_title">Fitness Age</string>
+    <string name="fitness_age_years_format">%1$s yrs</string>
+    <string name="fitness_age_chrono_format">Chronological age: %1$s yrs</string>
+    <string name="fitness_age_younger_format">%1$s yrs younger</string>
+    <string name="fitness_age_older_format">+%1$s yrs higher</string>
+    <string name="fitness_age_subtitle">Calculated locally from your last 30 days (excluding sick days) across 5 health pillars.</string>
+    <string name="fitness_age_pillars_title">Your 5 wellness pillars</string>
+    <string name="fitness_age_top_levers_title">What will help most right now?</string>
+    <string name="pace_slower_format">Slowing down (%1$s)</string>
+    <string name="pace_faster_format">Slightly faster (%1$s)</string>
+    <string name="pace_steady_format">Steady pace (%1$s)</string>
+    <string name="years_delta_format">%1$s yr</string>
+    <string name="years_delta_plural_format">%1$s yrs</string>
+
+    <string name="pillar_rhr_name">Resting Heart Rate (RHR)</string>
+    <string name="pillar_rhr_current">%1$d bpm (30d avg)</string>
+    <string name="pillar_rhr_target">Target: below %1$d bpm</string>
+    <string name="pillar_rhr_tip">Regular easy walks and less evening alcohol reliably lower your resting heart rate.</string>
+
+    <string name="pillar_hrv_name">Heart Rate Variability (HRV)</string>
+    <string name="pillar_hrv_current">%1$d ms (30d avg)</string>
+    <string name="pillar_hrv_target">Age norm: around %1$d ms</string>
+    <string name="pillar_hrv_tip">Lighter dinners, evening wind-down, and consistent sleep noticeably boost overnight HRV.</string>
+
+    <string name="pillar_sleep_name">Sleep Regularity &amp; Duration</string>
+    <string name="pillar_sleep_current">Avg %1$s • variation ±%2$d min</string>
+    <string name="pillar_sleep_target">Goal: %1$s &amp; steady bedtime (±25 min)</string>
+    <string name="pillar_sleep_tip">Going to bed at a consistent hour (±30 min) stabilizes your circadian rhythm more than weekend catch-up sleep.</string>
+
+    <string name="pillar_steps_name">Daily Steps</string>
+    <string name="pillar_steps_current">%1$s steps / day</string>
+    <string name="pillar_steps_target">Wellness target: 8,000+ steps</string>
+    <string name="pillar_steps_tip">Adding one 20-minute walk after lunch adds ~2,000 daily steps without fatigue.</string>
+
+    <string name="pillar_intensity_name">Weekly Intensity Minutes</string>
+    <string name="pillar_intensity_current">%1$d min / week</string>
+    <string name="pillar_intensity_target">WHO guideline: 150+ min / week</string>
+    <string name="pillar_intensity_tip">Two 30-minute brisk walks or moderate workouts per week strongly support heart fitness.</string>
+
+    <!-- Health Radar -->
+    <string name="radar_level_normal">In range</string>
+    <string name="radar_level_caution">Caution / Strain</string>
+    <string name="radar_level_alert">Health Alert</string>
+    <string name="radar_headline_recovery">Recovery Mode is active</string>
+    <string name="radar_headline_alert">Clear shift in overnight metrics</string>
+    <string name="radar_headline_caution">Your body signals mild strain</string>
+    <string name="radar_headline_normal">All overnight metrics in range</string>
+    <string name="radar_summary_recovery">Step and activity goals are paused. Give your body calm space to return to baseline.</string>
+    <string name="radar_summary_alert">Outside your personal range: %1$s. This often signals developing illness, high stress, or fatigue. Log how you feel.</string>
+    <string name="radar_summary_caution">Slightly outside baseline: %1$s. Consider an easier day and heading to bed earlier.</string>
+    <string name="radar_summary_normal">HRV, resting heart rate, respiration, overnight stress, and SpO2 are all within your healthy 30-day range.</string>
+
+    <string name="radar_note_hrv_normal">HRV sits within your typical recovery range.</string>
+    <string name="radar_note_hrv_warn">HRV dipped below baseline — your nervous system is carrying extra load.</string>
+    <string name="radar_note_hrv_severe">Sharp HRV drop vs baseline — a common early sign of strain or infection.</string>
+    <string name="radar_note_rhr_normal">Resting heart rate remains calm and steady.</string>
+    <string name="radar_note_rhr_warn">Resting heart rate is slightly elevated compared to usual.</string>
+    <string name="radar_note_rhr_severe">Significantly elevated resting heart rate — your heart is working harder at rest.</string>
+    <string name="radar_note_resp_normal">Overnight respiration rate is within your personal norm.</string>
+    <string name="radar_note_resp_warn">Slightly faster overnight breathing than usual.</string>
+    <string name="radar_note_resp_severe">Noticeably faster overnight breathing — pay close attention to how you feel.</string>
+    <string name="radar_note_stress_normal">Overnight stress stayed low and restorative.</string>
+    <string name="radar_note_stress_warn">Elevated overnight stress — recovery was shallower than usual.</string>
+    <string name="radar_note_stress_severe">High overnight physiological stress noticeably limited recovery.</string>
+    <string name="radar_note_spo2_normal">Overnight blood oxygen (SpO2) is completely normal.</string>
+    <string name="radar_note_spo2_warn">Overnight SpO2 is slightly lower than your usual average.</string>
+    <string name="radar_note_spo2_severe">Clear dip in overnight SpO2 relative to your personal baseline.</string>
+
+    <string name="recovery_tip_1">Drink water, warm tea, or electrolytes regularly — hydration helps bring resting heart rate down.</string>
+    <string name="recovery_tip_2">Prioritize an earlier bedtime and a short daytime nap if energy feels low.</string>
+    <string name="recovery_tip_3">Watch RHR and HRV over the next 2 days — returning to baseline is a good sign of recovery.</string>
+    <string name="recovery_tip_4">Skip heavy workouts today; if you feel up to it, a short gentle walk is plenty.</string>
+    <string name="medical_disclaimer">Informational notice: Garnew analyzes wearable trends for personal wellness only and is not medical advice, diagnosis, or a medical device.</string>
+
+    <!-- Insights & Trends Translator -->
+    <string name="insight_recovery_1">Recovery Mode is active — activity goals are paused today so you can restore your energy.</string>
+    <string name="insight_recovery_2">Your HRV (%1$d ms) and RHR (%2$d bpm) show your body still benefits from rest and hydration.</string>
+    <string name="insight_alert_1">Your overnight metrics (%1$s HRV, %2$s RHR) shifted away from your personal baseline today.</string>
+    <string name="insight_alert_2">Ease off the intensity, skip hard training, and log how you feel in Health Radar.</string>
+    <string name="insight_caution_1">Your body shows mild strain today (Readiness %1$d%%), so keep a calmer pace.</string>
+    <string name="insight_caution_2">%1$s will be the ideal fit for today.</string>
+    <string name="insight_high_1">Great recovery — your HRV (%1$d ms) and calm resting heart rate give a green light for an active day.</string>
+    <string name="insight_high_2">%1$s is a great way to use today\'s energy.</string>
+    <string name="insight_steady_1">Your Readiness is %1$d%% — right in your steady everyday zone.</string>
+    <string name="insight_steady_2">%1$s will keep you moving without overreaching.</string>
+
+    <string name="bedtime_advice_debt">Suggested bedtime tonight: %1$s (helps recover %2$s of sleep debt)</string>
+    <string name="bedtime_advice_steady">Suggested bedtime tonight: %1$s (keeps a strong circadian rhythm)</string>
+
+    <string name="widget_motto_recovery">Rest &amp; stay hydrated</string>
+    <string name="widget_motto_alert">Slow down • Check Radar</string>
+    <string name="widget_motto_high">Great day for movement</string>
+    <string name="widget_motto_moderate">Calm, steady pace</string>
+    <string name="widget_motto_low">Focus on recovery</string>
+    <string name="widget_default_motto">Open Garnew to sync</string>
+
+    <string name="daily_headline_recovery">A day focused on recovery</string>
+    <string name="daily_headline_alert">Your body asks for an easier day</string>
+    <string name="daily_headline_high">Strong energy reserves today</string>
+    <string name="daily_headline_moderate">Steady day for easy movement</string>
+    <string name="daily_headline_low">Take it easy on intensity today</string>
+
+    <string name="trend_no_sleep">Not enough sleep data for the selected period.</string>
+    <string name="trend_no_heart">Not enough heart-rate data for the selected period.</string>
+    <string name="trend_no_stress">Not enough stress data for the selected period.</string>
+    <string name="trend_no_activity">No recorded activities in the selected period.</string>
+
+    <string name="trend_sleep_debt">You averaged %1$s of sleep (%2$d%% deep sleep), with %3$s of sleep debt over the past week. An earlier wind-down will smooth out the curve.</string>
+    <string name="trend_sleep_good">Great consistency! Over the last %1$d days you averaged %2$s with a solid share of deep sleep (%3$d%%).</string>
+    <string name="trend_sleep_short">Average sleep was %1$s — about %2$d min short of your goal. An extra half hour noticeably lifts morning energy.</string>
+
+    <string name="trend_heart_strain">Recent days show HRV dipping to %1$d ms while RHR rose to %2$d bpm. This divergence from your norm (avg %3$d ms) often reflects stress, poor sleep, or early illness.</string>
+    <string name="trend_heart_strong">Your HRV (%1$d ms) sits near the top of your personal band (avg %2$d ms, RHR %3$d bpm) — a sign of resilient recovery.</string>
+    <string name="trend_heart_steady">Over the last %1$d days your heart stayed steady: avg HRV %2$d ms and RHR %3$d bpm remain comfortably in range.</string>
+
+    <string name="trend_stress_high">Average stress (%1$d pts) slightly limited Body Battery recharge (morning avg %2$d/100). Short breathing breaks and calmer evenings will help recharge faster.</string>
+    <string name="trend_stress_good">Good load-recovery balance: morning Body Battery averaged %1$d/100 alongside calm daytime stress (%2$d pts).</string>
+
+    <string name="trend_activity_summary_good">Over the last %1$d days you averaged %2$s steps/day (%3$d weekly intensity min) with %4$d recorded activities. This rhythm strongly supports your Fitness Age.</string>
+    <string name="trend_activity_summary_grow">Over the last %1$d days you averaged %2$s steps/day (%3$d weekly intensity min) with %4$d recorded activities. Adding 1–2 brisk walks per week brings you closer to the 150-min guideline.</string>
+
+    <!-- Habit Correlations -->
+    <string name="corr_primary_readiness">%1$s%% Readiness</string>
+    <string name="corr_secondary_hrv">%1$s%% HRV</string>
+    <string name="corr_secondary_deep">%1$s min deep sleep</string>
+    <string name="corr_secondary_rhr">%1$s bpm RHR</string>
+    <string name="corr_deep_clause"> and shifts deep sleep by %1$s min</string>
+    <string name="corr_summary_pos">After days tagged “%1$s”, morning Readiness was higher by +%2$d%% on average (HRV +%3$d%%)%4$s.</string>
+    <string name="corr_summary_neg">After days tagged “%1$s”, morning Readiness dropped by -%2$d%% on average (HRV -%3$d%%)%4$s.</string>
+    <string name="early_signal_observation">1 day before logging “%1$s”, your HRV dropped by %2$s on average and RHR shifted by %3$s (across %4$d episodes).</string>
+
+    <!-- Today Screen -->
+    <string name="today_rhythm_title">Today\'s rhythm</string>
+    <string name="ring_readiness">Readiness</string>
+    <string name="ring_movement">Movement</string>
+    <string name="ring_sleep">Sleep</string>
+    <string name="ring_paused">Paused</string>
+    <string name="ring_recovery">Recovery</string>
+    <string name="ring_sleep_goal_format">Goal %1$s</string>
+    <string name="today_in_brief">In brief</string>
+    <string name="today_radar_normal_title">Health Radar: In range</string>
+    <string name="today_radar_normal_sub">All 5 overnight metrics sit within your baseline</string>
+    <string name="today_radar_active_title">Recovery Mode active</string>
+    <string name="today_radar_alert_title">Health Radar • %1$s</string>
+    <string name="today_radar_btn_tips">Open recovery tips</string>
+    <string name="today_radar_btn_log">Log how you feel</string>
+    <string name="today_checkin_title">5-second check-in</string>
+    <string name="today_checkin_desc">Tap yesterday\'s habits or symptoms so Garnew learns what works best for your body.</string>
+    <string name="today_checkin_cta">Complete today\'s Journal</string>
+    <string name="today_checkin_saved">Today\'s check-in saved</string>
+    <string name="today_checkin_note_saved">Note saved in Journal</string>
+    <string name="today_pace_format">Pace of change: %1$s</string>
+
+    <!-- Health Screen -->
+    <string name="health_recovery_toggle_title">Recovery Mode (Illness)</string>
+    <string name="health_recovery_toggle_sub">Pauses step goals and protects your 30-day baseline</string>
+    <string name="health_recovery_plan_title">Gentle recovery plan (48h check-in scheduled)</string>
+    <string name="health_how_feel_title">How do you feel today?</string>
+    <string name="health_how_feel_sub">Tag symptoms so Garnew can recognize your early warning patterns.</string>
+    <string name="health_btn_save_recovery">Save &amp; enable Recovery Mode</string>
+    <string name="health_btn_save_symptoms">Save today\'s symptoms</string>
+    <string name="health_overnight_title">Overnight metrics vs your 30-day norm</string>
+    <string name="health_history_title">Recent episodes</string>
+    <string name="health_episode_ongoing"> – ongoing</string>
+    <string name="health_episode_active">Active</string>
+    <string name="health_episode_closed">Recovered</string>
+
+    <!-- Journal Screen -->
+    <string name="journal_checkin_title">5-second check-in</string>
+    <string name="journal_checkin_sub">Tap today\'s tags — tomorrow morning we\'ll check their impact on sleep &amp; HRV.</string>
+    <string name="journal_btn_custom">Custom</string>
+    <string name="journal_note_label">Short note (optional)</string>
+    <string name="journal_note_placeholder">E.g. late flight, busy workday…</string>
+    <string name="journal_btn_save">Save today\'s entry</string>
+    <string name="journal_early_signals_title">Your early body signals</string>
+    <string name="journal_early_before_format">Before symptom: %1$s</string>
+    <string name="journal_what_works_title">What works for you</string>
+    <string name="journal_collecting_title">Collecting your first patterns</string>
+    <string name="journal_collecting_sub">Log any habit on at least 4 days so Garnew can compare next-morning HRV, RHR, deep sleep, and Readiness.</string>
+    <string name="journal_sample_format">Sample: %1$d days with tag vs %2$d without</string>
+    <string name="journal_helps">Helps</string>
+    <string name="journal_strains">Strains</string>
+    <string name="journal_pending_title">Collecting data</string>
+    <string name="journal_pending_progress_format">Logged %1$d/%2$d days to unlock insight</string>
+    <string name="dialog_new_tag_title">New custom tag</string>
+    <string name="dialog_new_tag_label">Tag name</string>
+    <string name="dialog_new_tag_placeholder">E.g. Sauna, Melatonin, Morning run</string>
+    <string name="dialog_tag_habit">Habit</string>
+    <string name="dialog_tag_symptom">Symptom</string>
+
+    <!-- Trends Screen -->
+    <string name="trends_title">Your trends</string>
+    <string name="trends_7d">7 days</string>
+    <string name="trends_30d">30 days</string>
+    <string name="trends_sleep_title">Sleep &amp; overnight recovery</string>
+    <string name="trends_sleep_debt_badge">Debt: %1$s</string>
+    <string name="trends_sleep_no_debt_badge">No debt</string>
+    <string name="trends_last_night">Last night</string>
+    <string name="trends_deep_rem">Deep + REM</string>
+    <string name="trends_suggested_bed">Suggested bed</string>
+    <string name="trends_sleep_goal_format">Goal: %1$s</string>
+    <string name="stage_deep">Deep</string>
+    <string name="stage_rem">REM</string>
+    <string name="stage_light">Light</string>
+    <string name="stage_awake">Awake</string>
+    <string name="trends_heart_title">Heart &amp; Recovery (HRV / RHR)</string>
+    <string name="trends_hrv_sub">Overnight HRV (band = 30d personal norm)</string>
+    <string name="trends_rhr_sub">Resting Heart Rate (RHR)</string>
+    <string name="trends_stress_bb_title">Stress &amp; Body Battery</string>
+    <string name="trends_bb_avg_badge">Morning avg %1$d/100</string>
+    <string name="trends_bb_today">Today AM BB</string>
+    <string name="trends_stress_day">Avg day stress</string>
+    <string name="trends_stress_night">Night stress</string>
+    <string name="legend_body_battery">Body Battery</string>
+    <string name="legend_stress">Stress</string>
+    <string name="trends_activities_title">Activities &amp; Steps</string>
+    <string name="trends_steps_avg_badge">Avg %1$d / day</string>
+    <string name="trends_recent_activities">Recent Garmin activities</string>
+    <string name="activity_impact_high">Stronger stimulus — prioritize sleep</string>
+    <string name="activity_impact_medium">Solid fitness stimulus</string>
+    <string name="activity_impact_light">Light restorative movement</string>
+    <string name="activity_meta_format">%1$s • %2$d min%3$s • avg HR %4$d bpm</string>
+    <string name="why_chart_title">Why does this chart look like this?</string>
+
+    <!-- Settings Hub & Sub-screens -->
+    <string name="settings_group_personalization">Personalization &amp; Profile</string>
+    <string name="settings_group_system">System &amp; Data</string>
+
+    <string name="settings_appearance_title">Appearance &amp; Colors</string>
+    <string name="settings_profile_title">Profile &amp; Goals</string>
+    <string name="settings_tags_title">Journal &amp; Custom Tags</string>
+    <string name="settings_notifications_title">Notifications &amp; Garmin Watch</string>
+    <string name="settings_data_source_title">Data Source</string>
+    <string name="settings_backup_updates_title">Backup &amp; Updates</string>
+    <string name="settings_about_title">About Garnew</string>
+
+    <string name="settings_summary_appearance">%1$s • %2$s%3$s</string>
+    <string name="settings_summary_amoled_suffix"> • AMOLED</string>
+    <string name="settings_summary_profile">%1$s • Sleep goal %2$s h</string>
+    <string name="settings_summary_tags">%1$d active tags</string>
+    <string name="settings_summary_notifications_on">Morning %1$s • Radar %2$s</string>
+    <string name="settings_summary_notifications_off">Paused</string>
+    <string name="settings_summary_on">On</string>
+    <string name="settings_summary_off">Off</string>
+    <string name="settings_summary_source_demo">Demo Mode (45 days local)</string>
+    <string name="settings_summary_source_api_ok">Garmin Personal API (key saved)</string>
+    <string name="settings_summary_source_api_missing">Garmin Personal API (no key)</string>
+    <string name="settings_summary_backup_github">JSON backup (SAF) • In-App Updater</string>
+    <string name="settings_summary_backup_galaxy">JSON backup (SAF) • Galaxy Store</string>
+    <string name="settings_summary_about">Version %1$s • Privacy, onboarding &amp; support</string>
+
+    <!-- Appearance & Language -->
+    <string name="appearance_language_title">App language</string>
+    <string name="lang_system">System</string>
+    <string name="lang_english">English</string>
+    <string name="lang_polish">Polski</string>
+    <string name="appearance_theme_mode_title">Theme mode</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="appearance_amoled_title">AMOLED True Black</string>
+    <string name="appearance_amoled_sub">Pure black background (#000000) and #121212 cards in dark mode</string>
+    <string name="appearance_palette_title">Color palette</string>
+    <string name="appearance_palette_sub">Material You adapts to your wallpaper on Android 12+; pastels offer calm WCAG-tuned alternatives.</string>
+    <string name="palette_dynamic">Material You</string>
+    <string name="palette_sage">Sage</string>
+    <string name="palette_lavender">Lavender</string>
+    <string name="palette_peach">Peach</string>
+    <string name="palette_sky">Sky</string>
+    <string name="palette_sand">Sand</string>
+    <string name="palette_blush">Blush</string>
+    <string name="palette_monochrome">Monochrome</string>
+
+    <!-- Profile Settings -->
+    <string name="profile_birthdate_label">Birth date (YYYY-MM-DD)</string>
+    <string name="profile_birthdate_error">Use YYYY-MM-DD format, e.g. 1994-05-15</string>
+    <string name="profile_birthdate_help">Used locally to calculate Fitness Age</string>
+    <string name="profile_gender_label">Gender</string>
+    <string name="profile_sleep_goal_label">Personal sleep goal</string>
+    <string name="profile_sleep_goal_value">%1$s h</string>
+    <string name="profile_save_btn">Save profile</string>
+
+    <!-- Data Source Settings -->
+    <string name="source_demo_desc">Demo Mode generates 45 days of coherent local wellness data (habit correlations, a simulated illness episode, and an active Health Radar alert).</string>
+    <string name="source_regenerate_demo">Regenerate demo data</string>
+    <string name="source_api_guide_title">How to get your key in 3 steps:</string>
+    <string name="source_api_guide_body">1. Sign in at connect.garmin.com in your browser.\n2. Open Settings → Personal API Token (connect.garmin.com/app/settings/personalApiToken).\n3. Generate a token and paste it below (encrypted locally in Android Keystore).</string>
+    <string name="source_token_label_saved">New API key (key already saved)</string>
+    <string name="source_token_label_empty">Garmin Personal API key</string>
+    <string name="source_token_placeholder">Paste Bearer token…</string>
+    <string name="source_save_key">Save key</string>
+    <string name="source_test_sync">Test &amp; sync now</string>
+    <string name="source_status_format">Status: %1$s</string>
+    <string name="cd_hide_key">Hide key</string>
+    <string name="cd_show_key">Show key</string>
+
+    <!-- Notification Settings -->
+    <string name="notif_morning_title">Morning summary</string>
+    <string name="notif_morning_sub">Concise Readiness &amp; Fitness Age preview for phone and watch</string>
+    <string name="notif_time_format">Delivery time: %1$02d:%2$02d</string>
+    <string name="notif_radar_title">Health Radar alerts</string>
+    <string name="notif_radar_sub">Interactive quick-action buttons that also work on Garmin watches</string>
+    <string name="notif_test_btn">Send test notification</string>
+
+    <!-- Tags Settings -->
+    <string name="tags_manage_sub">Hide tags you don\'t use or add your own custom habits.</string>
+    <string name="tags_hidden_suffix"> • hidden</string>
+    <string name="cd_delete_tag">Delete tag</string>
+
+    <!-- Backup & In-App Updater -->
+    <string name="backup_title">JSON Backup (SAF)</string>
+    <string name="backup_sub">Export or restore your full local database (metrics, journal, symptoms, profile, appearance, custom tags, and support reminder preference) with zero storage permissions.</string>
+    <string name="backup_no_api_key_notice">For security, your encrypted Garmin Personal API key is never included in plain-text backups — re-enter it after restoring on a new device.</string>
+    <string name="backup_export_btn">Export</string>
+    <string name="backup_import_btn">Import</string>
+
+    <string name="updater_title">App Updates (GitHub Releases)</string>
+    <string name="updater_current_version">Installed version: v%1$s (%2$s)</string>
+    <string name="updater_check_btn">Check for updates</string>
+    <string name="updater_checking">Checking GitHub Releases…</string>
+    <string name="updater_up_to_date">You\'re on the latest version (v%1$s).</string>
+    <string name="updater_available_title">Update available: v%1$s</string>
+    <string name="updater_download_btn">Download &amp; install APK</string>
+    <string name="updater_downloading">Downloading %1$d%%…</string>
+    <string name="updater_permission_needed">Allow “Install unknown apps” for Garnew, then tap install again.</string>
+    <string name="updater_open_settings_btn">Open install permission</string>
+    <string name="updater_error_format">Update check failed: %1$s</string>
+    <string name="updater_no_matching_apk">No compatible signed GitHub release APK was found for this release.</string>
+    <string name="updater_verify_failed">Downloaded APK verification failed. Please try again.</string>
+    <string name="updater_galaxy_note">Galaxy Store edition receives updates directly through Samsung Galaxy Store.</string>
+
+    <!-- About & Support -->
+    <string name="about_header_sub">Personal local-first wellness hub for Garmin users.</string>
+    <string name="about_replay_onboarding">Replay onboarding</string>
+    <string name="about_privacy_title">Privacy &amp; Medical Notice</string>
+    <string name="about_privacy_body">100% local-first. No ads, no trackers, no analytics, and no developer servers. Your Garmin API key is stored encrypted in Android Keystore and sent only to official Garmin servers.\n\nGarnew is an independent project not affiliated with Garmin Ltd. All metrics are informational only and do not constitute medical advice.</string>
+    <string name="about_license_title">License</string>
+    <string name="about_license_body">Source-Available — Free for Personal Use (All Rights Reserved). Copyright © 2026 Filmowca.</string>
+    <string name="about_open_privacy_policy">Privacy Policy on GitHub</string>
+    <string name="about_open_repo">Source Code on GitHub</string>
+
+    <string name="support_card_title">Enjoying Garnew?</string>
+    <string name="support_card_body">Garnew is 100% free, ad-free, and private — built in spare time. If it makes your mornings clearer, you can optionally support future updates.</string>
+    <string name="support_suppi">Support on Suppi.pl</string>
+    <string name="support_kofi">Support on Ko-fi</string>
+    <string name="support_dont_show_again">Don\'t show again</string>
+    <string name="support_thanks_footer">Every coffee helps keep Garnew independent and ad-free.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_step_format">Step %1$d of 3</string>
+    <string name="onboarding_1_title">Welcome to Garnew</string>
+    <string name="onboarding_1_body">Your calm, personal wellness hub built on Material You. Everything runs 100% locally on your phone — no cloud accounts, no subscriptions, no trackers.</string>
+    <string name="onboarding_1_disclaimer">Informational use only: Garnew translates your watch metrics into plain language and is not medical advice, diagnosis, or a medical device.</string>
+    <string name="onboarding_2_title">Quick personal profile</string>
+    <string name="onboarding_2_body">Your birth year and sleep goal let Garnew compute your personal Fitness Age and 7-day Sleep Debt accurately.</string>
+    <string name="onboarding_3_title">Choose how to start</string>
+    <string name="onboarding_3_body">Explore right away with 45 days of realistic demo data, or connect your Garmin Connect Personal API token.</string>
+    <string name="onboarding_start_demo">Start with Demo Mode (45 days)</string>
+    <string name="onboarding_start_api">Connect Garmin Personal API</string>
+
+    <!-- Notifications & Watch Actions -->
+    <string name="notif_channel_morning_name">Morning Summary</string>
+    <string name="notif_channel_morning_desc">Concise morning Readiness and Fitness Age brief.</string>
+    <string name="notif_channel_radar_name">Health Radar</string>
+    <string name="notif_channel_radar_desc">Alerts for clear overnight deviations with quick-action buttons.</string>
+    <string name="notif_watch_title_format">Garnew • Readiness %1$d%% %2$s | Age: %3$s yrs</string>
+    <string name="notif_watch_body_recovery">Recovery Mode active. Rest, hydrate, and check how you feel.</string>
+    <string name="notif_watch_body_alert">Health Radar detected a drop in metrics. Slow down today and check the app.</string>
+    <string name="notif_watch_body_normal">%1$s. Suggested bedtime: %2$s.</string>
+    <string name="notif_action_ok">I feel OK</string>
+    <string name="notif_action_stress">Stress / Fatigue</string>
+    <string name="notif_action_infection">Infection symptoms</string>
+    <string name="notif_followup_title">Garnew • How do you feel today?</string>
+    <string name="notif_followup_body">48 hours have passed in Recovery Mode. Open Garnew to check your HRV trend and decide whether to resume normal goals.</string>
+    <string name="notif_radar_alert_headline">Garnew • Health Radar Alert 🔴</string>
+    <string name="notif_test_fallback_title">Garnew • Readiness 84% 🟢 | Age: 30.2 yrs</string>
+    <string name="notif_test_fallback_body">Great day for 30 min of movement. Suggested bedtime: 22:45.</string>
+
+    <!-- Snackbar & Status Messages -->
+    <string name="msg_demo_synced">Synced demo data (%1$d days).</string>
+    <string name="msg_demo_regenerated">Generated a fresh 45-day demo dataset.</string>
+    <string name="msg_demo_conn_ok">Demo Mode runs locally with no Garmin server connection needed.</string>
+    <string name="msg_api_missing_key">No Garmin Personal API key saved. Paste it in Settings (connect.garmin.com/app/settings/personalApiToken).</string>
+    <string name="msg_api_synced">Synced %1$d days and %2$d activities from Garmin Connect.</string>
+    <string name="msg_api_synced_empty">Connection works, but Garmin returned no new records for the selected period.</string>
+    <string name="msg_api_no_network">Could not reach Garmin servers. Check your internet connection (local data remains available).</string>
+    <string name="msg_api_unexpected">Unexpected sync error: %1$s.</string>
+    <string name="msg_api_test_ok">Connection to Garmin Connect Personal API is working!</string>
+    <string name="msg_api_test_no_net">Could not reach the internet or Garmin servers.</string>
+    <string name="msg_api_test_err">Connection test failed: %1$s.</string>
+    <string name="msg_api_http_auth">Your Garmin Personal API key expired or is invalid (HTTP %1$d). Open connect.garmin.com/app/settings/personalApiToken to generate a new token.</string>
+    <string name="msg_api_http_rate">Garmin API rate limit reached (HTTP 429). Wait a few minutes before syncing again.</string>
+    <string name="msg_api_http_server">Garmin Connect servers are temporarily unavailable (HTTP %1$d). Please try again shortly.</string>
+    <string name="msg_api_http_other">Garmin API returned an error (HTTP %1$d). Check your token configuration.</string>
+
+    <string name="msg_checkin_saved">Today\'s check-in saved.</string>
+    <string name="msg_recovery_enabled">Recovery Mode enabled. We\'ll gently check in after 48 hours.</string>
+    <string name="msg_recovery_disabled">Recovery Mode ended — welcome back!</string>
+    <string name="msg_symptoms_saved_recovery">Symptoms logged and Recovery Mode enabled (48h check-in).</string>
+    <string name="msg_symptoms_saved">Symptoms logged in today\'s Journal.</string>
+    <string name="msg_tag_added">Added tag “%1$s”.</string>
+    <string name="msg_tag_deleted">Custom tag deleted.</string>
+    <string name="msg_profile_updated">Profile updated.</string>
+    <string name="msg_source_switched">Data source switched to: %1$s.</string>
+    <string name="msg_key_cleared">API key removed.</string>
+    <string name="msg_key_saved">API key encrypted and saved (Android Keystore).</string>
+    <string name="msg_notif_saved">Notification settings saved.</string>
+    <string name="msg_notif_test_sent">Test notification sent (check your phone and Garmin watch).</string>
+    <string name="msg_backup_exported">Backup saved (%1$d days, %2$d journal entries).</string>
+    <string name="msg_backup_imported">Backup restored (%1$d days, %2$d entries).</string>
+    <string name="msg_backup_export_err">Export failed: %1$s</string>
+    <string name="msg_backup_import_err">Import failed: %1$s</string>
+    <string name="msg_ready_to_sync">Ready to sync</string>
+
+    <!-- Demo Data Localized Strings -->
+    <string name="demo_act_run">Easy park run</string>
+    <string name="demo_act_strength">Full-body strength session</string>
+    <string name="demo_act_morning_walk">Calm morning walk</string>
+    <string name="demo_act_recovery_walk">Recovery walk</string>
+    <string name="act_type_running">Running</string>
+    <string name="act_type_walking">Walk / Hike</string>
+    <string name="act_type_cycling">Cycling</string>
+    <string name="act_type_strength">Strength</string>
+    <string name="act_type_swimming">Swimming</string>
+    <string name="act_type_yoga">Mobility / Yoga</string>
+    <string name="demo_note_illness_1">Scratchy throat since morning and noticeable drop in energy. Switching to rest mode.</string>
+    <string name="demo_note_illness_2">Chilly wind on a walk and a mild sore throat in the evening.</string>
+    <string name="demo_note_stress">Intense workday with very few breaks.</string>
+    <string name="demo_ep_1_note">3 days of rest and hydration. HRV returned to baseline after 4 days.</string>
+    <string name="demo_ep_2_note">Brief cold caught early thanks to the overnight HRV dip.</string>
+    <string name="radar_note_feel_ok">Notification reply: I feel OK</string>
+    <string name="radar_note_from_notif">Logged from Health Radar notification</string>
+    <string name="radar_note_recovery_notif">Recovery Mode enabled from Health Radar notification</string>
+    <string name="radar_note_manual_recovery">Enabled manually from Health Radar</string>
 </resources>

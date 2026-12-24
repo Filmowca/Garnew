@@ -18,6 +18,8 @@ import com.garnew.app.data.source.DemoGarminDataSource
 import com.garnew.app.data.source.GarminDataSource
 import com.garnew.app.data.source.GarminPersonalApiDataSource
 import com.garnew.app.domain.model.ActivityRecord
+import com.garnew.app.domain.model.AppLanguage
+import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.ConnectionTestResult
 import com.garnew.app.domain.model.CustomTag
 import com.garnew.app.domain.model.DailyMetric
@@ -27,6 +29,8 @@ import com.garnew.app.domain.model.IllnessEpisode
 import com.garnew.app.domain.model.JournalEntry
 import com.garnew.app.domain.model.SyncResult
 import com.garnew.app.domain.model.TagCategory
+import com.garnew.app.domain.model.ThemeMode
+import com.garnew.app.domain.text.CanonicalTags
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -73,11 +77,12 @@ class GarnewRepository @Inject constructor(
         preferencesRepository.getSnapshot()
 
     suspend fun ensureInitialized() {
+        preferencesRepository.ensureFirstInstallTimestamp()
         demoDataSource.ensureDefaultTags()
         val prefs = preferencesRepository.getSnapshot()
         if (prefs.dataSourceMode == DataSourceMode.DEMO && dailyMetricDao.count() == 0) {
             val result = demoDataSource.syncDays(45)
-            preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.messagePl)
+            preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.message)
         }
     }
 
@@ -90,7 +95,7 @@ class GarnewRepository @Inject constructor(
 
     suspend fun syncNow(days: Int = 45): SyncResult {
         val result = activeDataSource().syncDays(days)
-        preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.messagePl)
+        preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.message)
         return result
     }
 
@@ -102,7 +107,7 @@ class GarnewRepository @Inject constructor(
         val nextVersion = preferencesRepository.incrementDemoSeedVersion()
         val result = demoDataSource.regenerateDemoData(seed = 2026042L + nextVersion * 7919L)
         preferencesRepository.setRecoveryMode(false)
-        preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.messagePl)
+        preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.message)
         return result
     }
 
@@ -115,8 +120,8 @@ class GarnewRepository @Inject constructor(
     ) {
         val entity = JournalEntryEntity(
             dateIso = date.toString(),
-            habitsCsv = encodeTags(habits),
-            symptomsCsv = encodeTags(symptoms),
+            habitsCsv = encodeTags(habits.map(CanonicalTags::canonicalize)),
+            symptomsCsv = encodeTags(symptoms.map(CanonicalTags::canonicalize)),
             note = note.trim(),
             isSickDay = isSickDay,
             updatedAtEpochMs = System.currentTimeMillis()
@@ -143,11 +148,11 @@ class GarnewRepository @Inject constructor(
     ) {
         val today = LocalDate.now()
         val existing = journalDao.getByDate(today.toString())?.toDomain()
-        val habits = existing?.habits.orEmpty().toMutableList()
-        val symptoms = existing?.symptoms.orEmpty().toMutableList()
+        val habits = existing?.habits.orEmpty().map(CanonicalTags::canonicalize).toMutableList()
+        val symptoms = existing?.symptoms.orEmpty().map(CanonicalTags::canonicalize).toMutableList()
 
-        newSymptoms.map { it.trim() }.filter { it.isNotEmpty() }.forEach { label ->
-            if (label !in symptoms) symptoms.add(label)
+        newSymptoms.map(CanonicalTags::canonicalize).filter { it.isNotEmpty() }.forEach { key ->
+            if (key !in symptoms) symptoms.add(key)
         }
 
         val combinedNote = listOfNotNull(
@@ -166,7 +171,7 @@ class GarnewRepository @Inject constructor(
         if (activateRecoveryMode) {
             setRecoveryMode(
                 active = true,
-                symptoms = symptoms.ifEmpty { listOf("Katar / infekcja") },
+                symptoms = symptoms.ifEmpty { listOf(CanonicalTags.SYM_COLD) },
                 note = combinedNote
             )
         }
@@ -180,6 +185,7 @@ class GarnewRepository @Inject constructor(
         val today = LocalDate.now()
         preferencesRepository.setRecoveryMode(active)
         if (active) {
+            val canonicalSymptoms = symptoms.map(CanonicalTags::canonicalize).ifEmpty { listOf(CanonicalTags.SYM_COLD) }
             val activeEpisode = illnessEpisodeDao.getActive()
             if (activeEpisode == null) {
                 val followUpAt = System.currentTimeMillis() + 48L * 3600L * 1000L
@@ -187,16 +193,15 @@ class GarnewRepository @Inject constructor(
                     IllnessEpisodeEntity(
                         startDateIso = today.toString(),
                         endDateIso = null,
-                        symptomsCsv = encodeTags(symptoms.ifEmpty { listOf("Katar / infekcja") }),
+                        symptomsCsv = encodeTags(canonicalSymptoms),
                         note = note,
                         followUpScheduledAtEpochMs = followUpAt,
                         isActive = true
                     )
                 )
             }
-            // Oznacz dzisiejszy dzień jako dzień choroby, aby wykluczyć go z kroczącej bazy 30d
             val existingJournal = journalDao.getByDate(today.toString())?.toDomain()
-            val mergedSymptoms = (existingJournal?.symptoms.orEmpty() + symptoms).distinct()
+            val mergedSymptoms = (existingJournal?.symptoms.orEmpty().map(CanonicalTags::canonicalize) + canonicalSymptoms).distinct()
             saveJournalCheckIn(
                 date = today,
                 habits = existingJournal?.habits.orEmpty(),
@@ -235,6 +240,19 @@ class GarnewRepository @Inject constructor(
         preferencesRepository.updateProfile(birthDate, gender, sleepGoalHours)
     }
 
+    suspend fun updateAppearance(
+        themeMode: ThemeMode? = null,
+        colorPalette: ColorPaletteId? = null,
+        amoledTrueBlack: Boolean? = null,
+        appLanguage: AppLanguage? = null
+    ) {
+        preferencesRepository.updateAppearance(themeMode, colorPalette, amoledTrueBlack, appLanguage)
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        preferencesRepository.setOnboardingCompleted(completed)
+    }
+
     suspend fun setDataSourceMode(mode: DataSourceMode) {
         preferencesRepository.setDataSourceMode(mode)
     }
@@ -255,6 +273,10 @@ class GarnewRepository @Inject constructor(
             morningMinute,
             radarAlertsEnabled
         )
+    }
+
+    suspend fun recordSupportPromptDismissed(dontShowAgain: Boolean) {
+        preferencesRepository.recordSupportPromptDismissed(dontShowAgain)
     }
 
     suspend fun exportBackup(uri: Uri): Result<String> = backupManager.exportToUri(uri)

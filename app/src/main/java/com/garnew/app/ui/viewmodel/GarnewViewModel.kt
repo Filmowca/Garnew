@@ -1,11 +1,21 @@
 package com.garnew.app.ui.viewmodel
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.garnew.app.BuildConfig
+import com.garnew.app.R
 import com.garnew.app.data.preferences.UserPreferences
 import com.garnew.app.data.repository.GarnewRepository
+import com.garnew.app.data.text.AndroidGarnewTextProvider
+import com.garnew.app.data.updater.ApkInstallResult
+import com.garnew.app.data.updater.AvailableUpdate
+import com.garnew.app.data.updater.GitHubReleaseUpdater
+import com.garnew.app.data.updater.UpdateCheckResult
 import com.garnew.app.domain.engine.BaselineEngine
 import com.garnew.app.domain.engine.FitnessAgeEngine
 import com.garnew.app.domain.engine.HabitCorrelationEngine
@@ -13,7 +23,9 @@ import com.garnew.app.domain.engine.HealthRadarEngine
 import com.garnew.app.domain.engine.InsightsTranslatorEngine
 import com.garnew.app.domain.engine.ReadinessEngine
 import com.garnew.app.domain.model.ActivityRecord
+import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.BaselineSnapshot
+import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.CustomTag
 import com.garnew.app.domain.model.DailyInsights
 import com.garnew.app.domain.model.DailyMetric
@@ -21,11 +33,13 @@ import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.FitnessAgeResult
 import com.garnew.app.domain.model.Gender
 import com.garnew.app.domain.model.HabitAnalysisResult
+import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.HealthRadarResult
 import com.garnew.app.domain.model.IllnessEpisode
 import com.garnew.app.domain.model.JournalEntry
 import com.garnew.app.domain.model.ReadinessResult
 import com.garnew.app.domain.model.TagCategory
+import com.garnew.app.domain.model.ThemeMode
 import com.garnew.app.domain.model.TrendInsights
 import com.garnew.app.notification.GarnewNotificationManager
 import com.garnew.app.widget.GarnewGlanceWidget
@@ -41,8 +55,19 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.LocalDate
 import javax.inject.Inject
+
+data class UpdaterUiState(
+    val isChecking: Boolean = false,
+    val isDownloading: Boolean = false,
+    val downloadProgress: Int = 0,
+    val availableUpdate: AvailableUpdate? = null,
+    val downloadedApkFile: File? = null,
+    val needsInstallPermission: Boolean = false,
+    val statusMessage: String? = null
+)
 
 data class GarnewUiState(
     val isLoading: Boolean = true,
@@ -63,7 +88,10 @@ data class GarnewUiState(
     val dailyInsights: DailyInsights? = null,
     val trendPeriodDays: Int = 7,
     val trendMetrics: List<DailyMetric> = emptyList(),
-    val trendInsights: TrendInsights? = null
+    val trendInsights: TrendInsights? = null,
+    val updater: UpdaterUiState = UpdaterUiState(),
+    val showSupportPrompt: Boolean = false,
+    val showSupportDontShowCheckbox: Boolean = false
 )
 
 @HiltViewModel
@@ -77,11 +105,21 @@ class GarnewViewModel @Inject constructor(
     private val habitCorrelationEngine: HabitCorrelationEngine,
     private val insightsTranslatorEngine: InsightsTranslatorEngine,
     private val notificationManager: GarnewNotificationManager,
-    private val workScheduler: WorkScheduler
+    private val workScheduler: WorkScheduler,
+    private val text: AndroidGarnewTextProvider,
+    private val updater: GitHubReleaseUpdater
 ) : ViewModel() {
+
+    private companion object {
+        const val TWO_DAYS_MS = 2L * 24L * 3600L * 1000L
+        const val NINETY_DAYS_MS = 90L * 24L * 3600L * 1000L
+    }
 
     private val isSyncingFlow = MutableStateFlow(false)
     private val trendPeriodDaysFlow = MutableStateFlow(7)
+    private val updaterStateFlow = MutableStateFlow(UpdaterUiState())
+    private val supportPromptDismissedThisSession = MutableStateFlow(false)
+    private val localeRefreshCounter = MutableStateFlow(0)
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -108,6 +146,14 @@ class GarnewViewModel @Inject constructor(
         val episodes: List<IllnessEpisode>
     )
 
+    private data class ControlBundle(
+        val syncing: Boolean,
+        val periodDays: Int,
+        val updater: UpdaterUiState,
+        val dismissedSupportSession: Boolean,
+        val localeTick: Int
+    )
+
     private val coreDataFlow = combine(
         repository.dailyMetricsFlow,
         repository.activitiesFlow,
@@ -118,26 +164,64 @@ class GarnewViewModel @Inject constructor(
         CoreDataBundle(metrics, activities, journals, tags, episodes)
     }
 
+    private val controlFlow = combine(
+        isSyncingFlow,
+        trendPeriodDaysFlow,
+        updaterStateFlow,
+        supportPromptDismissedThisSession,
+        localeRefreshCounter
+    ) { syncing, periodDays, updaterState, dismissedSession, localeTick ->
+        ControlBundle(syncing, periodDays, updaterState, dismissedSession, localeTick)
+    }
+
     val uiState: StateFlow<GarnewUiState> = combine(
         coreDataFlow,
         repository.preferencesFlow,
-        isSyncingFlow,
-        trendPeriodDaysFlow
-    ) { core, prefs, syncing, periodDays ->
+        controlFlow
+    ) { core, prefs, ctrl ->
         val sortedMetrics = core.metrics.sortedBy { it.date }
         val today = LocalDate.now()
         val todayMetric = sortedMetrics.lastOrNull()
         val todayJournal = core.journals.firstOrNull { it.date == today }
         val sickDates = core.journals.filter { it.isSickDay }.map { it.date }.toSet()
 
+        val localizedTags = core.tags.map { tag ->
+            tag.copy(label = if (tag.isDefault) text.resolveTagLabel(tag.id) else tag.label)
+        }
+        val localizedActivities = core.activities.map { act ->
+            act.copy(
+                name = text.resolveDynamicText(act.name),
+                type = text.resolveDynamicText(act.type)
+            )
+        }
+        val localizedEpisodes = core.episodes.map { ep ->
+            ep.copy(
+                symptoms = ep.symptoms.map(text::resolveTagLabel),
+                note = text.resolveDynamicText(ep.note)
+            )
+        }
+
+        val now = System.currentTimeMillis()
+        val eligibleForSupport = prefs.onboardingCompleted &&
+            !prefs.supportPromptDismissedForever &&
+            !ctrl.dismissedSupportSession &&
+            prefs.firstInstallEpochMs > 0L &&
+            (
+                (prefs.supportPromptShownCount == 0 && now - prefs.firstInstallEpochMs >= TWO_DAYS_MS) ||
+                    (prefs.supportPromptShownCount > 0 && now - prefs.lastSupportPromptEpochMs >= NINETY_DAYS_MS)
+                )
+
         if (todayMetric == null) {
             return@combine GarnewUiState(
                 isLoading = false,
-                isSyncing = syncing,
+                isSyncing = ctrl.syncing,
                 preferences = prefs,
-                customTags = core.tags,
-                illnessEpisodes = core.episodes,
-                trendPeriodDays = periodDays
+                customTags = localizedTags,
+                illnessEpisodes = localizedEpisodes,
+                trendPeriodDays = ctrl.periodDays,
+                updater = ctrl.updater,
+                showSupportPrompt = eligibleForSupport,
+                showSupportDontShowCheckbox = prefs.supportPromptShownCount >= 1
             )
         }
 
@@ -163,7 +247,7 @@ class GarnewViewModel @Inject constructor(
         val habitAnalysis = habitCorrelationEngine.analyze(
             metrics = sortedMetrics,
             journalEntries = core.journals,
-            availableTags = core.tags,
+            availableTags = localizedTags,
             sleepGoalHours = prefs.profile.sleepGoalHours
         )
 
@@ -177,43 +261,48 @@ class GarnewViewModel @Inject constructor(
             )
         } else null
 
-        val periodSlice = sortedMetrics.takeLast(periodDays)
+        val periodSlice = sortedMetrics.takeLast(ctrl.periodDays)
         val trendInsights = if (baseline != null && readiness != null) {
             insightsTranslatorEngine.buildTrendInsights(
                 periodMetrics = periodSlice,
                 baseline = baseline,
                 readiness = readiness,
-                activities = core.activities,
-                periodDays = periodDays
+                activities = localizedActivities,
+                periodDays = ctrl.periodDays
             )
         } else null
 
         GarnewUiState(
             isLoading = false,
-            isSyncing = syncing,
+            isSyncing = ctrl.syncing,
             preferences = prefs,
             dailyMetrics = sortedMetrics,
             todayMetric = todayMetric,
-            activities = core.activities,
+            activities = localizedActivities,
             journalEntries = core.journals,
             todayJournal = todayJournal,
-            customTags = core.tags,
-            illnessEpisodes = core.episodes,
+            customTags = localizedTags,
+            illnessEpisodes = localizedEpisodes,
             baseline = baseline,
             radar = radar,
             readiness = readiness,
             fitnessAge = fitnessAge,
             habitAnalysis = habitAnalysis,
             dailyInsights = dailyInsights,
-            trendPeriodDays = periodDays,
+            trendPeriodDays = ctrl.periodDays,
             trendMetrics = periodSlice,
-            trendInsights = trendInsights
+            trendInsights = trendInsights,
+            updater = ctrl.updater,
+            showSupportPrompt = eligibleForSupport,
+            showSupportDontShowCheckbox = prefs.supportPromptShownCount >= 1
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = GarnewUiState()
     )
+
+    fun resolveTagDisplay(idOrLabel: String): String = text.resolveTagLabel(idOrLabel)
 
     fun setTrendPeriodDays(days: Int) {
         trendPeriodDaysFlow.value = days
@@ -224,7 +313,7 @@ class GarnewViewModel @Inject constructor(
             isSyncingFlow.value = true
             val result = repository.syncNow(45)
             isSyncingFlow.value = false
-            _messages.emit(result.messagePl)
+            _messages.emit(result.message)
             GarnewGlanceWidget.refreshAll(appContext)
         }
     }
@@ -235,9 +324,9 @@ class GarnewViewModel @Inject constructor(
             val test = repository.testConnection()
             if (test.success) {
                 val sync = repository.syncNow(45)
-                _messages.emit(sync.messagePl)
+                _messages.emit(sync.message)
             } else {
-                _messages.emit(test.messagePl)
+                _messages.emit(test.message)
             }
             isSyncingFlow.value = false
             GarnewGlanceWidget.refreshAll(appContext)
@@ -249,7 +338,7 @@ class GarnewViewModel @Inject constructor(
             isSyncingFlow.value = true
             val result = repository.regenerateDemoData()
             isSyncingFlow.value = false
-            _messages.emit(result.messagePl)
+            _messages.emit(result.message)
             GarnewGlanceWidget.refreshAll(appContext)
         }
     }
@@ -268,7 +357,7 @@ class GarnewViewModel @Inject constructor(
                 note = note,
                 isSickDay = isSickDay
             )
-            _messages.emit("Zapisano dzisiejszy check-in.")
+            _messages.emit(text.string(R.string.msg_checkin_saved))
             GarnewGlanceWidget.refreshAll(appContext)
         }
     }
@@ -282,10 +371,10 @@ class GarnewViewModel @Inject constructor(
             repository.setRecoveryMode(enable, symptoms, note)
             if (enable) {
                 workScheduler.scheduleRecoveryFollowUp48h()
-                _messages.emit("Włączono Tryb Regeneracji. Przypomnimy o sprawdzeniu samopoczucia za 48 godz.")
+                _messages.emit(text.string(R.string.msg_recovery_enabled))
             } else {
                 workScheduler.cancelRecoveryFollowUp()
-                _messages.emit("Zakończono Tryb Regeneracji — witamy z powrotem!")
+                _messages.emit(text.string(R.string.msg_recovery_disabled))
             }
             GarnewGlanceWidget.refreshAll(appContext)
         }
@@ -296,13 +385,13 @@ class GarnewViewModel @Inject constructor(
             repository.logQuickSymptoms(
                 newSymptoms = symptoms,
                 activateRecoveryMode = enableRecovery,
-                note = if (enableRecovery) "Aktywowano z Radaru Zdrowia" else ""
+                note = if (enableRecovery) text.string(R.string.radar_note_manual_recovery) else ""
             )
             if (enableRecovery) {
                 workScheduler.scheduleRecoveryFollowUp48h()
-                _messages.emit("Zapisano objawy i włączono Tryb Regeneracji (sprawdzenie za 48h).")
+                _messages.emit(text.string(R.string.msg_symptoms_saved_recovery))
             } else {
-                _messages.emit("Zapisano objawy w dzisiejszym Dzienniku.")
+                _messages.emit(text.string(R.string.msg_symptoms_saved))
             }
             GarnewGlanceWidget.refreshAll(appContext)
         }
@@ -311,7 +400,7 @@ class GarnewViewModel @Inject constructor(
     fun addCustomTag(label: String, category: TagCategory) {
         viewModelScope.launch {
             repository.addCustomTag(label, category)
-            _messages.emit("Dodano tag „${label.trim()}”.")
+            _messages.emit(text.string(R.string.msg_tag_added, label.trim()))
         }
     }
 
@@ -324,23 +413,101 @@ class GarnewViewModel @Inject constructor(
     fun deleteCustomTag(id: String) {
         viewModelScope.launch {
             repository.deleteCustomTag(id)
-            _messages.emit("Usunięto własny tag.")
+            _messages.emit(text.string(R.string.msg_tag_deleted))
         }
     }
 
     fun updateProfile(birthDate: LocalDate, gender: Gender, sleepGoalHours: Double) {
         viewModelScope.launch {
             repository.updateProfile(birthDate, gender, sleepGoalHours)
-            _messages.emit("Zaktualizowano profil użytkownika.")
+            _messages.emit(text.string(R.string.msg_profile_updated))
             GarnewGlanceWidget.refreshAll(appContext)
+        }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { repository.updateAppearance(themeMode = mode) }
+    }
+
+    fun setColorPalette(palette: ColorPaletteId) {
+        viewModelScope.launch { repository.updateAppearance(colorPalette = palette) }
+    }
+
+    fun setAmoledTrueBlack(enabled: Boolean) {
+        viewModelScope.launch { repository.updateAppearance(amoledTrueBlack = enabled) }
+    }
+
+    fun setAppLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            repository.updateAppearance(appLanguage = language)
+            val locales = if (language == AppLanguage.SYSTEM) {
+                LocaleListCompat.getEmptyLocaleList()
+            } else {
+                LocaleListCompat.forLanguageTags(language.tag)
+            }
+            AppCompatDelegate.setApplicationLocales(locales)
+            notificationManager.createChannels()
+            localeRefreshCounter.value += 1
+            GarnewGlanceWidget.refreshAll(appContext)
+        }
+    }
+
+    fun completeOnboardingDemo(birthDate: LocalDate, gender: Gender, sleepGoalHours: Double) {
+        viewModelScope.launch {
+            repository.updateProfile(birthDate, gender, sleepGoalHours)
+            repository.setDataSourceMode(DataSourceMode.DEMO)
+            repository.ensureInitialized()
+            repository.setOnboardingCompleted(true)
+            GarnewGlanceWidget.refreshAll(appContext)
+        }
+    }
+
+    fun completeOnboardingGarminApi(
+        birthDate: LocalDate,
+        gender: Gender,
+        sleepGoalHours: Double,
+        token: String
+    ) {
+        viewModelScope.launch {
+            repository.updateProfile(birthDate, gender, sleepGoalHours)
+            repository.saveApiToken(token)
+            repository.setDataSourceMode(DataSourceMode.GARMIN_API)
+            repository.setOnboardingCompleted(true)
+            val sync = repository.syncNow(45)
+            _messages.emit(sync.message)
+            GarnewGlanceWidget.refreshAll(appContext)
+        }
+    }
+
+    fun skipOnboarding() {
+        viewModelScope.launch {
+            repository.ensureInitialized()
+            repository.setOnboardingCompleted(true)
+        }
+    }
+
+    fun replayOnboarding() {
+        viewModelScope.launch {
+            repository.setOnboardingCompleted(false)
+        }
+    }
+
+    fun dismissSupportPrompt(dontShowAgain: Boolean) {
+        supportPromptDismissedThisSession.value = true
+        viewModelScope.launch {
+            repository.recordSupportPromptDismissed(dontShowAgain)
         }
     }
 
     fun setDataSourceMode(mode: DataSourceMode) {
         viewModelScope.launch {
             repository.setDataSourceMode(mode)
-            val label = if (mode == DataSourceMode.DEMO) "Tryb Demo" else "Garmin Personal API"
-            _messages.emit("Przełączono źródło danych na: $label.")
+            val label = if (mode == DataSourceMode.DEMO) {
+                text.string(R.string.source_demo)
+            } else {
+                text.string(R.string.source_garmin_api)
+            }
+            _messages.emit(text.string(R.string.msg_source_switched, label))
         }
     }
 
@@ -348,7 +515,8 @@ class GarnewViewModel @Inject constructor(
         viewModelScope.launch {
             repository.saveApiToken(token)
             _messages.emit(
-                if (token.isBlank()) "Usunięto klucz API." else "Bezpiecznie zapisano klucz API (Android Keystore)."
+                if (token.isBlank()) text.string(R.string.msg_key_cleared)
+                else text.string(R.string.msg_key_saved)
             )
         }
     }
@@ -367,7 +535,7 @@ class GarnewViewModel @Inject constructor(
                 radarAlertsEnabled
             )
             workScheduler.scheduleMorningSummary(morningEnabled, morningHour, morningMinute)
-            _messages.emit("Zapisano ustawienia powiadomień.")
+            _messages.emit(text.string(R.string.msg_notif_saved))
         }
     }
 
@@ -383,35 +551,126 @@ class GarnewViewModel @Inject constructor(
                 radar
             )
             notificationManager.showTestNotification(title, body)
-            if (radar.level != com.garnew.app.domain.model.HealthRadarLevel.NORMAL) {
+            if (radar.level != HealthRadarLevel.NORMAL) {
                 notificationManager.showHealthRadarAlertNotification(
-                    headline = "Garnew • ${radar.level.titlePl} ${radar.level.badgeEmoji}",
-                    body = radar.summaryPl
+                    headline = "Garnew • ${radar.levelTitle} ${radar.level.badgeEmoji}",
+                    body = radar.summary
                 )
             }
         } else {
             notificationManager.showTestNotification(
-                title = "Garnew • Gotowość 84% 🟢 | Wiek: 30,2 lat",
-                body = "Świetny dzień na 30 min aktywności. Sugerowany sen: 22:45."
+                title = text.string(R.string.notif_test_fallback_title),
+                body = text.string(R.string.notif_test_fallback_body)
             )
         }
         viewModelScope.launch {
-            _messages.emit("Wysłano testowe powiadomienie (sprawdź na telefonie i zegarku Garmin).")
+            _messages.emit(text.string(R.string.msg_notif_test_sent))
         }
     }
 
     fun exportBackup(uri: Uri) {
         viewModelScope.launch {
             val result = repository.exportBackup(uri)
-            _messages.emit(result.getOrElse { "Błąd eksportu: ${it.localizedMessage}" })
+            _messages.emit(
+                result.getOrElse { text.string(R.string.msg_backup_export_err, it.localizedMessage ?: "error") }
+            )
         }
     }
 
     fun importBackup(uri: Uri) {
         viewModelScope.launch {
             val result = repository.importBackup(uri)
-            _messages.emit(result.getOrElse { "Błąd importu: ${it.localizedMessage}" })
+            _messages.emit(
+                result.getOrElse { text.string(R.string.msg_backup_import_err, it.localizedMessage ?: "error") }
+            )
             GarnewGlanceWidget.refreshAll(appContext)
         }
     }
+
+    // --- Built-in In-App Updater (GitHub flavor only) ---
+    fun checkForAppUpdate() {
+        if (!BuildConfig.ENABLE_IN_APP_UPDATER) return
+        viewModelScope.launch {
+            updaterStateFlow.value = UpdaterUiState(
+                isChecking = true,
+                statusMessage = text.string(R.string.updater_checking)
+            )
+            when (val res = updater.checkForUpdate()) {
+                is UpdateCheckResult.UpToDate -> {
+                    updaterStateFlow.value = UpdaterUiState(
+                        statusMessage = text.string(R.string.updater_up_to_date, res.currentVersion)
+                    )
+                }
+                is UpdateCheckResult.UpdateAvailable -> {
+                    updaterStateFlow.value = UpdaterUiState(
+                        availableUpdate = res.update,
+                        statusMessage = text.string(R.string.updater_available_title, res.update.versionName)
+                    )
+                }
+                is UpdateCheckResult.Error -> {
+                    updaterStateFlow.value = UpdaterUiState(statusMessage = res.message)
+                }
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate() {
+        if (!BuildConfig.ENABLE_IN_APP_UPDATER) return
+        val current = updaterStateFlow.value
+        val existingApk = current.downloadedApkFile
+        if (existingApk != null && existingApk.exists()) {
+            triggerInstall(existingApk)
+            return
+        }
+        val available = current.availableUpdate ?: return
+        viewModelScope.launch {
+            updaterStateFlow.value = current.copy(
+                isDownloading = true,
+                downloadProgress = 0,
+                needsInstallPermission = false,
+                statusMessage = text.string(R.string.updater_downloading, 0)
+            )
+            val downloadResult = updater.downloadAndVerifyApk(available) { pct ->
+                updaterStateFlow.value = updaterStateFlow.value.copy(
+                    downloadProgress = pct,
+                    statusMessage = text.string(R.string.updater_downloading, pct)
+                )
+            }
+            downloadResult.fold(
+                onSuccess = { apkFile ->
+                    updaterStateFlow.value = updaterStateFlow.value.copy(
+                        isDownloading = false,
+                        downloadProgress = 100,
+                        downloadedApkFile = apkFile
+                    )
+                    triggerInstall(apkFile)
+                },
+                onFailure = { err ->
+                    updaterStateFlow.value = updaterStateFlow.value.copy(
+                        isDownloading = false,
+                        statusMessage = text.string(R.string.updater_error_format, err.localizedMessage ?: "error")
+                    )
+                }
+            )
+        }
+    }
+
+    private fun triggerInstall(apkFile: File) {
+        when (val res = updater.launchApkInstaller(apkFile)) {
+            ApkInstallResult.InstallerLaunched -> {
+                updaterStateFlow.value = updaterStateFlow.value.copy(needsInstallPermission = false)
+            }
+            ApkInstallResult.NeedsInstallPermission -> {
+                updaterStateFlow.value = updaterStateFlow.value.copy(
+                    needsInstallPermission = true,
+                    statusMessage = text.string(R.string.updater_permission_needed)
+                )
+            }
+            is ApkInstallResult.Error -> {
+                updaterStateFlow.value = updaterStateFlow.value.copy(statusMessage = res.message)
+            }
+        }
+    }
+
+    fun getInstallPermissionIntent(): Intent = updater.createInstallPermissionIntent()
 }

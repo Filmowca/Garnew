@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="sage" data-mode="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Garnew — Personal Wellness Hub for Garmin (Android, Material You)</title>
+  <meta name="description" content="A calm, 100% local-first Material You wellness hub for Garmin users on Android. Readiness, Fitness Age, Health Radar, Habit Correlations — zero cloud servers, zero ads." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Garnew</span>
+      </a>
+      <div class="topbar-actions">
+        <div class="lang-switch" role="group" aria-label="Language switcher">
+          <button type="button" class="pill-btn active" data-lang="en">EN</button>
+          <button type="button" class="pill-btn" data-lang="pl">PL</button>
+        </div>
+        <a class="ghost-link" href="https://github.com/Filmowca/Garnew/blob/main/PRIVACY_POLICY.md" target="_blank" rel="noopener" data-i18n="nav_privacy">Privacy Policy</a>
+        <a class="ghost-link" href="https://github.com/Filmowca/Garnew" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="container hero-grid">
+    <section class="hero-copy">
+      <span class="eyebrow" data-i18n="eyebrow">100% Local-First · Material You · Android 8+</span>
+      <h1 data-i18n="hero_title">Your Garmin data, finally in calm human language.</h1>
+      <p class="lead" data-i18n="hero_lead">
+        Readiness, Fitness Age, Health Radar with Recovery Mode, and Habit Correlations — all computed locally on your phone with zero cloud servers, zero AI subscriptions, and zero trackers.
+      </p>
+
+      <div class="cta-row">
+        <a id="downloadBtn" class="primary-btn" href="https://github.com/Filmowca/Garnew/releases" target="_blank" rel="noopener">
+          <span id="downloadBtnLabel" data-i18n="cta_download">Download Latest APK</span>
+        </a>
+        <a class="secondary-btn" href="https://github.com/Filmowca/Garnew" target="_blank" rel="noopener" data-i18n="cta_source">View Source on GitHub</a>
+      </div>
+      <p id="releaseMeta" class="release-meta" data-i18n="release_checking">Checking GitHub Releases…</p>
+
+      <div class="theme-lab">
+        <div class="theme-lab-header">
+          <strong data-i18n="lab_title">Live Theme Studio</strong>
+          <div class="mode-switch" role="group" aria-label="Theme mode">
+            <button type="button" class="pill-btn active" data-mode-btn="light" data-i18n="mode_light">Light</button>
+            <button type="button" class="pill-btn" data-mode-btn="dark" data-i18n="mode_dark">Dark</button>
+            <button type="button" class="pill-btn" data-mode-btn="amoled">AMOLED</button>
+          </div>
+        </div>
+        <div class="swatch-row" role="group" aria-label="Color palettes">
+          <button type="button" class="swatch active" data-palette-btn="sage" style="--swatch:#2D6A5B" title="Sage"><span>Sage</span></button>
+          <button type="button" class="swatch" data-palette-btn="lavender" style="--swatch:#6750A4" title="Lavender"><span>Lavender</span></button>
+          <button type="button" class="swatch" data-palette-btn="peach" style="--swatch:#B45B3E" title="Peach"><span>Peach</span></button>
+          <button type="button" class="swatch" data-palette-btn="sky" style="--swatch:#1E6091" title="Sky"><span>Sky</span></button>
+          <button type="button" class="swatch" data-palette-btn="sand" style="--swatch:#7B5D22" title="Sand"><span>Sand</span></button>
+          <button type="button" class="swatch" data-palette-btn="blush" style="--swatch:#99405E" title="Blush"><span>Blush</span></button>
+          <button type="button" class="swatch" data-palette-btn="monochrome" style="--swatch:#3D4043" title="Monochrome"><span>Mono</span></button>
+        </div>
+      </div>
+
+      <div class="feature-pills">
+        <div class="mini-card">
+          <h3 data-i18n="feat_1_title">Local Statistical Engines</h3>
+          <p data-i18n="feat_1_desc">Rolling 30-day baselines, Z-scores excluding sick days, 5-pillar Fitness Age, and habit correlations run deterministically on-device.</p>
+        </div>
+        <div class="mini-card">
+          <h3 data-i18n="feat_2_title">Garmin Watch-Ready</h3>
+          <p data-i18n="feat_2_desc">Concise morning briefs and interactive Health Radar alert actions that work directly from your Garmin watch.</p>
+        </div>
+        <div class="mini-card">
+          <h3 data-i18n="feat_3_title">Zero Tracking · Keystore</h3>
+          <p data-i18n="feat_3_desc">No ads, no analytics, allowBackup disabled, and AES-256-GCM Android Keystore encryption for your Garmin Personal API key.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="phone-stage" aria-label="Interactive Garnew App Preview">
+      <div class="phone-frame">
+        <div class="phone-notch" aria-hidden="true"></div>
+        <div class="phone-top">
+          <span id="phoneTitle" class="phone-title">Garnew</span>
+          <span class="demo-chip" data-i18n="phone_demo_badge">Demo Mode</span>
+        </div>
+
+        <div id="phoneScreen" class="phone-screen">
+          <!-- Dynamically rendered interactive screens -->
+        </div>
+
+        <nav class="phone-nav" aria-label="App navigation">
+          <button type="button" class="nav-item active" data-tab="today">
+            <span class="nav-icon">☀</span>
+            <span data-i18n="tab_today">Today</span>
+          </button>
+          <button type="button" class="nav-item" data-tab="health">
+            <span class="nav-icon">♥</span>
+            <span data-i18n="tab_health">Health</span>
+          </button>
+          <button type="button" class="nav-item" data-tab="journal">
+            <span class="nav-icon">✎</span>
+            <span data-i18n="tab_journal">Journal</span>
+          </button>
+          <button type="button" class="nav-item" data-tab="trends">
+            <span class="nav-icon">∿</span>
+            <span data-i18n="tab_trends">Trends</span>
+          </button>
+        </nav>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <p data-i18n="footer_disclaimer">
+      Garnew is an independent informational wellness project not affiliated with Garmin Ltd. Not medical advice or a medical device. Copyright © 2026 Filmowca (Source-Available — Free for Personal Use).
+    </p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

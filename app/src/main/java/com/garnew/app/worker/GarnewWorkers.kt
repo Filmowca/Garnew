@@ -9,7 +9,9 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.garnew.app.R
 import com.garnew.app.data.repository.GarnewRepository
+import com.garnew.app.data.text.AndroidGarnewTextProvider
 import com.garnew.app.domain.engine.BaselineEngine
 import com.garnew.app.domain.engine.FitnessAgeEngine
 import com.garnew.app.domain.engine.HealthRadarEngine
@@ -34,7 +36,8 @@ class GarminSyncWorker @AssistedInject constructor(
     private val repository: GarnewRepository,
     private val baselineEngine: BaselineEngine,
     private val healthRadarEngine: HealthRadarEngine,
-    private val notificationManager: GarnewNotificationManager
+    private val notificationManager: GarnewNotificationManager,
+    private val text: AndroidGarnewTextProvider
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
@@ -53,8 +56,8 @@ class GarminSyncWorker @AssistedInject constructor(
                 val radar = healthRadarEngine.evaluate(baseline, prefs.isRecoveryModeActive)
                 if (radar.level == HealthRadarLevel.ALERT && !prefs.isRecoveryModeActive) {
                     notificationManager.showHealthRadarAlertNotification(
-                        headline = "Garnew • Alert Radaru Zdrowia 🔴",
-                        body = radar.summaryPl
+                        headline = text.string(R.string.notif_radar_alert_headline),
+                        body = radar.summary
                     )
                 }
             }

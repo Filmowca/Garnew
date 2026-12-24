@@ -31,8 +31,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.garnew.app.R
 import com.garnew.app.domain.engine.ReadinessEngine
 import com.garnew.app.ui.components.GarnewCard
 import com.garnew.app.ui.components.SleepStagesChart
@@ -53,19 +55,19 @@ fun TrendsScreen(
     modifier: Modifier = Modifier
 ) {
     val sem = GarnewThemeExtras.semantic
+    val locale = Locale.getDefault()
     val metrics = state.trendMetrics
     val baseline = state.baseline
     val readiness = state.readiness
     val trendInsights = state.trendInsights
     val shortDateFmt = DateTimeFormatter.ofPattern("dd.MM")
-    val activityDateFmt = DateTimeFormatter.ofPattern("d MMM", Locale("pl", "PL"))
+    val activityDateFmt = DateTimeFormatter.ofPattern("d MMM", locale)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Przełącznik okresu: 7 dni / 30 dni
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -73,12 +75,16 @@ fun TrendsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Twoje trendy",
+                    text = stringResource(R.string.trends_title),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 SingleChoiceSegmentedButtonRow {
-                    listOf(7 to "7 dni", 30 to "30 dni").forEachIndexed { idx, (days, label) ->
+                    val options = listOf(
+                        7 to stringResource(R.string.trends_7d),
+                        30 to stringResource(R.string.trends_30d)
+                    )
+                    options.forEachIndexed { idx, (days, label) ->
                         SegmentedButton(
                             selected = state.trendPeriodDays == days,
                             onClick = { onSelectPeriodDays(days) },
@@ -91,7 +97,6 @@ fun TrendsScreen(
             }
         }
 
-        // Karta 1: Sen (fazy, dług senny, regularność)
         if (metrics.isNotEmpty() && readiness != null) {
             item {
                 val lastNight = metrics.last()
@@ -110,16 +115,19 @@ fun TrendsScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Sen i regeneracja nocna",
+                                text = stringResource(R.string.trends_sleep_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         StatusPill(
                             text = if (readiness.sleepDebt.debtMinutes7d >= 30) {
-                                "Dług: ${ReadinessEngine.formatDurationPl(readiness.sleepDebt.debtMinutes7d)}"
+                                stringResource(
+                                    R.string.trends_sleep_debt_badge,
+                                    ReadinessEngine.formatDuration(readiness.sleepDebt.debtMinutes7d)
+                                )
                             } else {
-                                "Brak długu"
+                                stringResource(R.string.trends_sleep_no_debt_badge)
                             },
                             containerColor = if (readiness.sleepDebt.debtMinutes7d >= 90) sem.cautionContainer else sem.goodContainer,
                             contentColor = if (readiness.sleepDebt.debtMinutes7d >= 90) sem.onCautionContainer else sem.onGoodContainer
@@ -132,17 +140,17 @@ fun TrendsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         MiniStatTile(
-                            label = "Ostatnia noc",
-                            value = ReadinessEngine.formatDurationPl(lastNight.sleepDurationMin),
+                            label = stringResource(R.string.trends_last_night),
+                            value = ReadinessEngine.formatDuration(lastNight.sleepDurationMin),
                             modifier = Modifier.weight(1f)
                         )
                         MiniStatTile(
-                            label = "Głęboki + REM",
-                            value = ReadinessEngine.formatDurationPl(lastNight.deepSleepMin + lastNight.remSleepMin),
+                            label = stringResource(R.string.trends_deep_rem),
+                            value = ReadinessEngine.formatDuration(lastNight.deepSleepMin + lastNight.remSleepMin),
                             modifier = Modifier.weight(1f)
                         )
                         MiniStatTile(
-                            label = "Sugerowana pora",
+                            label = stringResource(R.string.trends_suggested_bed),
                             value = ReadinessEngine.formatTime(readiness.sleepDebt.suggestedBedtime),
                             modifier = Modifier.weight(1f)
                         )
@@ -153,13 +161,12 @@ fun TrendsScreen(
 
                     if (trendInsights != null) {
                         Spacer(modifier = Modifier.height(14.dp))
-                        WhyChartBox(explanation = trendInsights.sleepExplanationPl)
+                        WhyChartBox(explanation = trendInsights.sleepExplanation)
                     }
                 }
             }
         }
 
-        // Karta 2: Serce i Regeneracja (HRV + RHR z pasmem osobistej normy)
         if (metrics.size >= 2 && baseline != null) {
             item {
                 val dateLabels = metrics.map { it.date.format(shortDateFmt) }
@@ -172,7 +179,7 @@ fun TrendsScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Serce i Regeneracja (HRV / RHR)",
+                            text = stringResource(R.string.trends_heart_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -185,7 +192,7 @@ fun TrendsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Nocne HRV (pasmo = Twoja norma 30d)",
+                            text = stringResource(R.string.trends_hrv_sub),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -202,7 +209,7 @@ fun TrendsScreen(
                         lineColor = sem.good,
                         bandLow = baseline.hrv.normalLow,
                         bandHigh = baseline.hrv.normalHigh,
-                        unit = "ms"
+                        unit = stringResource(R.string.unit_ms)
                     )
 
                     HorizontalDivider(
@@ -216,7 +223,7 @@ fun TrendsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Tętno spoczynkowe (RHR)",
+                            text = stringResource(R.string.trends_rhr_sub),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -233,22 +240,22 @@ fun TrendsScreen(
                         lineColor = sem.alert,
                         bandLow = baseline.rhr.normalLow,
                         bandHigh = baseline.rhr.normalHigh,
-                        unit = "bpm"
+                        unit = stringResource(R.string.unit_bpm)
                     )
 
                     if (trendInsights != null) {
                         Spacer(modifier = Modifier.height(14.dp))
-                        WhyChartBox(explanation = trendInsights.heartExplanationPl)
+                        WhyChartBox(explanation = trendInsights.heartExplanation)
                     }
                 }
             }
         }
 
-        // Karta 3: Stres i Body Battery
         if (metrics.size >= 2) {
             item {
                 val avgStress = metrics.map { it.avgStress }.average().roundToInt()
                 val avgBb = metrics.map { it.bodyBatteryMorning }.average().roundToInt()
+                val ptsUnit = stringResource(R.string.unit_pts)
                 GarnewCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -263,13 +270,13 @@ fun TrendsScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Stres i Body Battery",
+                                text = stringResource(R.string.trends_stress_bb_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         StatusPill(
-                            text = "Poranek śr. $avgBb/100",
+                            text = stringResource(R.string.trends_bb_avg_badge, avgBb),
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -281,18 +288,18 @@ fun TrendsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         MiniStatTile(
-                            label = "Dziś rano BB",
+                            label = stringResource(R.string.trends_bb_today),
                             value = "${metrics.last().bodyBatteryMorning}/100",
                             modifier = Modifier.weight(1f)
                         )
                         MiniStatTile(
-                            label = "Śr. stres dzienny",
-                            value = "$avgStress pkt",
+                            label = stringResource(R.string.trends_stress_day),
+                            value = "$avgStress $ptsUnit",
                             modifier = Modifier.weight(1f)
                         )
                         MiniStatTile(
-                            label = "Stres w nocy",
-                            value = "${metrics.last().nightStress} pkt",
+                            label = stringResource(R.string.trends_stress_night),
+                            value = "${metrics.last().nightStress} $ptsUnit",
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -302,13 +309,12 @@ fun TrendsScreen(
 
                     if (trendInsights != null) {
                         Spacer(modifier = Modifier.height(14.dp))
-                        WhyChartBox(explanation = trendInsights.stressExplanationPl)
+                        WhyChartBox(explanation = trendInsights.stressExplanation)
                     }
                 }
             }
         }
 
-        // Karta 4: Aktywności i Kroki
         if (metrics.isNotEmpty()) {
             item {
                 val avgSteps = metrics.map { it.steps }.average().roundToInt()
@@ -330,13 +336,13 @@ fun TrendsScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Aktywności i Kroki",
+                                text = stringResource(R.string.trends_activities_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         StatusPill(
-                            text = "Śr. $avgSteps / dzień",
+                            text = stringResource(R.string.trends_steps_avg_badge, avgSteps),
                             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                             contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                         )
@@ -350,31 +356,31 @@ fun TrendsScreen(
                             lineColor = sem.movementAccent,
                             bandLow = state.baseline?.steps?.normalLow,
                             bandHigh = state.baseline?.steps?.normalHigh,
-                            unit = "kroków"
+                            unit = stringResource(R.string.unit_steps)
                         )
                     }
 
                     if (trendInsights != null) {
                         Spacer(modifier = Modifier.height(14.dp))
-                        WhyChartBox(explanation = trendInsights.activityExplanationPl)
+                        WhyChartBox(explanation = trendInsights.activityExplanation)
                     }
 
                     if (periodActivities.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "Ostatnie aktywności z Garmina",
+                            text = stringResource(R.string.trends_recent_activities),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         periodActivities.forEachIndexed { idx, act ->
-                            val impactPl = when {
-                                act.trainingLoad >= 75 -> "Mocniejszy bodziec — zadbaj o sen"
-                                act.trainingLoad >= 40 -> "Solidny bodziec kondycyjny"
-                                else -> "Lekki ruch regeneracyjny"
+                            val impactText = when {
+                                act.trainingLoad >= 75 -> stringResource(R.string.activity_impact_high)
+                                act.trainingLoad >= 40 -> stringResource(R.string.activity_impact_medium)
+                                else -> stringResource(R.string.activity_impact_light)
                             }
                             val distText = if (act.distanceMeters >= 100.0) {
-                                " • ${String.format(Locale("pl", "PL"), "%.1f km", act.distanceMeters / 1000.0)}"
+                                " • ${String.format(locale, "%.1f km", act.distanceMeters / 1000.0)}"
                             } else ""
 
                             Surface(
@@ -404,13 +410,19 @@ fun TrendsScreen(
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "${act.type} • ${act.durationMin} min$distText • śr. tętno ${act.avgHr} bpm",
+                                        text = stringResource(
+                                            R.string.activity_meta_format,
+                                            act.type,
+                                            act.durationMin,
+                                            distText,
+                                            act.avgHr
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = impactPl,
+                                        text = impactText,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -476,7 +488,7 @@ private fun WhyChartBox(explanation: String) {
             Spacer(modifier = Modifier.width(8.dp))
             Column {
                 Text(
-                    text = "Dlaczego ten wykres tak wygląda?",
+                    text = stringResource(R.string.why_chart_title),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )

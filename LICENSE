@@ -1,0 +1,26 @@
+Source-Available — Free for Personal Use (All Rights Reserved)
+
+Copyright (c) 2026 Filmowca. All rights reserved.
+
+Garnew is 100% free to download, install, and use for personal, non-commercial use.
+
+The source code in this repository is made publicly available strictly for
+transparency, privacy auditing, and security verification so that users can
+inspect how their health data, Garmin Personal API token, and local analytics
+are handled on-device.
+
+Restrictions:
+Without prior written permission from the copyright holder (Filmowca), you may NOT:
+  1. Copy, modify, adapt, or create derivative works, clones, or rebranded forks
+     of this software or its assets;
+  2. Redistribute, republish, or upload compiled builds or source code to any
+     app store, marketplace, or third-party distribution channel;
+  3. Use any portion of this software or source code for commercial purposes.
+
+Security disclosures and bug reports are welcome via GitHub Issues or as
+described in SECURITY.md.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. GARNEW IS AN
+INFORMATIONAL WELLNESS APPLICATION AND IS NOT A MEDICAL DEVICE OR MEDICAL ADVICE.
