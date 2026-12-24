@@ -9,6 +9,7 @@ import com.garnew.app.domain.model.MetricStatus
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.model.UserProfile
 import com.garnew.app.domain.text.CanonicalTags
+import com.garnew.app.domain.text.DefaultEnglishTextProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -19,12 +20,13 @@ import java.time.LocalTime
 
 class DomainEnginesTest {
 
-    private val baselineEngine = BaselineEngine()
-    private val readinessEngine = ReadinessEngine()
-    private val fitnessAgeEngine = FitnessAgeEngine()
-    private val healthRadarEngine = HealthRadarEngine()
-    private val habitCorrelationEngine = HabitCorrelationEngine()
-    private val insightsTranslatorEngine = InsightsTranslatorEngine()
+    private val text = DefaultEnglishTextProvider()
+    private val baselineEngine = BaselineEngine(text)
+    private val readinessEngine = ReadinessEngine(text)
+    private val fitnessAgeEngine = FitnessAgeEngine(text)
+    private val healthRadarEngine = HealthRadarEngine(text)
+    private val habitCorrelationEngine = HabitCorrelationEngine(text)
+    private val insightsTranslatorEngine = InsightsTranslatorEngine(text)
 
     private fun buildHealthyDays(
         count: Int = 35,

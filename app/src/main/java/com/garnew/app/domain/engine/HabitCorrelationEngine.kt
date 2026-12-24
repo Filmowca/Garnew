@@ -9,7 +9,6 @@ import com.garnew.app.domain.model.JournalEntry
 import com.garnew.app.domain.model.PendingHabitProgress
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.text.CanonicalTags
-import com.garnew.app.domain.text.DefaultEnglishTextProvider
 import com.garnew.app.domain.text.GarnewTextProvider
 import java.time.LocalDate
 import javax.inject.Inject
@@ -24,7 +23,7 @@ import kotlin.math.roundToInt
  */
 @Singleton
 class HabitCorrelationEngine @Inject constructor(
-    private val text: GarnewTextProvider = DefaultEnglishTextProvider()
+    private val text: GarnewTextProvider
 ) {
 
     companion object {

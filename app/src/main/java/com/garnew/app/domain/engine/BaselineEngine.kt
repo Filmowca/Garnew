@@ -4,7 +4,6 @@ import com.garnew.app.domain.model.BaselineMetric
 import com.garnew.app.domain.model.BaselineSnapshot
 import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.MetricStatus
-import com.garnew.app.domain.text.DefaultEnglishTextProvider
 import com.garnew.app.domain.text.GarnewTextProvider
 import java.time.LocalDate
 import javax.inject.Inject
@@ -21,7 +20,7 @@ import kotlin.math.sqrt
  */
 @Singleton
 class BaselineEngine @Inject constructor(
-    private val text: GarnewTextProvider = DefaultEnglishTextProvider()
+    private val text: GarnewTextProvider
 ) {
 
     fun compute(

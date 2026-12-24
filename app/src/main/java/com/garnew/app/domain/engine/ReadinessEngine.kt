@@ -7,7 +7,6 @@ import com.garnew.app.domain.model.MovementGoal
 import com.garnew.app.domain.model.ReadinessResult
 import com.garnew.app.domain.model.SleepDebtInfo
 import com.garnew.app.domain.model.UserProfile
-import com.garnew.app.domain.text.DefaultEnglishTextProvider
 import com.garnew.app.domain.text.GarnewTextProvider
 import java.time.LocalTime
 import javax.inject.Inject
@@ -20,7 +19,7 @@ import kotlin.math.roundToInt
  */
 @Singleton
 class ReadinessEngine @Inject constructor(
-    private val text: GarnewTextProvider = DefaultEnglishTextProvider()
+    private val text: GarnewTextProvider
 ) {
 
     fun compute(

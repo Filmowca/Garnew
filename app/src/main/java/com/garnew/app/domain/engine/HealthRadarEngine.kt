@@ -5,7 +5,6 @@ import com.garnew.app.domain.model.BaselineSnapshot
 import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.HealthRadarResult
 import com.garnew.app.domain.model.RadarParameterCheck
-import com.garnew.app.domain.text.DefaultEnglishTextProvider
 import com.garnew.app.domain.text.GarnewTextProvider
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -17,7 +16,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class HealthRadarEngine @Inject constructor(
-    private val text: GarnewTextProvider = DefaultEnglishTextProvider()
+    private val text: GarnewTextProvider
 ) {
 
     fun evaluate(

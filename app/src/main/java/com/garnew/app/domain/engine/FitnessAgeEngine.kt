@@ -5,7 +5,6 @@ import com.garnew.app.domain.model.FitnessAgeResult
 import com.garnew.app.domain.model.FitnessPillar
 import com.garnew.app.domain.model.Gender
 import com.garnew.app.domain.model.UserProfile
-import com.garnew.app.domain.text.DefaultEnglishTextProvider
 import com.garnew.app.domain.text.GarnewTextProvider
 import java.time.LocalDate
 import javax.inject.Inject
@@ -23,7 +22,7 @@ import kotlin.math.sqrt
  */
 @Singleton
 class FitnessAgeEngine @Inject constructor(
-    private val text: GarnewTextProvider = DefaultEnglishTextProvider()
+    private val text: GarnewTextProvider
 ) {
 
     fun compute(

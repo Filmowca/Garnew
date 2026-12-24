@@ -9,7 +9,6 @@ import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.HealthRadarResult
 import com.garnew.app.domain.model.ReadinessResult
 import com.garnew.app.domain.model.TrendInsights
-import com.garnew.app.domain.text.DefaultEnglishTextProvider
 import com.garnew.app.domain.text.GarnewTextProvider
 import java.time.LocalTime
 import javax.inject.Inject
@@ -22,7 +21,7 @@ import kotlin.math.roundToInt
  */
 @Singleton
 class InsightsTranslatorEngine @Inject constructor(
-    private val text: GarnewTextProvider = DefaultEnglishTextProvider()
+    private val text: GarnewTextProvider
 ) {
 
     fun buildDailyInsights(
