@@ -16,6 +16,7 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -45,11 +46,9 @@ import dagger.hilt.components.SingletonComponent
 data class WidgetSnapshot(
     val readinessScore: Int,
     val readinessLabel: String,
-    val fitnessAgeText: String,
-    val fitnessAgeLabel: String,
+    val fitnessAgePill: String,
     val radarEmoji: String,
-    val radarLabel: String,
-    val motto: String
+    val shortCaption: String
 )
 
 @EntryPoint
@@ -65,8 +64,8 @@ interface GarnewWidgetEntryPoint {
 }
 
 /**
- * Rounded Material You Glance Widget displaying Readiness %, Fitness Age,
- * Health Radar status, and the short daily motto in EN or PL.
+ * Glanceable-First Material 3 Expressive Widget:
+ * Oversized Readiness %, compact Fitness Age pill, colored Radar dot/emoji, and 3-word caption.
  */
 class GarnewGlanceWidget : GlanceAppWidget() {
 
@@ -114,15 +113,9 @@ class GarnewGlanceWidget : GlanceAppWidget() {
                 WidgetSnapshot(
                     readinessScore = readiness.score,
                     readinessLabel = text.string(R.string.ring_readiness),
-                    fitnessAgeText = text.string(R.string.fitness_age_years_format, ageFormatted),
-                    fitnessAgeLabel = text.string(R.string.fitness_age_title),
+                    fitnessAgePill = text.string(R.string.fitness_age_years_format, ageFormatted),
                     radarEmoji = if (radar.isRecoveryModeActive) "🛡️" else radar.level.badgeEmoji,
-                    radarLabel = if (radar.isRecoveryModeActive) {
-                        text.string(R.string.ring_recovery)
-                    } else {
-                        radar.levelTitle
-                    },
-                    motto = insights.widgetMotto
+                    shortCaption = insights.widgetMotto
                 )
             } else {
                 defaultSnapshot(text)
@@ -131,11 +124,9 @@ class GarnewGlanceWidget : GlanceAppWidget() {
             WidgetSnapshot(
                 readinessScore = 80,
                 readinessLabel = "Readiness",
-                fitnessAgeText = "30.5 yrs",
-                fitnessAgeLabel = "Fitness Age",
+                fitnessAgePill = "30.5 yrs",
                 radarEmoji = HealthRadarLevel.NORMAL.badgeEmoji,
-                radarLabel = "In range",
-                motto = "Open Garnew to sync"
+                shortCaption = "All within baseline"
             )
         }
     }
@@ -143,11 +134,9 @@ class GarnewGlanceWidget : GlanceAppWidget() {
     private fun defaultSnapshot(text: AndroidGarnewTextProvider) = WidgetSnapshot(
         readinessScore = 80,
         readinessLabel = text.string(R.string.ring_readiness),
-        fitnessAgeText = text.string(R.string.fitness_age_years_format, "30.5"),
-        fitnessAgeLabel = text.string(R.string.fitness_age_title),
+        fitnessAgePill = text.string(R.string.fitness_age_years_format, "30.5"),
         radarEmoji = HealthRadarLevel.NORMAL.badgeEmoji,
-        radarLabel = text.string(R.string.radar_level_normal),
-        motto = text.string(R.string.widget_default_motto)
+        shortCaption = text.string(R.string.short_daily_steady)
     )
 
     @Composable
@@ -155,7 +144,7 @@ class GarnewGlanceWidget : GlanceAppWidget() {
         Column(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .cornerRadius(24.dp)
+                .cornerRadius(28.dp)
                 .background(GlanceTheme.colors.surface)
                 .clickable(actionStartActivity<MainActivity>())
                 .padding(16.dp),
@@ -170,74 +159,62 @@ class GarnewGlanceWidget : GlanceAppWidget() {
                     style = TextStyle(
                         color = GlanceTheme.colors.primary,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
+                        fontSize = 13.sp
                     )
                 )
                 Spacer(modifier = GlanceModifier.defaultWeight())
-                Text(
-                    text = "${snapshot.radarEmoji} ${snapshot.radarLabel}",
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp
+                Box(
+                    modifier = GlanceModifier
+                        .cornerRadius(16.dp)
+                        .background(GlanceTheme.colors.primaryContainer)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "${snapshot.radarEmoji} ${snapshot.fitnessAgePill}",
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
                     )
-                )
+                }
             }
 
-            Spacer(modifier = GlanceModifier.height(8.dp))
+            Spacer(modifier = GlanceModifier.height(6.dp))
 
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Bottom
             ) {
-                Column {
-                    Text(
-                        text = "${snapshot.readinessScore}%",
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurface,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 32.sp
-                        )
+                Text(
+                    text = "${snapshot.readinessScore}%",
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onSurface,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 38.sp
                     )
+                )
+                Spacer(modifier = GlanceModifier.width(10.dp))
+                Column(modifier = GlanceModifier.padding(bottom = 5.dp)) {
                     Text(
                         text = snapshot.readinessLabel,
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 12.sp
                         )
                     )
-                }
-                Spacer(modifier = GlanceModifier.width(18.dp))
-                Column(modifier = GlanceModifier.padding(bottom = 2.dp)) {
                     Text(
-                        text = snapshot.fitnessAgeText,
+                        text = snapshot.shortCaption,
                         style = TextStyle(
-                            color = GlanceTheme.colors.onSurface,
+                            color = GlanceTheme.colors.primary,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
-                        )
-                    )
-                    Text(
-                        text = snapshot.fitnessAgeLabel,
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurfaceVariant,
-                            fontSize = 11.sp
-                        )
+                            fontSize = 12.sp
+                        ),
+                        maxLines = 1
                     )
                 }
             }
-
-            Spacer(modifier = GlanceModifier.height(8.dp))
-
-            Text(
-                text = snapshot.motto,
-                style = TextStyle(
-                    color = GlanceTheme.colors.primary,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp
-                ),
-                maxLines = 1
-            )
         }
     }
 

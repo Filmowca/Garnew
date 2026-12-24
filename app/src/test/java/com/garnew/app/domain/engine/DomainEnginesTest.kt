@@ -250,6 +250,9 @@ class DomainEnginesTest {
         )
 
         assertEquals("Good morning", dailyInsights.greeting)
+        assertTrue(dailyInsights.shortCaption.isNotBlank())
+        assertTrue(dailyInsights.shortCaption.split(" ").size <= 6)
+        assertTrue(dailyInsights.bedtimeShort.contains(":"))
         assertEquals(2, dailyInsights.summarySentences.size)
         assertTrue(dailyInsights.bedtimeAdvice.contains("Suggested bedtime"))
 

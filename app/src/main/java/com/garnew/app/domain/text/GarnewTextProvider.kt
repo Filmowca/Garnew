@@ -139,24 +139,30 @@ interface GarnewTextProvider {
 
     // Daily & Trend Insights + Watch Notification
     fun greetingForHour(hour: Int): String
+    fun dailyShortCaption(level: HealthRadarLevel, isRecovery: Boolean, score: Int): String
     fun dailyHeadline(level: HealthRadarLevel, isRecovery: Boolean, score: Int): String
     fun dailySentencesRecovery(hrv: Int, rhr: Int): List<String>
     fun dailySentencesAlert(hrvDelta: String, rhrDelta: String): List<String>
     fun dailySentencesCaution(score: Int, moveHeadline: String): List<String>
     fun dailySentencesHigh(hrv: Int, moveHeadline: String): List<String>
     fun dailySentencesSteady(score: Int, moveHeadline: String): List<String>
+    fun bedtimeShort(bedtime: String): String
     fun bedtimeAdvice(bedtime: String, debtText: String?): String
     fun widgetMotto(level: HealthRadarLevel, isRecovery: Boolean, score: Int): String
 
     fun trendNoData(): List<String>
+    fun trendSleepShortCaption(hasDebt: Boolean, onTarget: Boolean): String
     fun trendSleepDebt(avgSleep: String, deepPct: Int, debtText: String): String
     fun trendSleepGood(days: Int, avgSleep: String, deepPct: Int): String
     fun trendSleepShort(avgSleep: String, missingMin: Int): String
+    fun trendHeartShortCaption(isStrain: Boolean, isStrong: Boolean): String
     fun trendHeartStrain(lastHrv: Int, lastRhr: Int, avgHrv: Int): String
     fun trendHeartStrong(lastHrv: Int, avgHrv: Int, avgRhr: Int): String
     fun trendHeartSteady(days: Int, avgHrv: Int, avgRhr: Int): String
+    fun trendStressShortCaption(isHigh: Boolean): String
     fun trendStressHigh(avgStress: Int, avgBb: Int): String
     fun trendStressGood(avgBb: Int, avgStress: Int): String
+    fun trendActivityShortCaption(meetsGoal: Boolean): String
     fun trendActivitySummary(days: Int, avgSteps: String, weeklyIntensity: Int, count: Int, meetsGoal: Boolean): String
 
     fun watchNotificationTitle(score: Int, emoji: String, ageText: String): String
@@ -349,6 +355,14 @@ class DefaultEnglishTextProvider : GarnewTextProvider {
         else -> "Rest well"
     }
 
+    override fun dailyShortCaption(level: HealthRadarLevel, isRecovery: Boolean, score: Int): String = when {
+        isRecovery -> "Recovery mode active"
+        level == HealthRadarLevel.ALERT -> "HRV lower than usual"
+        level == HealthRadarLevel.CAUTION -> "Take an easier pace"
+        score >= 75 -> "Great base for movement"
+        else -> "All within your baseline"
+    }
+
     override fun dailyHeadline(level: HealthRadarLevel, isRecovery: Boolean, score: Int): String = when {
         isRecovery -> "A day focused on recovery"
         level == HealthRadarLevel.ALERT -> "Your body asks for an easier day"
@@ -382,27 +396,43 @@ class DefaultEnglishTextProvider : GarnewTextProvider {
         "$moveHeadline will keep you moving without overreaching."
     )
 
+    override fun bedtimeShort(bedtime: String): String = "Bedtime: $bedtime"
+
     override fun bedtimeAdvice(bedtime: String, debtText: String?): String =
         if (debtText != null) "Suggested bedtime tonight: $bedtime (helps recover $debtText)"
         else "Suggested bedtime tonight: $bedtime (keeps a strong circadian rhythm)"
 
     override fun widgetMotto(level: HealthRadarLevel, isRecovery: Boolean, score: Int): String = when {
-        isRecovery -> "Rest & stay hydrated"
-        level == HealthRadarLevel.ALERT -> "Slow down • Check Radar"
-        score >= 75 -> "Great day for movement"
-        score >= 52 -> "Calm, steady pace"
+        isRecovery -> "Rest & hydrate"
+        level == HealthRadarLevel.ALERT -> "Slow down today"
+        score >= 75 -> "Great base for movement"
+        score >= 52 -> "Steady everyday pace"
         else -> "Focus on recovery"
     }
 
     override fun trendNoData() = listOf("No sleep data", "No heart data", "No stress data", "No activity data")
+    override fun trendSleepShortCaption(hasDebt: Boolean, onTarget: Boolean): String = when {
+        hasDebt -> "Mild sleep debt this week"
+        onTarget -> "Steady sleep rhythm"
+        else -> "Slightly below sleep goal"
+    }
     override fun trendSleepDebt(avgSleep: String, deepPct: Int, debtText: String) = "Avg sleep $avgSleep ($deepPct% deep), debt $debtText."
     override fun trendSleepGood(days: Int, avgSleep: String, deepPct: Int) = "Last $days days avg sleep $avgSleep ($deepPct% deep)."
     override fun trendSleepShort(avgSleep: String, missingMin: Int) = "Avg sleep $avgSleep, $missingMin min below goal."
+    override fun trendHeartShortCaption(isStrain: Boolean, isStrong: Boolean): String = when {
+        isStrain -> "HRV lower than usual"
+        isStrong -> "Strong overnight recovery"
+        else -> "All within your baseline"
+    }
     override fun trendHeartStrain(lastHrv: Int, lastRhr: Int, avgHrv: Int) = "HRV $lastHrv ms, RHR $lastRhr bpm (avg HRV $avgHrv ms)."
     override fun trendHeartStrong(lastHrv: Int, avgHrv: Int, avgRhr: Int) = "HRV $lastHrv ms near top of norm (avg $avgHrv ms, RHR $avgRhr bpm)."
     override fun trendHeartSteady(days: Int, avgHrv: Int, avgRhr: Int) = "Last $days days steady: HRV $avgHrv ms, RHR $avgRhr bpm."
+    override fun trendStressShortCaption(isHigh: Boolean): String =
+        if (isHigh) "Higher load, lighter recharge" else "Balanced stress & battery"
     override fun trendStressHigh(avgStress: Int, avgBb: Int) = "Avg stress $avgStress pts, morning BB $avgBb/100."
     override fun trendStressGood(avgBb: Int, avgStress: Int) = "Morning BB $avgBb/100, stress $avgStress pts."
+    override fun trendActivityShortCaption(meetsGoal: Boolean): String =
+        if (meetsGoal) "Strong weekly movement" else "Room for 1–2 brisk walks"
     override fun trendActivitySummary(days: Int, avgSteps: String, weeklyIntensity: Int, count: Int, meetsGoal: Boolean) =
         "Last $days days avg $avgSteps steps/day, $weeklyIntensity intensity min/wk, $count activities."
 

@@ -1,10 +1,27 @@
 package com.garnew.app.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,13 +35,43 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.LocalBar
+import androidx.compose.material.icons.rounded.LocalCafe
+import androidx.compose.material.icons.rounded.Medication
+import androidx.compose.material.icons.rounded.MoodBad
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Pool
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.Sick
+import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,57 +83,60 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.garnew.app.R
+import com.garnew.app.domain.engine.ReadinessEngine
 import com.garnew.app.domain.model.BaselineMetric
 import com.garnew.app.domain.model.DailyMetric
+import com.garnew.app.domain.model.FitnessPillar
 import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.MetricStatus
+import com.garnew.app.domain.text.CanonicalTags
+import com.garnew.app.ui.theme.AnimatedIntCounter
+import com.garnew.app.ui.theme.GarnewMotion
 import com.garnew.app.ui.theme.GarnewThemeExtras
+import com.garnew.app.ui.theme.expressiveEntrance
+import com.garnew.app.ui.theme.expressivePressScale
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @Composable
 fun GarnewCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    cornerRadius: Dp = 24.dp,
+    cornerRadius: Dp = 28.dp,
+    entranceIndex: Int? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    if (onClick != null) {
-        Card(
-            onClick = onClick,
-            modifier = modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(cornerRadius),
-            colors = CardDefaults.cardColors(containerColor = containerColor),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                content = content
-            )
-        }
-    } else {
-        Card(
-            modifier = modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(cornerRadius),
-            colors = CardDefaults.cardColors(containerColor = containerColor),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                content = content
-            )
-        }
+    val baseModifier = modifier
+        .fillMaxWidth()
+        .then(if (entranceIndex != null) Modifier.expressiveEntrance(entranceIndex) else Modifier)
+        .then(if (onClick != null) Modifier.expressivePressScale(onClick = onClick) else Modifier)
+
+    Card(
+        modifier = baseModifier,
+        shape = RoundedCornerShape(cornerRadius),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            content = content
+        )
     }
 }
 
@@ -95,6 +145,7 @@ fun StatusPill(
     text: String,
     containerColor: Color,
     contentColor: Color,
+    icon: ImageVector? = null,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -103,14 +154,82 @@ fun StatusPill(
         color = containerColor,
         contentColor = contentColor
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (icon != null) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(14.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+fun DetailsPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.expressivePressScale(pressedScale = 0.93f, onClick = onClick),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                contentDescription = stringResource(R.string.details_pill),
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = stringResource(R.string.details_pill),
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GarnewDetailBottomSheet(
+    title: String,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            content()
+        }
     }
 }
 
@@ -144,21 +263,96 @@ fun radarAccentColor(level: HealthRadarLevel): Color {
     }
 }
 
+/**
+ * Material 3 Expressive Wavy Progress Bar rendered smoothly on Compose Canvas.
+ */
 @Composable
-fun MetricProgressRing(
+fun WavyProgressBar(
     progress: Float,
-    valueText: String,
-    label: String,
-    subLabel: String,
-    ringColor: Color,
+    activeColor: Color,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     modifier: Modifier = Modifier,
-    ringSize: Dp = 92.dp,
-    strokeWidth: Dp = 9.dp
+    height: Dp = 14.dp,
+    amplitudeDp: Dp = 3.dp
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing),
-        label = "ring_progress"
+        animationSpec = GarnewMotion.spatialLarge(),
+        label = "wavy_progress"
+    )
+    val infinite = rememberInfiniteTransition(label = "wavy_phase")
+    val phase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "phase"
+    )
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+    ) {
+        val midY = size.height / 2f
+        val strokePx = 4.dp.toPx()
+        val amp = amplitudeDp.toPx()
+        val fillEndX = (size.width * animatedProgress).coerceIn(0f, size.width)
+
+        // Straight subtle track ahead of progress
+        if (fillEndX < size.width) {
+            drawLine(
+                color = trackColor,
+                start = Offset((fillEndX + 4.dp.toPx()).coerceAtMost(size.width), midY),
+                end = Offset(size.width, midY),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+        }
+
+        // Animated sinusoidal wave for filled progress
+        if (fillEndX > 2f) {
+            val waveLen = 22.dp.toPx()
+            val path = Path()
+            val step = 3f
+            var x = 0f
+            while (x <= fillEndX) {
+                val edgeTaper = min(1f, min(x / 10f, (fillEndX - x) / 10f)).coerceIn(0f, 1f)
+                val y = midY + sin((x / waveLen) * (2.0 * PI).toFloat() - phase) * amp * edgeTaper
+                if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+                x += step
+            }
+            path.lineTo(fillEndX, midY)
+            drawPath(
+                path = path,
+                color = activeColor,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+        }
+    }
+}
+
+/**
+ * Large thick animated Hero Readiness Ring with gradient sweep and tabular animated counter.
+ */
+@Composable
+fun HeroReadinessRing(
+    score: Int,
+    accentColor: Color,
+    secondaryColor: Color,
+    statusPillText: String,
+    pillContainer: Color,
+    pillContent: Color,
+    modifier: Modifier = Modifier,
+    ringSize: Dp = 176.dp,
+    strokeWidth: Dp = 16.dp
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = (score / 100f).coerceIn(0.05f, 1f),
+        animationSpec = GarnewMotion.spatialLarge(),
+        label = "hero_ring_progress"
     )
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
 
@@ -174,56 +368,274 @@ fun MetricProgressRing(
                 val strokePx = strokeWidth.toPx()
                 val inset = strokePx / 2f
                 val arcSize = Size(size.width - strokePx, size.height - strokePx)
+
                 drawArc(
                     color = trackColor,
-                    startAngle = -90f,
-                    sweepAngle = 360f,
+                    startAngle = 135f,
+                    sweepAngle = 270f,
                     useCenter = false,
                     topLeft = Offset(inset, inset),
                     size = arcSize,
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
                 drawArc(
-                    color = ringColor,
-                    startAngle = -90f,
-                    sweepAngle = (animatedProgress * 360f).coerceAtLeast(8f),
+                    brush = Brush.sweepGradient(
+                        colors = listOf(secondaryColor, accentColor, accentColor)
+                    ),
+                    startAngle = 135f,
+                    sweepAngle = (animatedProgress * 270f).coerceAtLeast(10f),
                     useCenter = false,
                     topLeft = Offset(inset, inset),
                     size = arcSize,
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
             }
-            Text(
-                text = valueText,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                AnimatedIntCounter(
+                    targetValue = score,
+                    suffix = "%",
+                    style = MaterialTheme.typography.displayLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.ring_readiness),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
-        )
-        Text(
-            text = subLabel,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+        Spacer(modifier = Modifier.height(6.dp))
+        StatusPill(
+            text = statusPillText,
+            containerColor = pillContainer,
+            contentColor = pillContent
         )
     }
 }
 
+/**
+ * Miniature proportional sleep-stages bar for the Today Bento Sleep tile.
+ */
 @Composable
-fun PersonalNormBar(
+fun MiniSleepStagesStrip(
+    deepMin: Int,
+    remMin: Int,
+    lightMin: Int,
+    awakeMin: Int,
+    modifier: Modifier = Modifier
+) {
+    val sem = GarnewThemeExtras.semantic
+    val total = (deepMin + remMin + lightMin + awakeMin).coerceAtLeast(1).toFloat()
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(deepMin, remMin, lightMin) {
+        reveal.animateTo(1f, GarnewMotion.spatialLarge())
+    }
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(10.dp)
+            .clip(CircleShape)
+    ) {
+        val w = size.width * reveal.value
+        val gap = 2.dp.toPx()
+        var x = 0f
+        listOf(
+            deepMin to sem.sleepDeep,
+            remMin to sem.sleepRem,
+            lightMin to sem.sleepLight,
+            awakeMin to sem.sleepAwake
+        ).forEach { (mins, color) ->
+            if (mins > 0) {
+                val segW = ((mins / total) * w - gap).coerceAtLeast(3f)
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(x, 0f),
+                    size = Size(segW, size.height),
+                    cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                )
+                x += segW + gap
+            }
+        }
+    }
+}
+
+/**
+ * Graphical Slower <- | -> Faster gauge for Fitness Age Aging Pace (e.g. 0.85x).
+ */
+@Composable
+fun AgingPaceSlider(
+    pace: Double,
+    modifier: Modifier = Modifier
+) {
+    val sem = GarnewThemeExtras.semantic
+    // Map pace [0.65 .. 1.35] -> [0f .. 1f], where 1.0x = 0.5f center
+    val targetFrac = ((pace.toFloat() - 0.65f) / 0.70f).coerceIn(0.05f, 0.95f)
+    val animatedFrac by animateFloatAsState(
+        targetValue = targetFrac,
+        animationSpec = GarnewMotion.spatialLarge(),
+        label = "aging_pace_dot"
+    )
+    val dotColor = when {
+        pace <= 0.95 -> sem.good
+        pace >= 1.06 -> sem.alert
+        else -> sem.caution
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(20.dp)
+        ) {
+            val midY = size.height / 2f
+            val barH = 8.dp.toPx()
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(sem.good.copy(alpha = 0.45f), sem.caution.copy(alpha = 0.35f), sem.alert.copy(alpha = 0.45f))
+                ),
+                topLeft = Offset(0f, midY - barH / 2f),
+                size = Size(size.width, barH),
+                cornerRadius = CornerRadius(barH / 2f, barH / 2f)
+            )
+            // Center 1.0x tick
+            drawLine(
+                color = Color.White.copy(alpha = 0.7f),
+                start = Offset(size.width / 2f, midY - barH),
+                end = Offset(size.width / 2f, midY + barH),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            val cx = size.width * animatedFrac
+            drawCircle(color = Color.White, radius = 8.5.dp.toPx(), center = Offset(cx, midY))
+            drawCircle(color = dotColor, radius = 6.dp.toPx(), center = Offset(cx, midY))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "← ${stringResource(R.string.pace_slower)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = sem.good
+            )
+            Text(
+                text = "1.0x",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "${stringResource(R.string.pace_faster)} →",
+                style = MaterialTheme.typography.labelSmall,
+                color = sem.alert
+            )
+        }
+    }
+}
+
+/**
+ * Tornado / Diverging Bar for each Fitness Age Pillar:
+ * Negative impact (younger) extends LEFT in green; positive impact (older) extends RIGHT in coral.
+ */
+@Composable
+fun DivergingPillarRow(
+    pillar: FitnessPillar,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val sem = GarnewThemeExtras.semantic
+    val isGood = pillar.ageImpactYears <= 0.0
+    val barColor = if (isGood) sem.good else sem.alert
+    val normalizedMag = (abs(pillar.ageImpactYears).toFloat() / 2.5f).coerceIn(0.06f, 1f)
+    val animatedMag by animateFloatAsState(
+        targetValue = normalizedMag,
+        animationSpec = GarnewMotion.spatialLarge(),
+        label = "pillar_bar_${pillar.id}"
+    )
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .expressivePressScale(pressedScale = 0.97f, onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = barColor,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = pillar.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            StatusPill(
+                text = pillar.formattedImpact,
+                containerColor = if (isGood) sem.goodContainer else sem.alertContainer,
+                contentColor = if (isGood) sem.onGoodContainer else sem.onAlertContainer
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+        ) {
+            val midX = size.width / 2f
+            val h = size.height
+            drawRoundRect(
+                color = trackColor,
+                topLeft = Offset(0f, 1.dp.toPx()),
+                size = Size(size.width, h - 2.dp.toPx()),
+                cornerRadius = CornerRadius(h / 2f, h / 2f)
+            )
+            val barW = (midX * 0.92f) * animatedMag
+            val leftX = if (isGood) midX - barW else midX
+            drawRoundRect(
+                color = barColor,
+                topLeft = Offset(leftX, 0f),
+                size = Size(barW.coerceAtLeast(6.dp.toPx()), h),
+                cornerRadius = CornerRadius(h / 2f, h / 2f)
+            )
+            drawLine(
+                color = Color.White.copy(alpha = 0.85f),
+                start = Offset(midX, 0f),
+                end = Offset(midX, h),
+                strokeWidth = 2.dp.toPx()
+            )
+        }
+    }
+}
+
+/**
+ * Compact Visual-First Personal Norm Slider (no paragraphs; tap opens detail BottomSheet).
+ */
+@Composable
+fun CompactNormSlider(
     metric: BaselineMetric,
-    explanation: String,
     isFlagged: Boolean = false,
     isSevere: Boolean = false,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val sem = GarnewThemeExtras.semantic
@@ -251,45 +663,49 @@ fun PersonalNormBar(
     val locale = Locale.getDefault()
     val currentFormatted = when (metric.key) {
         "rhr", "nightStress", "steps" -> "${metric.currentValue.roundToInt()} ${metric.unit}"
-        "sleep" -> {
-            val mins = metric.currentValue.roundToInt()
-            "${mins / 60}h ${mins % 60}m"
-        }
+        "sleep" -> ReadinessEngine.formatDuration(metric.currentValue.roundToInt())
         else -> "${String.format(locale, "%.1f", metric.currentValue)} ${metric.unit}"
     }
-    val meanFormatted = when (metric.key) {
-        "rhr", "nightStress", "steps" -> "${metric.mean30d.roundToInt()} ${metric.unit}"
-        "sleep" -> {
-            val mins = metric.mean30d.roundToInt()
-            "${mins / 60}h ${mins % 60}m"
-        }
-        else -> "${String.format(locale, "%.1f", metric.mean30d)} ${metric.unit}"
-    }
 
-    val markerFraction = ((metric.zScore.toFloat() + 2.5f) / 5.0f).coerceIn(0.04f, 0.96f)
+    val targetFraction = ((metric.zScore.toFloat() + 2.5f) / 5.0f).coerceIn(0.05f, 0.95f)
+    val animatedMarker by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = GarnewMotion.spatialLarge(),
+        label = "norm_marker_${metric.key}"
+    )
     val trackBg = MaterialTheme.colorScheme.surfaceVariant
-    val normalBandColor = sem.good.copy(alpha = 0.25f)
+    val normalBandColor = sem.good.copy(alpha = 0.28f)
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .expressivePressScale(pressedScale = 0.97f, onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 4.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
                 Text(
                     text = metric.label,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.today_norm_format, currentFormatted, meanFormatted),
-                    style = MaterialTheme.typography.bodySmall,
+                    text = currentFormatted,
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
             StatusPill(
                 text = metric.formattedDelta,
                 containerColor = pillBg,
@@ -297,82 +713,304 @@ fun PersonalNormBar(
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(18.dp)
+                .height(16.dp)
         ) {
-            val barHeight = 8.dp.toPx()
-            val centerY = size.height / 2f
-            val topY = centerY - barHeight / 2f
-
+            val barH = 8.dp.toPx()
+            val midY = size.height / 2f
             drawRoundRect(
                 color = trackBg,
-                topLeft = Offset(0f, topY),
-                size = Size(size.width, barHeight),
-                cornerRadius = CornerRadius(barHeight / 2f, barHeight / 2f)
+                topLeft = Offset(0f, midY - barH / 2f),
+                size = Size(size.width, barH),
+                cornerRadius = CornerRadius(barH / 2f, barH / 2f)
             )
-            val normLeft = size.width * 0.30f
-            val normWidth = size.width * 0.40f
             drawRoundRect(
                 color = normalBandColor,
-                topLeft = Offset(normLeft, topY),
-                size = Size(normWidth, barHeight),
-                cornerRadius = CornerRadius(barHeight / 2f, barHeight / 2f)
+                topLeft = Offset(size.width * 0.30f, midY - barH / 2f),
+                size = Size(size.width * 0.40f, barH),
+                cornerRadius = CornerRadius(barH / 2f, barH / 2f)
             )
-            drawLine(
-                color = accent.copy(alpha = 0.45f),
-                start = Offset(size.width * 0.5f, topY - 2.dp.toPx()),
-                end = Offset(size.width * 0.5f, topY + barHeight + 2.dp.toPx()),
-                strokeWidth = 1.5.dp.toPx()
-            )
-            val markerX = size.width * markerFraction
-            drawCircle(
-                color = Color.White,
-                radius = 8.dp.toPx(),
-                center = Offset(markerX, centerY)
-            )
-            drawCircle(
-                color = accent,
-                radius = 6.dp.toPx(),
-                center = Offset(markerX, centerY)
+            val markerX = size.width * animatedMarker
+            drawCircle(color = Color.White, radius = 7.5.dp.toPx(), center = Offset(markerX, midY))
+            drawCircle(color = accent, radius = 5.5.dp.toPx(), center = Offset(markerX, midY))
+        }
+    }
+}
+
+/**
+ * Expressive Shape-Morphing Filter Chip:
+ * Morphs corner radius between `14.dp` (unselected) and `28.dp` full pill (selected),
+ * with animated check icon, spring color shift, and subtle haptic feedback.
+ */
+@Composable
+fun ExpressiveFilterChip(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selectedContainer: Color = MaterialTheme.colorScheme.primaryContainer,
+    selectedContent: Color = MaterialTheme.colorScheme.onPrimaryContainer
+) {
+    val cornerRadius by animateDpAsState(
+        targetValue = if (selected) 26.dp else 14.dp,
+        animationSpec = GarnewMotion.spatialSmall(),
+        label = "chip_morph_radius"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) selectedContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        animationSpec = GarnewMotion.effects(),
+        label = "chip_bg"
+    )
+    val fgColor by animateColorAsState(
+        targetValue = if (selected) selectedContent else MaterialTheme.colorScheme.onSurface,
+        animationSpec = GarnewMotion.effects(),
+        label = "chip_fg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) selectedContent.copy(alpha = 0.25f) else Color.Transparent,
+        animationSpec = GarnewMotion.effects(),
+        label = "chip_border"
+    )
+
+    val shape = RoundedCornerShape(cornerRadius)
+    Surface(
+        modifier = modifier
+            .expressivePressScale(pressedScale = 0.94f, onClick = onClick)
+            .border(1.dp, borderColor, shape),
+        shape = shape,
+        color = bgColor,
+        contentColor = fgColor
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            AnimatedVisibility(
+                visible = selected,
+                enter = fadeIn(GarnewMotion.effects()) + expandHorizontally(GarnewMotion.spatialSmall()),
+                exit = fadeOut(GarnewMotion.effects()) + shrinkHorizontally(GarnewMotion.spatialSmall())
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            if (!selected) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
 
+/**
+ * Visual comparison bar (`With tag` vs `Without`) for Journal correlation cards.
+ */
+@Composable
+fun MiniComparisonBar(
+    deltaPercent: Double,
+    isPositive: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val sem = GarnewThemeExtras.semantic
+    val baseFrac = 0.65f
+    val withFrac = (baseFrac + (deltaPercent.toFloat() / 100f)).coerceIn(0.18f, 0.98f)
+    val animWith by animateFloatAsState(
+        targetValue = withFrac,
+        animationSpec = GarnewMotion.spatialLarge(),
+        label = "comp_with"
+    )
+    val activeColor = if (isPositive) sem.good else sem.alert
+    val mutedColor = MaterialTheme.colorScheme.outlineVariant
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.with_habit),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(62.dp)
+            )
+            Canvas(modifier = Modifier.weight(1f).height(8.dp)) {
+                drawRoundRect(
+                    color = activeColor,
+                    size = Size(size.width * animWith, size.height),
+                    cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.without_habit),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(62.dp)
+            )
+            Canvas(modifier = Modifier.weight(1f).height(8.dp)) {
+                drawRoundRect(
+                    color = mutedColor,
+                    size = Size(size.width * baseFrac, size.height),
+                    cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Interactive Touch-Scrubbable Sleep Stages Bar Chart with animated bar growth + CLOCK_TICK haptic.
+ */
+@Composable
+fun InteractiveSleepStagesChart(
+    metrics: List<DailyMetric>,
+    goalMinutes: Int,
+    modifier: Modifier = Modifier
+) {
+    if (metrics.isEmpty()) return
+    val sem = GarnewThemeExtras.semantic
+    val view = LocalView.current
+    val maxMinutes = max(metrics.maxOf { it.sleepDurationMin + it.awakeMin }, goalMinutes + 45).coerceAtLeast(360)
+    val goalLineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+    val shortDateFmt = DateTimeFormatter.ofPattern("dd.MM")
+
+    val grow = remember(metrics.size) { Animatable(0f) }
+    LaunchedEffect(metrics.size, metrics.lastOrNull()?.date) {
+        grow.snapTo(0f)
+        grow.animateTo(1f, GarnewMotion.spatialLarge())
+    }
+
+    var selectedIdx by remember(metrics.size) { mutableStateOf<Int?>(null) }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        // Touch-scrub tooltip pill
+        val active = selectedIdx?.let { metrics.getOrNull(it) }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(26.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (active != null) {
+                StatusPill(
+                    text = "${active.date.format(shortDateFmt)} • ${ReadinessEngine.formatDuration(active.sleepDurationMin)} (D ${active.deepSleepMin}m / R ${active.remSleepMin}m)",
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.scrub_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(156.dp)
+                .pointerInput(metrics) {
+                    detectTapGestures { offset ->
+                        val idx = ((offset.x / size.width) * metrics.size).toInt().coerceIn(0, metrics.lastIndex)
+                        if (selectedIdx != idx) {
+                            selectedIdx = idx
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                    }
+                }
+                .pointerInput(metrics) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = { selectedIdx = null },
+                        onDragCancel = { selectedIdx = null }
+                    ) { change, _ ->
+                        val idx = ((change.position.x / size.width) * metrics.size).toInt().coerceIn(0, metrics.lastIndex)
+                        if (selectedIdx != idx) {
+                            selectedIdx = idx
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                    }
+                }
+        ) {
+            val count = metrics.size
+            val slotWidth = size.width / count.coerceAtLeast(1)
+            val barWidth = (slotWidth * 0.64f).coerceIn(5.dp.toPx(), 26.dp.toPx())
+            val h = size.height
+
+            val goalY = h - (goalMinutes.toFloat() / maxMinutes.toFloat()) * h
+            drawLine(
+                color = goalLineColor,
+                start = Offset(0f, goalY),
+                end = Offset(size.width, goalY),
+                strokeWidth = 1.5.dp.toPx()
+            )
+
+            metrics.forEachIndexed { idx, m ->
+                val centerX = idx * slotWidth + slotWidth / 2f
+                val leftX = centerX - barWidth / 2f
+                val dimmed = selectedIdx != null && selectedIdx != idx
+                val alphaFactor = if (dimmed) 0.35f else 1f
+                var currentBottom = h
+
+                fun drawSegment(minutes: Int, color: Color) {
+                    if (minutes <= 0) return
+                    val segHeight = (minutes.toFloat() / maxMinutes.toFloat()) * h * grow.value
+                    val top = (currentBottom - segHeight).coerceAtLeast(0f)
+                    drawRoundRect(
+                        color = color.copy(alpha = alphaFactor),
+                        topLeft = Offset(leftX, top),
+                        size = Size(barWidth, (currentBottom - top).coerceAtLeast(1f)),
+                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                    )
+                    currentBottom = top
+                }
+
+                drawSegment(m.deepSleepMin, sem.sleepDeep)
+                drawSegment(m.remSleepMin, sem.sleepRem)
+                drawSegment(m.lightSleepMin, sem.sleepLight)
+                drawSegment(m.awakeMin, sem.sleepAwake)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = stringResource(R.string.status_below_norm),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = stringResource(R.string.status_normal_label),
-                style = MaterialTheme.typography.labelSmall,
-                color = sem.good
-            )
-            Text(
-                text = stringResource(R.string.status_above_norm),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            LegendDot(color = sem.sleepDeep, label = stringResource(R.string.stage_deep))
+            LegendDot(color = sem.sleepRem, label = stringResource(R.string.stage_rem))
+            LegendDot(color = sem.sleepLight, label = stringResource(R.string.stage_light))
+            LegendDot(color = sem.sleepAwake, label = stringResource(R.string.stage_awake))
         }
-
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = explanation,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
+/**
+ * Interactive Touch-Scrubbable Bézier Trend Chart with shaded 30d personal norm band & haptic tooltip.
+ */
 @Composable
-fun TrendLineChart(
+fun InteractiveTrendLineChart(
     values: List<Double>,
     dates: List<String>,
     lineColor: Color,
@@ -390,21 +1028,86 @@ fun TrendLineChart(
         return
     }
 
+    val view = LocalView.current
     val minVal = min(values.min(), bandLow ?: values.min())
     val maxVal = max(values.max(), bandHigh ?: values.max())
     val range = (maxVal - minVal).coerceAtLeast(1.0)
-    val paddedMin = minVal - range * 0.12
-    val paddedMax = maxVal + range * 0.12
+    val paddedMin = minVal - range * 0.14
+    val paddedMax = maxVal + range * 0.14
     val totalRange = (paddedMax - paddedMin).coerceAtLeast(1.0)
 
-    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
     val bandColor = lineColor.copy(alpha = 0.14f)
 
+    val progress = remember(values.size) { Animatable(0f) }
+    LaunchedEffect(values.size, values.lastOrNull()) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, GarnewMotion.spatialLarge())
+    }
+
+    var selectedIdx by remember(values.size) { mutableStateOf<Int?>(null) }
+
     Column(modifier = modifier.fillMaxWidth()) {
+        val activeIdx = selectedIdx
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(24.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (activeIdx != null) {
+                val valStr = String.format(Locale.getDefault(), "%.1f", values[activeIdx])
+                StatusPill(
+                    text = "${dates.getOrElse(activeIdx) { "" }} • $valStr $unit",
+                    containerColor = lineColor.copy(alpha = 0.18f),
+                    contentColor = lineColor
+                )
+            } else {
+                Text(
+                    text = stringResource(
+                        R.string.avg_label_format,
+                        String.format(Locale.getDefault(), "%.1f", values.average()),
+                        unit
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = lineColor
+                )
+            }
+            Text(
+                text = "${dates.firstOrNull().orEmpty()} – ${dates.lastOrNull().orEmpty()}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(148.dp)
+                .height(142.dp)
+                .pointerInput(values) {
+                    detectTapGestures { offset ->
+                        val idx = ((offset.x / size.width) * (values.size - 1)).roundToInt().coerceIn(0, values.lastIndex)
+                        if (selectedIdx != idx) {
+                            selectedIdx = idx
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                    }
+                }
+                .pointerInput(values) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = { selectedIdx = null },
+                        onDragCancel = { selectedIdx = null }
+                    ) { change, _ ->
+                        val idx = ((change.position.x / size.width) * (values.size - 1)).roundToInt().coerceIn(0, values.lastIndex)
+                        if (selectedIdx != idx) {
+                            selectedIdx = idx
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                    }
+                }
         ) {
             val w = size.width
             val h = size.height
@@ -412,26 +1115,21 @@ fun TrendLineChart(
 
             fun yFor(v: Double): Float {
                 val frac = ((v - paddedMin) / totalRange).toFloat().coerceIn(0f, 1f)
-                return h - frac * h
+                return h - frac * h * progress.value
             }
 
-            listOf(0.2f, 0.5f, 0.8f).forEach { frac ->
-                drawLine(
-                    color = gridColor,
-                    start = Offset(0f, h * frac),
-                    end = Offset(w, h * frac),
-                    strokeWidth = 1.dp.toPx()
-                )
+            listOf(0.25f, 0.55f, 0.85f).forEach { frac ->
+                drawLine(gridColor, Offset(0f, h * frac), Offset(w, h * frac), 1.dp.toPx())
             }
 
             if (bandLow != null && bandHigh != null) {
-                val topY = yFor(bandHigh)
-                val bottomY = yFor(bandLow)
+                val topY = h - (((bandHigh - paddedMin) / totalRange).toFloat().coerceIn(0f, 1f)) * h
+                val bottomY = h - (((bandLow - paddedMin) / totalRange).toFloat().coerceIn(0f, 1f)) * h
                 drawRoundRect(
                     color = bandColor,
                     topLeft = Offset(0f, topY),
                     size = Size(w, (bottomY - topY).coerceAtLeast(4f)),
-                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                    cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
                 )
             }
 
@@ -456,224 +1154,162 @@ fun TrendLineChart(
 
             drawPath(
                 path = fillPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(lineColor.copy(alpha = 0.22f), Color.Transparent)
-                )
+                brush = Brush.verticalGradient(listOf(lineColor.copy(alpha = 0.24f), Color.Transparent))
             )
             drawPath(
                 path = linePath,
                 color = lineColor,
-                style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
             )
 
-            val stride = if (values.size <= 10) 1 else 5
-            points.forEachIndexed { idx, pt ->
-                if (idx % stride == 0 || idx == points.lastIndex) {
-                    drawCircle(
-                        color = lineColor,
-                        radius = if (idx == points.lastIndex) 5.dp.toPx() else 3.2.dp.toPx(),
-                        center = pt
-                    )
-                }
+            // Active scrubbed indicator or latest point
+            val highlightIdx = selectedIdx ?: points.lastIndex
+            val pt = points[highlightIdx]
+            if (selectedIdx != null) {
+                drawLine(
+                    color = lineColor.copy(alpha = 0.45f),
+                    start = Offset(pt.x, 0f),
+                    end = Offset(pt.x, h),
+                    strokeWidth = 1.5.dp.toPx()
+                )
             }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = dates.firstOrNull().orEmpty(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = stringResource(
-                    R.string.avg_label_format,
-                    String.format(Locale.getDefault(), "%.1f", values.average()),
-                    unit
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = lineColor
-            )
-            Text(
-                text = dates.lastOrNull().orEmpty(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            drawCircle(color = Color.White, radius = 6.5.dp.toPx(), center = pt)
+            drawCircle(color = lineColor, radius = 4.5.dp.toPx(), center = pt)
         }
     }
 }
 
+/**
+ * Interactive Gradient Area Chart for Body Battery & Stress with touch scrubbing.
+ */
 @Composable
-fun SleepStagesChart(
-    metrics: List<DailyMetric>,
-    goalMinutes: Int,
-    modifier: Modifier = Modifier
-) {
-    if (metrics.isEmpty()) return
-    val sem = GarnewThemeExtras.semantic
-    val maxMinutes = max(metrics.maxOf { it.sleepDurationMin + it.awakeMin }, goalMinutes + 45).coerceAtLeast(360)
-    val goalLineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-    val shortDateFmt = DateTimeFormatter.ofPattern("dd.MM")
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(150.dp)
-        ) {
-            val count = metrics.size
-            val slotWidth = size.width / count.coerceAtLeast(1)
-            val barWidth = (slotWidth * 0.62f).coerceIn(5.dp.toPx(), 24.dp.toPx())
-            val h = size.height
-
-            val goalY = h - (goalMinutes.toFloat() / maxMinutes.toFloat()) * h
-            drawLine(
-                color = goalLineColor,
-                start = Offset(0f, goalY),
-                end = Offset(size.width, goalY),
-                strokeWidth = 1.5.dp.toPx()
-            )
-
-            metrics.forEachIndexed { idx, m ->
-                val centerX = idx * slotWidth + slotWidth / 2f
-                val leftX = centerX - barWidth / 2f
-                var currentBottom = h
-
-                fun drawSegment(minutes: Int, color: Color) {
-                    if (minutes <= 0) return
-                    val segHeight = (minutes.toFloat() / maxMinutes.toFloat()) * h
-                    val top = (currentBottom - segHeight).coerceAtLeast(0f)
-                    drawRoundRect(
-                        color = color,
-                        topLeft = Offset(leftX, top),
-                        size = Size(barWidth, (currentBottom - top).coerceAtLeast(1f)),
-                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
-                    )
-                    currentBottom = top
-                }
-
-                drawSegment(m.deepSleepMin, sem.sleepDeep)
-                drawSegment(m.remSleepMin, sem.sleepRem)
-                drawSegment(m.lightSleepMin, sem.sleepLight)
-                drawSegment(m.awakeMin, sem.sleepAwake)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = metrics.first().date.format(shortDateFmt),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = stringResource(R.string.trends_sleep_goal_format, "${goalMinutes / 60}h ${goalMinutes % 60}m"),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = metrics.last().date.format(shortDateFmt),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            LegendDot(color = sem.sleepDeep, label = stringResource(R.string.stage_deep))
-            LegendDot(color = sem.sleepRem, label = stringResource(R.string.stage_rem))
-            LegendDot(color = sem.sleepLight, label = stringResource(R.string.stage_light))
-            LegendDot(color = sem.sleepAwake, label = stringResource(R.string.stage_awake))
-        }
-    }
-}
-
-@Composable
-fun StressBodyBatteryChart(
+fun InteractiveStressBatteryAreaChart(
     metrics: List<DailyMetric>,
     modifier: Modifier = Modifier
 ) {
     if (metrics.size < 2) return
     val sem = GarnewThemeExtras.semantic
+    val view = LocalView.current
     val bbColor = sem.good
-    val stressColor = sem.caution.copy(alpha = 0.65f)
+    val stressColor = sem.caution
     val shortDateFmt = DateTimeFormatter.ofPattern("dd.MM")
 
+    val progress = remember(metrics.size) { Animatable(0f) }
+    LaunchedEffect(metrics.size, metrics.lastOrNull()?.date) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, GarnewMotion.spatialLarge())
+    }
+
+    var selectedIdx by remember(metrics.size) { mutableStateOf<Int?>(null) }
+
     Column(modifier = modifier.fillMaxWidth()) {
+        val active = selectedIdx?.let { metrics.getOrNull(it) }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(24.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (active != null) {
+                StatusPill(
+                    text = "${active.date.format(shortDateFmt)} • BB ${active.bodyBatteryMorning} / S ${active.avgStress}",
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LegendDot(color = bbColor, label = stringResource(R.string.legend_body_battery))
+                    LegendDot(color = stressColor, label = stringResource(R.string.legend_stress))
+                }
+            }
+            Text(
+                text = "${metrics.first().date.format(shortDateFmt)} – ${metrics.last().date.format(shortDateFmt)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(144.dp)
+                .pointerInput(metrics) {
+                    detectTapGestures { offset ->
+                        val idx = ((offset.x / size.width) * (metrics.size - 1)).roundToInt().coerceIn(0, metrics.lastIndex)
+                        if (selectedIdx != idx) {
+                            selectedIdx = idx
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                    }
+                }
+                .pointerInput(metrics) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = { selectedIdx = null },
+                        onDragCancel = { selectedIdx = null }
+                    ) { change, _ ->
+                        val idx = ((change.position.x / size.width) * (metrics.size - 1)).roundToInt().coerceIn(0, metrics.lastIndex)
+                        if (selectedIdx != idx) {
+                            selectedIdx = idx
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                    }
+                }
         ) {
             val h = size.height
-            val count = metrics.size
-            val slotW = size.width / count.coerceAtLeast(1)
-            val barW = (slotW * 0.48f).coerceIn(4.dp.toPx(), 18.dp.toPx())
+            val stepX = size.width / (metrics.size - 1).coerceAtLeast(1)
 
-            metrics.forEachIndexed { idx, m ->
-                val barH = (m.avgStress.coerceIn(0, 100) / 100f) * h
-                val x = idx * slotW + (slotW - barW) / 2f
-                drawRoundRect(
-                    color = stressColor,
-                    topLeft = Offset(x, h - barH),
-                    size = Size(barW, barH),
-                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-                )
-            }
-
-            val path = Path()
-            val pts = metrics.mapIndexed { idx, m ->
-                val x = idx * slotW + slotW / 2f
-                val y = h - (m.bodyBatteryMorning.coerceIn(0, 100) / 100f) * h
-                Offset(x, y)
-            }
-            pts.forEachIndexed { idx, pt ->
-                if (idx == 0) path.moveTo(pt.x, pt.y) else {
-                    val prev = pts[idx - 1]
-                    val midX = (prev.x + pt.x) / 2f
-                    path.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+            fun buildCurves(selector: (DailyMetric) -> Int): Pair<Path, Path> {
+                val line = Path()
+                val area = Path()
+                val pts = metrics.mapIndexed { idx, m ->
+                    val y = h - (selector(m).coerceIn(0, 100) / 100f) * h * progress.value
+                    Offset(idx * stepX, y)
                 }
+                pts.forEachIndexed { idx, pt ->
+                    if (idx == 0) {
+                        line.moveTo(pt.x, pt.y)
+                        area.moveTo(pt.x, h)
+                        area.lineTo(pt.x, pt.y)
+                    } else {
+                        val prev = pts[idx - 1]
+                        val midX = (prev.x + pt.x) / 2f
+                        line.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                        area.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                    }
+                }
+                area.lineTo(pts.last().x, h)
+                area.close()
+                return line to area
             }
-            drawPath(
-                path = path,
-                color = bbColor,
-                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-            )
-            pts.lastOrNull()?.let { last ->
-                drawCircle(color = bbColor, radius = 5.dp.toPx(), center = last)
-            }
-        }
 
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = metrics.first().date.format(shortDateFmt),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            val (bbLine, bbArea) = buildCurves { it.bodyBatteryMorning }
+            val (stLine, stArea) = buildCurves { it.avgStress }
+
+            drawPath(
+                path = bbArea,
+                brush = Brush.verticalGradient(listOf(bbColor.copy(alpha = 0.30f), Color.Transparent))
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                LegendDot(color = bbColor, label = stringResource(R.string.legend_body_battery))
-                LegendDot(color = sem.caution, label = stringResource(R.string.legend_stress))
+            drawPath(
+                path = stArea,
+                brush = Brush.verticalGradient(listOf(stressColor.copy(alpha = 0.24f), Color.Transparent))
+            )
+            drawPath(bbLine, bbColor, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(stLine, stressColor, style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round))
+
+            val idx = selectedIdx ?: metrics.lastIndex
+            val x = idx * stepX
+            val bbY = h - (metrics[idx].bodyBatteryMorning / 100f) * h * progress.value
+            val stY = h - (metrics[idx].avgStress / 100f) * h * progress.value
+            if (selectedIdx != null) {
+                drawLine(bbColor.copy(alpha = 0.4f), Offset(x, 0f), Offset(x, h), 1.5.dp.toPx())
             }
-            Text(
-                text = metrics.last().date.format(shortDateFmt),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            drawCircle(Color.White, 6.dp.toPx(), Offset(x, bbY))
+            drawCircle(bbColor, 4.dp.toPx(), Offset(x, bbY))
+            drawCircle(Color.White, 5.dp.toPx(), Offset(x, stY))
+            drawCircle(stressColor, 3.5.dp.toPx(), Offset(x, stY))
         }
     }
 }
@@ -694,4 +1330,35 @@ private fun LegendDot(color: Color, label: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+/** Maps canonical habit, symptom, and activity keys to expressive Material icons. */
+fun iconForTagKey(keyOrLabel: String): ImageVector = when (CanonicalTags.canonicalize(keyOrLabel)) {
+    CanonicalTags.HABIT_LATE_DINNER -> Icons.Rounded.Restaurant
+    CanonicalTags.HABIT_COFFEE_15 -> Icons.Rounded.LocalCafe
+    CanonicalTags.HABIT_ALCOHOL -> Icons.Rounded.LocalBar
+    CanonicalTags.HABIT_WALK -> Icons.AutoMirrored.Rounded.DirectionsWalk
+    CanonicalTags.HABIT_WORKOUT -> Icons.Rounded.FitnessCenter
+    CanonicalTags.HABIT_MAGNESIUM -> Icons.Rounded.Medication
+    CanonicalTags.HABIT_SCREEN_BED -> Icons.Rounded.PhoneAndroid
+    CanonicalTags.HABIT_HIGH_STRESS -> Icons.Rounded.Bolt
+    CanonicalTags.SYM_SORE_THROAT -> Icons.Rounded.Sick
+    CanonicalTags.SYM_COLD -> Icons.Rounded.Air
+    CanonicalTags.SYM_FEVER -> Icons.Rounded.Thermostat
+    CanonicalTags.SYM_ALLERGY -> Icons.Rounded.Air
+    CanonicalTags.SYM_STRESS_FATIGUE -> Icons.Rounded.Psychology
+    CanonicalTags.SYM_HANGOVER -> Icons.Rounded.LocalBar
+    CanonicalTags.SYM_MUSCLE_ACHE -> Icons.Rounded.FitnessCenter
+    CanonicalTags.SYM_HEADACHE -> Icons.Rounded.MoodBad
+    else -> Icons.Rounded.Tag
+}
+
+fun iconForActivityType(type: String): ImageVector = when {
+    type.contains("run", true) || type.contains("bieg", true) -> Icons.AutoMirrored.Rounded.DirectionsRun
+    type.contains("walk", true) || type.contains("spacer", true) || type.contains("marsz", true) -> Icons.AutoMirrored.Rounded.DirectionsWalk
+    type.contains("cycl", true) || type.contains("rower", true) -> Icons.AutoMirrored.Rounded.DirectionsBike
+    type.contains("swim", true) || type.contains("pływ", true) -> Icons.Rounded.Pool
+    type.contains("yoga", true) || type.contains("joga", true) || type.contains("mobil", true) -> Icons.Rounded.SelfImprovement
+    type.contains("sleep", true) || type.contains("sen", true) -> Icons.Rounded.Bedtime
+    else -> Icons.Rounded.FitnessCenter
 }

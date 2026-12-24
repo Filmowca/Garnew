@@ -77,7 +77,6 @@ fun GarnewAppRoot(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // Show calm 3-step onboarding on first launch (or when replayed from About)
     if (!state.isLoading && !state.preferences.onboardingCompleted) {
         OnboardingScreen(
             initialBirthDate = state.preferences.profile.birthDate,
@@ -189,24 +188,26 @@ fun GarnewAppRoot(
             composable(GarnewTab.TODAY.route) {
                 TodayScreen(
                     state = state,
-                    resolveTagLabel = viewModel::resolveTagDisplay,
                     onSyncNow = viewModel::syncNow,
+                    onToggleQuickHabit = viewModel::toggleTodayHabitQuick,
                     onOpenHealth = { navigateToTab(GarnewTab.HEALTH) },
                     onOpenJournal = { navigateToTab(GarnewTab.JOURNAL) },
-                    onOpenTrends = { navigateToTab(GarnewTab.TRENDS) }
+                    onOpenTrends = { navigateToTab(GarnewTab.TRENDS) },
+                    onDialogOpenChange = { isChildDialogOpen = it }
                 )
             }
             composable(GarnewTab.HEALTH.route) {
                 HealthScreen(
                     state = state,
                     onToggleRecoveryMode = viewModel::toggleRecoveryMode,
-                    onQuickLogSymptoms = viewModel::quickLogSymptomsAndRecovery
+                    onQuickLogSymptoms = viewModel::quickLogSymptomsAndRecovery,
+                    onDialogOpenChange = { isChildDialogOpen = it }
                 )
             }
             composable(GarnewTab.JOURNAL.route) {
                 JournalScreen(
                     state = state,
-                    onSaveCheckIn = viewModel::saveTodayCheckIn,
+                    onSaveCheckInForDate = viewModel::saveCheckInForDate,
                     onAddCustomTag = viewModel::addCustomTag,
                     onDialogOpenChange = { isChildDialogOpen = it }
                 )
@@ -214,11 +215,11 @@ fun GarnewAppRoot(
             composable(GarnewTab.TRENDS.route) {
                 TrendsScreen(
                     state = state,
-                    onSelectPeriodDays = viewModel::setTrendPeriodDays
+                    onSelectPeriodDays = viewModel::setTrendPeriodDays,
+                    onDialogOpenChange = { isChildDialogOpen = it }
                 )
             }
 
-            // Settings Hub + 7 categorized sub-screens
             composable(SETTINGS_HUB_ROUTE) {
                 SettingsHubScreen(
                     state = state,
@@ -284,7 +285,6 @@ fun GarnewAppRoot(
         }
     }
 
-    // Voluntary support prompt: never shown during onboarding, in settings, or over open dialogs
     if (state.showSupportPrompt && isMainTab && !isChildDialogOpen) {
         VoluntarySupportDialog(
             showDontShowAgainCheckbox = state.showSupportDontShowCheckbox,

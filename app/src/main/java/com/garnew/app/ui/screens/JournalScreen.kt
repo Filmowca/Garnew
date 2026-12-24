@@ -1,6 +1,12 @@
 package com.garnew.app.ui.screens
 
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,17 +24,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoGraph
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.HourglassBottom
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.automirrored.rounded.TrendingDown
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -43,27 +44,56 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.garnew.app.R
+import com.garnew.app.domain.model.EarlySymptomSignal
+import com.garnew.app.domain.model.HabitCorrelation
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.text.CanonicalTags
+import com.garnew.app.ui.components.ExpressiveFilterChip
 import com.garnew.app.ui.components.GarnewCard
+import com.garnew.app.ui.components.GarnewDetailBottomSheet
+import com.garnew.app.ui.components.MiniComparisonBar
 import com.garnew.app.ui.components.StatusPill
+import com.garnew.app.ui.components.WavyProgressBar
+import com.garnew.app.ui.components.iconForTagKey
+import com.garnew.app.ui.theme.GarnewMotion
 import com.garnew.app.ui.theme.GarnewThemeExtras
+import com.garnew.app.ui.theme.expressiveEntrance
 import com.garnew.app.ui.viewmodel.GarnewUiState
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.roundToInt
 
+/**
+ * Material 3 Expressive "Journal" Screen (Visual-First):
+ * 1. 7-day interactive mini calendar strip with entry dots
+ * 2. Shape-morphing ExpressiveFilterChips with Material icons + collapsible Note pill
+ * 3. Visual "What works for you" cards (icon + big delta pill + With/Without bar; tap -> BottomSheet)
+ * 4. Pending tags with animated M3 Expressive WavyProgressBar (`2/4 days`)
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun JournalScreen(
     state: GarnewUiState,
-    onSaveCheckIn: (habits: List<String>, symptoms: List<String>, note: String, isSickDay: Boolean) -> Unit,
+    onSaveCheckInForDate: (date: LocalDate, habits: List<String>, symptoms: List<String>, note: String, isSickDay: Boolean) -> Unit,
     onAddCustomTag: (label: String, category: TagCategory) -> Unit,
     onDialogOpenChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val sem = GarnewThemeExtras.semantic
+    val view = LocalView.current
+    val locale = Locale.getDefault()
+    val today = LocalDate.now()
+    val last7Days = remember(today) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
+    val entriesByDate = remember(state.journalEntries) { state.journalEntries.associateBy { it.date } }
+
+    var selectedDate by remember { mutableStateOf(today) }
+    val activeEntry = entriesByDate[selectedDate]
 
     val habitTags = remember(state.customTags) {
         state.customTags.filter { it.category == TagCategory.HABIT && !it.isHidden }
@@ -72,82 +102,142 @@ fun JournalScreen(
         state.customTags.filter { it.category == TagCategory.SYMPTOM && !it.isHidden }
     }
 
-    var selectedHabitKeys by remember {
-        mutableStateOf(state.todayJournal?.habits.orEmpty().map(CanonicalTags::canonicalize).toSet())
-    }
-    var selectedSymptomKeys by remember {
-        mutableStateOf(state.todayJournal?.symptoms.orEmpty().map(CanonicalTags::canonicalize).toSet())
-    }
-    var note by remember { mutableStateOf(state.todayJournal?.note.orEmpty()) }
+    var selectedHabitKeys by remember { mutableStateOf(emptySet<String>()) }
+    var selectedSymptomKeys by remember { mutableStateOf(emptySet<String>()) }
+    var note by remember { mutableStateOf("") }
+    var showNoteField by remember { mutableStateOf(false) }
     var showAddTagDialog by remember { mutableStateOf(false) }
+    var inspectedCorrelation by remember { mutableStateOf<HabitCorrelation?>(null) }
+    var inspectedSignal by remember { mutableStateOf<EarlySymptomSignal?>(null) }
 
-    LaunchedEffect(showAddTagDialog) {
-        onDialogOpenChange(showAddTagDialog)
+    LaunchedEffect(selectedDate, activeEntry?.updatedAtEpochMs) {
+        selectedHabitKeys = activeEntry?.habits.orEmpty().map(CanonicalTags::canonicalize).toSet()
+        selectedSymptomKeys = activeEntry?.symptoms.orEmpty().map(CanonicalTags::canonicalize).toSet()
+        note = activeEntry?.note.orEmpty()
+        showNoteField = note.isNotBlank()
     }
 
-    LaunchedEffect(state.todayJournal?.updatedAtEpochMs) {
-        state.todayJournal?.let { j ->
-            selectedHabitKeys = j.habits.map(CanonicalTags::canonicalize).toSet()
-            selectedSymptomKeys = j.symptoms.map(CanonicalTags::canonicalize).toSet()
-            note = j.note
-        }
+    LaunchedEffect(showAddTagDialog, inspectedCorrelation, inspectedSignal) {
+        onDialogOpenChange(showAddTagDialog || inspectedCorrelation != null || inspectedSignal != null)
     }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // 1. Mini 7-day calendar strip
         item {
-            GarnewCard {
+            GarnewCard(entranceIndex = 0, cornerRadius = 24.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    last7Days.forEach { date ->
+                        val isSelected = date == selectedDate
+                        val hasEntry = entriesByDate[date]?.let {
+                            it.habits.isNotEmpty() || it.symptoms.isNotEmpty() || it.note.isNotBlank()
+                        } == true
+                        val bg by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            animationSpec = GarnewMotion.effects(),
+                            label = "day_bg"
+                        )
+                        val fg by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            animationSpec = GarnewMotion.effects(),
+                            label = "day_fg"
+                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(bg)
+                                .clickable {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    selectedDate = date
+                                }
+                                .padding(horizontal = 9.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).take(2).uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = fg.copy(alpha = 0.78f)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = date.dayOfMonth.toString(),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = fg
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when {
+                                            hasEntry && isSelected -> MaterialTheme.colorScheme.onPrimary
+                                            hasEntry -> sem.good
+                                            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                        }
+                                    )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Expressive Check-in Chips (Habits + Symptoms + optional Note pill)
+        item {
+            GarnewCard(entranceIndex = 1, cornerRadius = 28.dp) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.journal_checkin_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = stringResource(R.string.journal_checkin_sub),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    TextButton(onClick = { showAddTagDialog = true }) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.journal_btn_custom))
+                    Text(
+                        text = stringResource(R.string.journal_checkin_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { showNoteField = !showNoteField }) {
+                            Icon(Icons.Rounded.EditNote, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(stringResource(R.string.journal_add_note_chip))
+                        }
+                        TextButton(onClick = { showAddTagDialog = true }) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(stringResource(R.string.journal_btn_custom))
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.tag_category_habit),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     habitTags.forEach { tag ->
                         val key = if (tag.isDefault) tag.id else tag.label
-                        val isSelected = key in selectedHabitKeys
-                        FilterChip(
-                            selected = isSelected,
+                        val selected = key in selectedHabitKeys
+                        ExpressiveFilterChip(
+                            label = tag.label,
+                            icon = iconForTagKey(key),
+                            selected = selected,
                             onClick = {
-                                selectedHabitKeys = if (isSelected) selectedHabitKeys - key else selectedHabitKeys + key
-                            },
-                            leadingIcon = if (isSelected) {
-                                { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                            } else null,
-                            label = { Text(tag.label) },
-                            shape = CircleShape
+                                selectedHabitKeys = if (selected) selectedHabitKeys - key else selectedHabitKeys + key
+                            }
                         )
                     }
                 }
@@ -155,49 +245,52 @@ fun JournalScreen(
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = stringResource(R.string.tag_category_symptom),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.tertiary
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     symptomTags.forEach { tag ->
                         val key = if (tag.isDefault) tag.id else tag.label
-                        val isSelected = key in selectedSymptomKeys
-                        FilterChip(
-                            selected = isSelected,
+                        val selected = key in selectedSymptomKeys
+                        ExpressiveFilterChip(
+                            label = tag.label,
+                            icon = iconForTagKey(key),
+                            selected = selected,
+                            selectedContainer = sem.alertContainer,
+                            selectedContent = sem.onAlertContainer,
                             onClick = {
-                                selectedSymptomKeys = if (isSelected) selectedSymptomKeys - key else selectedSymptomKeys + key
-                            },
-                            leadingIcon = if (isSelected) {
-                                { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                            } else null,
-                            label = { Text(tag.label) },
-                            shape = CircleShape
+                                selectedSymptomKeys = if (selected) selectedSymptomKeys - key else selectedSymptomKeys + key
+                            }
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = showNoteField) {
+                    Column {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = note,
+                            onValueChange = { note = it },
+                            label = { Text(stringResource(R.string.journal_note_label)) },
+                            placeholder = { Text(stringResource(R.string.journal_note_placeholder)) },
+                            shape = RoundedCornerShape(18.dp),
+                            maxLines = 2,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text(stringResource(R.string.journal_note_label)) },
-                    placeholder = { Text(stringResource(R.string.journal_note_placeholder)) },
-                    shape = RoundedCornerShape(16.dp),
-                    minLines = 2,
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
                 Button(
                     onClick = {
-                        val isSick = state.preferences.isRecoveryModeActive ||
+                        val isSick = (selectedDate == today && state.preferences.isRecoveryModeActive) ||
                             selectedSymptomKeys.any(CanonicalTags::looksLikeInfection)
-                        onSaveCheckIn(
+                        onSaveCheckInForDate(
+                            selectedDate,
                             selectedHabitKeys.toList(),
                             selectedSymptomKeys.toList(),
                             note,
@@ -207,48 +300,63 @@ fun JournalScreen(
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(stringResource(R.string.journal_btn_save))
+                    Text(stringResource(R.string.save))
                 }
             }
         }
 
+        // 3. Compact Early Symptom Signals Pills (Tap for observation BottomSheet)
         if (state.habitAnalysis.earlySymptomSignals.isNotEmpty()) {
             item {
-                GarnewCard(containerColor = sem.cautionContainer.copy(alpha = 0.72f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                GarnewCard(
+                    entranceIndex = 2,
+                    containerColor = sem.cautionContainer.copy(alpha = 0.65f),
+                    cornerRadius = 24.dp
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.NotificationsActive,
                             contentDescription = null,
-                            tint = sem.onCautionContainer
+                            tint = sem.onCautionContainer,
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.journal_early_signals_title),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
                             color = sem.onCautionContainer
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
-                    state.habitAnalysis.earlySymptomSignals.forEach { signal ->
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 8.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Text(
-                                    text = stringResource(R.string.journal_early_before_format, signal.symptomLabel),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = signal.observation,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        state.habitAnalysis.earlySymptomSignals.forEach { signal ->
+                            Surface(
+                                onClick = { inspectedSignal = signal },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = iconForTagKey(signal.symptomKey),
+                                        contentDescription = null,
+                                        tint = sem.caution,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "${signal.symptomLabel} • HRV ${signal.hrvChangeDayBeforePct.roundToInt()}%",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
                     }
@@ -256,49 +364,30 @@ fun JournalScreen(
             }
         }
 
+        // 4. "What works for you" — Visual Impact Cards (Tap for HRV/RHR/Deep breakdown BottomSheet)
         item {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.AutoGraph,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.journal_what_works_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-            }
+            Text(
+                text = stringResource(R.string.journal_what_works_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    .padding(horizontal = 6.dp)
+                    .expressiveEntrance(3)
+            )
         }
 
-        if (state.habitAnalysis.correlations.isEmpty()) {
-            item {
-                GarnewCard {
-                    Text(
-                        text = stringResource(R.string.journal_collecting_title),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.journal_collecting_sub),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        } else {
+        if (state.habitAnalysis.correlations.isNotEmpty()) {
             items(state.habitAnalysis.correlations.size) { idx ->
                 val corr = state.habitAnalysis.correlations[idx]
-                val cardBg = if (corr.isPositive) sem.goodContainer.copy(alpha = 0.55f) else sem.alertContainer.copy(alpha = 0.55f)
                 val accent = if (corr.isPositive) sem.good else sem.alert
                 val pillBg = if (corr.isPositive) sem.goodContainer else sem.alertContainer
                 val pillFg = if (corr.isPositive) sem.onGoodContainer else sem.onAlertContainer
 
-                GarnewCard(containerColor = cardBg, cornerRadius = 20.dp) {
+                GarnewCard(
+                    entranceIndex = (idx + 4).coerceAtMost(8),
+                    cornerRadius = 24.dp,
+                    onClick = { inspectedCorrelation = corr }
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -306,125 +395,159 @@ fun JournalScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(
-                                imageVector = if (corr.isPositive) Icons.AutoMirrored.Rounded.TrendingUp else Icons.AutoMirrored.Rounded.TrendingDown,
-                                contentDescription = null,
-                                tint = accent
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(
-                                    text = corr.tagLabel,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = stringResource(
-                                        R.string.journal_sample_format,
-                                        corr.daysWithTag,
-                                        corr.daysWithoutTag
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            Surface(
+                                shape = CircleShape,
+                                color = pillBg,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = iconForTagKey(corr.tagKey),
+                                        contentDescription = null,
+                                        tint = pillFg,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
+                            Text(
+                                text = corr.tagLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
                         StatusPill(
-                            text = if (corr.isPositive) {
-                                stringResource(R.string.journal_helps)
-                            } else {
-                                stringResource(R.string.journal_strains)
-                            },
-                            containerColor = pillBg,
-                            contentColor = pillFg
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatusPill(
                             text = corr.primaryImpactLabel,
-                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                            containerColor = pillBg,
                             contentColor = accent
                         )
-                        StatusPill(
-                            text = corr.secondaryImpactLabel,
-                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = corr.summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                    Spacer(modifier = Modifier.height(12.dp))
+                    MiniComparisonBar(
+                        deltaPercent = corr.readinessDeltaPct,
+                        isPositive = corr.isPositive
                     )
                 }
             }
         }
 
+        // 5. Pending Habits with M3 Expressive Wavy Progress Bar
         if (state.habitAnalysis.pendingHabits.isNotEmpty()) {
             item {
-                GarnewCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.HourglassBottom,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.journal_pending_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    state.habitAnalysis.pendingHabits.forEach { pending ->
+                GarnewCard(entranceIndex = 6, cornerRadius = 24.dp) {
+                    Text(
+                        text = stringResource(R.string.journal_pending_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    state.habitAnalysis.pendingHabits.forEachIndexed { idx, pending ->
                         val frac = (pending.daysLogged.toFloat() / pending.requiredDays.toFloat()).coerceIn(0f, 1f)
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 10.dp)
-                        ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = pending.tagLabel,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = iconForTagKey(pending.tagKey),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = pending.tagLabel,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                                 Text(
                                     text = stringResource(
-                                        R.string.journal_pending_progress_format,
+                                        R.string.pending_short_format,
                                         pending.daysLogged,
                                         pending.requiredDays
                                     ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                progress = { frac },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(7.dp)
-                                    .clip(CircleShape)
+                            WavyProgressBar(
+                                progress = frac,
+                                activeColor = MaterialTheme.colorScheme.primary,
+                                height = 12.dp,
+                                amplitudeDp = 2.5.dp
                             )
+                        }
+                        if (idx != state.habitAnalysis.pendingHabits.lastIndex) {
+                            Spacer(modifier = Modifier.height(10.dp))
                         }
                     }
                 }
             }
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { Spacer(modifier = Modifier.height(10.dp)) }
+    }
+
+    // BottomSheet: Correlation Breakdown (HRV, RHR, Deep Sleep)
+    inspectedCorrelation?.let { corr ->
+        GarnewDetailBottomSheet(
+            title = corr.tagLabel,
+            onDismiss = { inspectedCorrelation = null }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                BreakdownTile(
+                    label = stringResource(R.string.corr_detail_hrv),
+                    value = "${if (corr.hrvDeltaPct >= 0) "+" else ""}${corr.hrvDeltaPct.roundToInt()}%",
+                    modifier = Modifier.weight(1f)
+                )
+                BreakdownTile(
+                    label = stringResource(R.string.corr_detail_rhr),
+                    value = "${if (corr.rhrDeltaBpm >= 0) "+" else ""}${String.format(locale, "%.1f", corr.rhrDeltaBpm)}",
+                    modifier = Modifier.weight(1f)
+                )
+                BreakdownTile(
+                    label = stringResource(R.string.corr_detail_deep),
+                    value = "${if (corr.deepSleepDeltaMin >= 0) "+" else ""}${corr.deepSleepDeltaMin.roundToInt()}m",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Text(
+                text = corr.summary,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(R.string.journal_sample_format, corr.daysWithTag, corr.daysWithoutTag),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+
+    // BottomSheet: Early Symptom Signal
+    inspectedSignal?.let { signal ->
+        GarnewDetailBottomSheet(
+            title = stringResource(R.string.journal_early_before_format, signal.symptomLabel),
+            onDismiss = { inspectedSignal = null }
+        ) {
+            Text(
+                text = signal.observation,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 
     if (showAddTagDialog) {
@@ -435,6 +558,33 @@ fun JournalScreen(
                 showAddTagDialog = false
             }
         )
+    }
+}
+
+@Composable
+private fun BreakdownTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }
 

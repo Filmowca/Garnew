@@ -349,15 +349,45 @@ class GarnewViewModel @Inject constructor(
         note: String,
         isSickDay: Boolean
     ) {
+        saveCheckInForDate(LocalDate.now(), habits, symptoms, note, isSickDay)
+    }
+
+    fun saveCheckInForDate(
+        date: LocalDate,
+        habits: List<String>,
+        symptoms: List<String>,
+        note: String,
+        isSickDay: Boolean
+    ) {
         viewModelScope.launch {
             repository.saveJournalCheckIn(
-                date = LocalDate.now(),
+                date = date,
                 habits = habits,
                 symptoms = symptoms,
                 note = note,
                 isSickDay = isSickDay
             )
             _messages.emit(text.string(R.string.msg_checkin_saved))
+            GarnewGlanceWidget.refreshAll(appContext)
+        }
+    }
+
+    fun toggleTodayHabitQuick(habitKey: String) {
+        viewModelScope.launch {
+            val today = LocalDate.now()
+            val existing = uiState.value.todayJournal
+            val canonical = com.garnew.app.domain.text.CanonicalTags.canonicalize(habitKey)
+            val currentHabits = existing?.habits.orEmpty()
+                .map(com.garnew.app.domain.text.CanonicalTags::canonicalize)
+                .toMutableSet()
+            if (canonical in currentHabits) currentHabits.remove(canonical) else currentHabits.add(canonical)
+            repository.saveJournalCheckIn(
+                date = today,
+                habits = currentHabits.toList(),
+                symptoms = existing?.symptoms.orEmpty(),
+                note = existing?.note.orEmpty(),
+                isSickDay = existing?.isSickDay == true
+            )
             GarnewGlanceWidget.refreshAll(appContext)
         }
     }

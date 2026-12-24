@@ -271,16 +271,22 @@ data class HabitAnalysisResult(
 
 data class DailyInsights(
     val greeting: String,
+    val shortCaption: String,
     val headline: String,
     val summarySentences: List<String>,
+    val bedtimeShort: String,
     val bedtimeAdvice: String,
     val widgetMotto: String
 )
 
 data class TrendInsights(
+    val sleepShortCaption: String,
     val sleepExplanation: String,
+    val heartShortCaption: String,
     val heartExplanation: String,
+    val stressShortCaption: String,
     val stressExplanation: String,
+    val activityShortCaption: String,
     val activityExplanation: String
 )
 

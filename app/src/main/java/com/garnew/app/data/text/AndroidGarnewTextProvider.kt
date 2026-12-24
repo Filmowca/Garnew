@@ -282,6 +282,14 @@ class AndroidGarnewTextProvider @Inject constructor(
         else -> str(R.string.greeting_night)
     }
 
+    override fun dailyShortCaption(level: HealthRadarLevel, isRecovery: Boolean, score: Int): String = when {
+        isRecovery -> str(R.string.short_daily_recovery)
+        level == HealthRadarLevel.ALERT -> str(R.string.short_daily_alert)
+        level == HealthRadarLevel.CAUTION -> str(R.string.short_daily_caution)
+        score >= 75 -> str(R.string.short_daily_high)
+        else -> str(R.string.short_daily_steady)
+    }
+
     override fun dailyHeadline(level: HealthRadarLevel, isRecovery: Boolean, score: Int): String = when {
         isRecovery -> str(R.string.daily_headline_recovery)
         level == HealthRadarLevel.ALERT -> str(R.string.daily_headline_alert)
@@ -315,6 +323,8 @@ class AndroidGarnewTextProvider @Inject constructor(
         str(R.string.insight_steady_2, moveHeadline)
     )
 
+    override fun bedtimeShort(bedtime: String): String = str(R.string.short_bedtime_format, bedtime)
+
     override fun bedtimeAdvice(bedtime: String, debtText: String?): String =
         if (debtText != null) str(R.string.bedtime_advice_debt, bedtime, debtText)
         else str(R.string.bedtime_advice_steady, bedtime)
@@ -334,6 +344,12 @@ class AndroidGarnewTextProvider @Inject constructor(
         str(R.string.trend_no_activity)
     )
 
+    override fun trendSleepShortCaption(hasDebt: Boolean, onTarget: Boolean): String = when {
+        hasDebt -> str(R.string.short_trend_sleep_debt)
+        onTarget -> str(R.string.short_trend_sleep_good)
+        else -> str(R.string.short_trend_sleep_short)
+    }
+
     override fun trendSleepDebt(avgSleep: String, deepPct: Int, debtText: String) =
         str(R.string.trend_sleep_debt, avgSleep, deepPct, debtText)
 
@@ -342,6 +358,12 @@ class AndroidGarnewTextProvider @Inject constructor(
 
     override fun trendSleepShort(avgSleep: String, missingMin: Int) =
         str(R.string.trend_sleep_short, avgSleep, missingMin)
+
+    override fun trendHeartShortCaption(isStrain: Boolean, isStrong: Boolean): String = when {
+        isStrain -> str(R.string.short_trend_heart_strain)
+        isStrong -> str(R.string.short_trend_heart_strong)
+        else -> str(R.string.short_trend_heart_steady)
+    }
 
     override fun trendHeartStrain(lastHrv: Int, lastRhr: Int, avgHrv: Int) =
         str(R.string.trend_heart_strain, lastHrv, lastRhr, avgHrv)
@@ -352,11 +374,17 @@ class AndroidGarnewTextProvider @Inject constructor(
     override fun trendHeartSteady(days: Int, avgHrv: Int, avgRhr: Int) =
         str(R.string.trend_heart_steady, days, avgHrv, avgRhr)
 
+    override fun trendStressShortCaption(isHigh: Boolean): String =
+        if (isHigh) str(R.string.short_trend_stress_high) else str(R.string.short_trend_stress_good)
+
     override fun trendStressHigh(avgStress: Int, avgBb: Int) =
         str(R.string.trend_stress_high, avgStress, avgBb)
 
     override fun trendStressGood(avgBb: Int, avgStress: Int) =
         str(R.string.trend_stress_good, avgBb, avgStress)
+
+    override fun trendActivityShortCaption(meetsGoal: Boolean): String =
+        if (meetsGoal) str(R.string.short_trend_activity_good) else str(R.string.short_trend_activity_grow)
 
     override fun trendActivitySummary(days: Int, avgSteps: String, weeklyIntensity: Int, count: Int, meetsGoal: Boolean) =
         if (meetsGoal) {

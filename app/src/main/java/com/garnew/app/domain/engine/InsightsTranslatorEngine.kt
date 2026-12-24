@@ -17,7 +17,9 @@ import kotlin.math.roundToInt
 
 /**
  * Deterministic Data Translator Engine.
- * Converts wearable metrics into concise, plain-language sentences in English or Polish.
+ * Produces both:
+ *  - `shortCaption` (3–6 words for glanceable Material 3 Expressive cards)
+ *  - `detailExplanation` (1–2 human sentences shown on demand inside ModalBottomSheet).
  */
 @Singleton
 class InsightsTranslatorEngine @Inject constructor(
@@ -61,8 +63,10 @@ class InsightsTranslatorEngine @Inject constructor(
 
         return DailyInsights(
             greeting = text.greetingForHour(nowTime.hour),
+            shortCaption = text.dailyShortCaption(radar.level, radar.isRecoveryModeActive, readiness.score),
             headline = text.dailyHeadline(radar.level, radar.isRecoveryModeActive, readiness.score),
             summarySentences = sentences.take(2),
+            bedtimeShort = text.bedtimeShort(bedtimeStr),
             bedtimeAdvice = text.bedtimeAdvice(bedtimeStr, debtText),
             widgetMotto = text.widgetMotto(radar.level, radar.isRecoveryModeActive, readiness.score)
         )
@@ -77,7 +81,16 @@ class InsightsTranslatorEngine @Inject constructor(
     ): TrendInsights {
         if (periodMetrics.isEmpty()) {
             val empty = text.trendNoData()
-            return TrendInsights(empty[0], empty[1], empty[2], empty[3])
+            return TrendInsights(
+                sleepShortCaption = empty[0],
+                sleepExplanation = empty[0],
+                heartShortCaption = empty[1],
+                heartExplanation = empty[1],
+                stressShortCaption = empty[2],
+                stressExplanation = empty[2],
+                activityShortCaption = empty[3],
+                activityExplanation = empty[3]
+            )
         }
 
         val avgSleepMin = periodMetrics.map { it.sleepDurationMin }.average().roundToInt()
@@ -86,17 +99,16 @@ class InsightsTranslatorEngine @Inject constructor(
         }.average().roundToInt()
 
         val avgSleepStr = ReadinessEngine.formatDuration(avgSleepMin)
+        val hasHighDebt = readiness.sleepDebt.debtMinutes7d >= 90
+        val sleepOnTarget = avgSleepMin >= readiness.sleepDebt.goalMinutes - 15
+        val sleepShort = text.trendSleepShortCaption(hasHighDebt, sleepOnTarget)
         val sleepExplanation = when {
-            readiness.sleepDebt.debtMinutes7d >= 90 -> text.trendSleepDebt(
+            hasHighDebt -> text.trendSleepDebt(
                 avgSleepStr,
                 avgDeepPct,
                 ReadinessEngine.formatDuration(readiness.sleepDebt.debtMinutes7d)
             )
-            avgSleepMin >= readiness.sleepDebt.goalMinutes - 15 -> text.trendSleepGood(
-                periodDays,
-                avgSleepStr,
-                avgDeepPct
-            )
+            sleepOnTarget -> text.trendSleepGood(periodDays, avgSleepStr, avgDeepPct)
             else -> text.trendSleepShort(
                 avgSleepStr,
                 (readiness.sleepDebt.goalMinutes - avgSleepMin).coerceAtLeast(10)
@@ -106,18 +118,20 @@ class InsightsTranslatorEngine @Inject constructor(
         val avgHrv = periodMetrics.map { it.hrv }.average().roundToInt()
         val avgRhr = periodMetrics.map { it.rhr }.average().roundToInt()
         val lastHrv = periodMetrics.last().hrv.roundToInt()
+        val isHeartStrain = baseline.hrv.zScore <= -1.2 && baseline.rhr.zScore >= 1.2
+        val isHeartStrong = baseline.hrv.zScore >= 0.8
+        val heartShort = text.trendHeartShortCaption(isHeartStrain, isHeartStrong)
         val heartExplanation = when {
-            baseline.hrv.zScore <= -1.2 && baseline.rhr.zScore >= 1.2 ->
-                text.trendHeartStrain(lastHrv, periodMetrics.last().rhr, avgHrv)
-            baseline.hrv.zScore >= 0.8 ->
-                text.trendHeartStrong(lastHrv, avgHrv, avgRhr)
-            else ->
-                text.trendHeartSteady(periodDays, avgHrv, avgRhr)
+            isHeartStrain -> text.trendHeartStrain(lastHrv, periodMetrics.last().rhr, avgHrv)
+            isHeartStrong -> text.trendHeartStrong(lastHrv, avgHrv, avgRhr)
+            else -> text.trendHeartSteady(periodDays, avgHrv, avgRhr)
         }
 
         val avgStress = periodMetrics.map { it.avgStress }.average().roundToInt()
         val avgMorningBb = periodMetrics.map { it.bodyBatteryMorning }.average().roundToInt()
-        val stressExplanation = if (avgStress >= 38 || avgMorningBb < 60) {
+        val isStressHigh = avgStress >= 38 || avgMorningBb < 60
+        val stressShort = text.trendStressShortCaption(isStressHigh)
+        val stressExplanation = if (isStressHigh) {
             text.trendStressHigh(avgStress, avgMorningBb)
         } else {
             text.trendStressGood(avgMorningBb, avgStress)
@@ -127,18 +141,24 @@ class InsightsTranslatorEngine @Inject constructor(
         val weeklyIntensity = (periodMetrics.map { it.totalIntensityMinutes }.average() * 7.0).roundToInt()
         val recentCount = activities.count { !it.date.isBefore(periodMetrics.first().date) }
         val stepsFormatted = String.format(text.currentLocale(), "%,d", avgSteps)
+        val meetsActivityGoal = weeklyIntensity >= 150
+        val activityShort = text.trendActivityShortCaption(meetsActivityGoal)
         val activityExplanation = text.trendActivitySummary(
             days = periodDays,
             avgSteps = stepsFormatted,
             weeklyIntensity = weeklyIntensity,
             count = recentCount,
-            meetsGoal = weeklyIntensity >= 150
+            meetsGoal = meetsActivityGoal
         )
 
         return TrendInsights(
+            sleepShortCaption = sleepShort,
             sleepExplanation = sleepExplanation,
+            heartShortCaption = heartShort,
             heartExplanation = heartExplanation,
+            stressShortCaption = stressShort,
             stressExplanation = stressExplanation,
+            activityShortCaption = activityShort,
             activityExplanation = activityExplanation
         )
     }

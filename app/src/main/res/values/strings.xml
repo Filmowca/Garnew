@@ -540,4 +540,47 @@
     <string name="radar_note_from_notif">Logged from Health Radar notification</string>
     <string name="radar_note_recovery_notif">Recovery Mode enabled from Health Radar notification</string>
     <string name="radar_note_manual_recovery">Enabled manually from Health Radar</string>
+
+    <!-- Material 3 Expressive Micro-Copy (3–6 words max for cards) -->
+    <string name="short_daily_recovery">Recovery mode active</string>
+    <string name="short_daily_alert">HRV lower than usual</string>
+    <string name="short_daily_caution">Take an easier pace</string>
+    <string name="short_daily_high">Great base for movement</string>
+    <string name="short_daily_steady">All within your baseline</string>
+    <string name="short_bedtime_format">Bedtime: %1$s</string>
+
+    <string name="short_trend_sleep_debt">Mild sleep debt this week</string>
+    <string name="short_trend_sleep_good">Steady sleep rhythm</string>
+    <string name="short_trend_sleep_short">Slightly below sleep goal</string>
+    <string name="short_trend_heart_strain">HRV lower than usual</string>
+    <string name="short_trend_heart_strong">Strong overnight recovery</string>
+    <string name="short_trend_heart_steady">All within your baseline</string>
+    <string name="short_trend_stress_high">Higher load, lighter recharge</string>
+    <string name="short_trend_stress_good">Balanced stress &amp; battery</string>
+    <string name="short_trend_activity_good">Strong weekly movement</string>
+    <string name="short_trend_activity_grow">Room for 1–2 brisk walks</string>
+
+    <string name="details_pill">Details</string>
+    <string name="pace_slower">Slower</string>
+    <string name="pace_faster">Faster</string>
+    <string name="radar_compact_ok">All in range</string>
+    <string name="radar_compact_caution">Mild strain</string>
+    <string name="radar_compact_alert">Check radar</string>
+    <string name="quick_habits_label">Quick check-in</string>
+    <string name="with_habit">With tag</string>
+    <string name="without_habit">Without</string>
+    <string name="load_light">Light</string>
+    <string name="load_medium">Moderate</string>
+    <string name="load_high">High</string>
+    <string name="period_7d_short">7D</string>
+    <string name="period_30d_short">30D</string>
+    <string name="corr_detail_hrv">HRV shift</string>
+    <string name="corr_detail_rhr">RHR shift</string>
+    <string name="corr_detail_deep">Deep sleep</string>
+    <string name="journal_add_note_chip">Note</string>
+    <string name="recovery_tips_chip">Recovery tips</string>
+    <string name="sleep_debt_short_format">Debt: %1$s</string>
+    <string name="sleep_debt_none_short">No debt</string>
+    <string name="pending_short_format">%1$d/%2$d days</string>
+    <string name="scrub_hint">Drag chart to inspect</string>
 </resources>

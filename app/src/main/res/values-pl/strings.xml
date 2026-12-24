@@ -540,4 +540,47 @@
     <string name="radar_note_from_notif">Zapisano z powiadomienia Radaru Zdrowia</string>
     <string name="radar_note_recovery_notif">Tryb Regeneracji włączony z powiadomienia Radaru Zdrowia</string>
     <string name="radar_note_manual_recovery">Włączono ręcznie w Radarze Zdrowia</string>
+
+    <!-- Material 3 Expressive Mikro-Podpisy (maks. 3–6 słów na kartach) -->
+    <string name="short_daily_recovery">Aktywny Tryb Regeneracji</string>
+    <string name="short_daily_alert">HRV niższe niż zwykle</string>
+    <string name="short_daily_caution">Spokojniejsze tempo dziś</string>
+    <string name="short_daily_high">Świetna baza na ruch</string>
+    <string name="short_daily_steady">Wszystko w Twojej normie</string>
+    <string name="short_bedtime_format">Pora snu: %1$s</string>
+
+    <string name="short_trend_sleep_debt">Niewielki dług senny</string>
+    <string name="short_trend_sleep_good">Stabilny rytm snu</string>
+    <string name="short_trend_sleep_short">Nieco poniżej celu snu</string>
+    <string name="short_trend_heart_strain">HRV niższe niż zwykle</string>
+    <string name="short_trend_heart_strong">Mocna regeneracja nocna</string>
+    <string name="short_trend_heart_steady">Wszystko w Twojej normie</string>
+    <string name="short_trend_stress_high">Większe obciążenie w dzień</string>
+    <string name="short_trend_stress_good">Dobra równowaga baterii</string>
+    <string name="short_trend_activity_good">Mocny tydzień ruchu</string>
+    <string name="short_trend_activity_grow">Miejsce na 1–2 spacery</string>
+
+    <string name="details_pill">Szczegóły</string>
+    <string name="pace_slower">Wolniej</string>
+    <string name="pace_faster">Szybciej</string>
+    <string name="radar_compact_ok">W normie</string>
+    <string name="radar_compact_caution">Obciążenie</string>
+    <string name="radar_compact_alert">Sprawdź radar</string>
+    <string name="quick_habits_label">Szybki check-in</string>
+    <string name="with_habit">Z tagiem</string>
+    <string name="without_habit">Bez</string>
+    <string name="load_light">Lekki</string>
+    <string name="load_medium">Średni</string>
+    <string name="load_high">Mocny</string>
+    <string name="period_7d_short">7D</string>
+    <string name="period_30d_short">30D</string>
+    <string name="corr_detail_hrv">Zmiana HRV</string>
+    <string name="corr_detail_rhr">Zmiana RHR</string>
+    <string name="corr_detail_deep">Sen głęboki</string>
+    <string name="journal_add_note_chip">Notatka</string>
+    <string name="recovery_tips_chip">Wskazówki</string>
+    <string name="sleep_debt_short_format">Dług: %1$s</string>
+    <string name="sleep_debt_none_short">Bez długu</string>
+    <string name="pending_short_format">%1$d/%2$d dni</string>
+    <string name="scrub_hint">Przesuń palcem po wykresie</string>
 </resources>
