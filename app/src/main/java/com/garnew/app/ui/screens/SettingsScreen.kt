@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
@@ -159,12 +160,85 @@ fun SettingsHubScreen(
     }
 
     val aboutSummary = stringResource(R.string.settings_summary_about, BuildConfig.VERSION_NAME)
+    val context = LocalContext.current
+    val isPolish = Locale.getDefault().language.equals("pl", ignoreCase = true)
+
+    fun openCoffeeUrl(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // First section: Buy me a coffee (Suppi.pl / Ko-fi)
+        item {
+            SettingsGroupTitle(stringResource(R.string.settings_group_coffee))
+            Spacer(modifier = Modifier.height(8.dp))
+            GarnewCard(
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+                cornerRadius = 24.dp
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f),
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocalCafe,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_coffee_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_coffee_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                val primaryLabel = stringResource(if (isPolish) R.string.support_suppi_short else R.string.support_kofi_short)
+                val primaryUrl = if (isPolish) SupportLinks.SUPPI_URL else SupportLinks.KOFI_URL
+                val secondaryLabel = stringResource(if (isPolish) R.string.support_kofi_short else R.string.support_suppi_short)
+                val secondaryUrl = if (isPolish) SupportLinks.KOFI_URL else SupportLinks.SUPPI_URL
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = { openCoffeeUrl(primaryUrl) },
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(primaryLabel)
+                    }
+                    FilledTonalButton(
+                        onClick = { openCoffeeUrl(secondaryUrl) },
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(secondaryLabel)
+                    }
+                }
+            }
+        }
+
         item {
             SettingsGroupTitle(stringResource(R.string.settings_group_personalization))
             Spacer(modifier = Modifier.height(8.dp))

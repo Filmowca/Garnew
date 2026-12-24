@@ -855,4 +855,9 @@
     <string name="widget_mini_name">Garnew Gotowość (2×2)</string>
     <string name="widget_actions_name">Garnew Szybkie Akcje (4×1)</string>
     <string name="widget_checkin_btn">Check-in</string>
+    <string name="settings_group_coffee">Kup kawę</string>
+    <string name="settings_coffee_title">Postaw kawę autorowi</string>
+    <string name="settings_coffee_sub">Garnew jest w 100% darmowy, lokalny i bez reklam. Dobrowolne wsparcie pomaga w rozwoju.</string>
+    <string name="support_suppi_short">Suppi.pl</string>
+    <string name="support_kofi_short">Ko-fi</string>
 </resources>
