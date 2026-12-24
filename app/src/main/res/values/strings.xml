@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Garnew</string>
+    <string name="widget_name">Garnew • Gotowość</string>
+    <string name="widget_description">Dzisiejsza Gotowość, Wiek Sprawnościowy i status Radaru Zdrowia.</string>
+</resources>

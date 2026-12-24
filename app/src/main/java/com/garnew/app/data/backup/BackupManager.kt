@@ -1,0 +1,298 @@
+package com.garnew.app.data.backup
+
+import android.content.Context
+import android.net.Uri
+import com.garnew.app.data.local.dao.ActivityDao
+import com.garnew.app.data.local.dao.CustomTagDao
+import com.garnew.app.data.local.dao.DailyMetricDao
+import com.garnew.app.data.local.dao.IllnessEpisodeDao
+import com.garnew.app.data.local.dao.JournalDao
+import com.garnew.app.data.local.entity.ActivityEntity
+import com.garnew.app.data.local.entity.CustomTagEntity
+import com.garnew.app.data.local.entity.DailyMetricEntity
+import com.garnew.app.data.local.entity.IllnessEpisodeEntity
+import com.garnew.app.data.local.entity.JournalEntryEntity
+import com.garnew.app.data.preferences.UserPreferencesRepository
+import com.garnew.app.domain.model.Gender
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.time.Instant
+import java.time.LocalDate
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Serializable
+data class GarnewBackupPayload(
+    val schemaVersion: Int = 1,
+    val exportedAtIso: String,
+    val profileBirthDateIso: String,
+    val profileGender: String,
+    val profileSleepGoalHours: Double,
+    val dailyMetrics: List<BackupDailyMetric>,
+    val activities: List<BackupActivity>,
+    val journalEntries: List<BackupJournalEntry>,
+    val customTags: List<BackupCustomTag>,
+    val illnessEpisodes: List<BackupIllnessEpisode>
+)
+
+@Serializable
+data class BackupDailyMetric(
+    val dateIso: String,
+    val steps: Int,
+    val rhr: Int,
+    val hrv: Double,
+    val sleepDurationMin: Int,
+    val deepSleepMin: Int,
+    val remSleepMin: Int,
+    val lightSleepMin: Int,
+    val awakeMin: Int,
+    val bedtimeOffsetMin: Int,
+    val wakeTimeMin: Int,
+    val bodyBatteryMorning: Int,
+    val bodyBatteryMin: Int,
+    val bodyBatteryMax: Int,
+    val avgStress: Int,
+    val nightStress: Int,
+    val respirationRate: Double,
+    val spo2: Double,
+    val intensityMinutesModerate: Int,
+    val intensityMinutesVigorous: Int
+)
+
+@Serializable
+data class BackupActivity(
+    val id: String,
+    val dateIso: String,
+    val name: String,
+    val type: String,
+    val durationMin: Int,
+    val distanceMeters: Double,
+    val avgHr: Int,
+    val calories: Int,
+    val trainingLoad: Int
+)
+
+@Serializable
+data class BackupJournalEntry(
+    val dateIso: String,
+    val habitsCsv: String,
+    val symptomsCsv: String,
+    val note: String,
+    val isSickDay: Boolean,
+    val updatedAtEpochMs: Long
+)
+
+@Serializable
+data class BackupCustomTag(
+    val id: String,
+    val label: String,
+    val category: String,
+    val isHidden: Boolean,
+    val isDefault: Boolean
+)
+
+@Serializable
+data class BackupIllnessEpisode(
+    val id: Long,
+    val startDateIso: String,
+    val endDateIso: String?,
+    val symptomsCsv: String,
+    val note: String,
+    val followUpScheduledAtEpochMs: Long?,
+    val isActive: Boolean
+)
+
+/**
+ * Obsługa pełnej kopii zapasowej (eksport i import JSON) przez Android Storage Access Framework (SAF).
+ */
+@Singleton
+class BackupManager @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val dailyMetricDao: DailyMetricDao,
+    private val activityDao: ActivityDao,
+    private val journalDao: JournalDao,
+    private val customTagDao: CustomTagDao,
+    private val illnessEpisodeDao: IllnessEpisodeDao,
+    private val preferencesRepository: UserPreferencesRepository,
+    private val json: Json
+) {
+    suspend fun exportToUri(uri: Uri): Result<String> = runCatching {
+        val prefs = preferencesRepository.getSnapshot()
+        val payload = GarnewBackupPayload(
+            exportedAtIso = Instant.now().toString(),
+            profileBirthDateIso = prefs.profile.birthDate.toString(),
+            profileGender = prefs.profile.gender.name,
+            profileSleepGoalHours = prefs.profile.sleepGoalHours,
+            dailyMetrics = dailyMetricDao.getAll().map {
+                BackupDailyMetric(
+                    dateIso = it.dateIso,
+                    steps = it.steps,
+                    rhr = it.rhr,
+                    hrv = it.hrv,
+                    sleepDurationMin = it.sleepDurationMin,
+                    deepSleepMin = it.deepSleepMin,
+                    remSleepMin = it.remSleepMin,
+                    lightSleepMin = it.lightSleepMin,
+                    awakeMin = it.awakeMin,
+                    bedtimeOffsetMin = it.bedtimeOffsetMin,
+                    wakeTimeMin = it.wakeTimeMin,
+                    bodyBatteryMorning = it.bodyBatteryMorning,
+                    bodyBatteryMin = it.bodyBatteryMin,
+                    bodyBatteryMax = it.bodyBatteryMax,
+                    avgStress = it.avgStress,
+                    nightStress = it.nightStress,
+                    respirationRate = it.respirationRate,
+                    spo2 = it.spo2,
+                    intensityMinutesModerate = it.intensityMinutesModerate,
+                    intensityMinutesVigorous = it.intensityMinutesVigorous
+                )
+            },
+            activities = activityDao.getAll().map {
+                BackupActivity(
+                    id = it.id,
+                    dateIso = it.dateIso,
+                    name = it.name,
+                    type = it.type,
+                    durationMin = it.durationMin,
+                    distanceMeters = it.distanceMeters,
+                    avgHr = it.avgHr,
+                    calories = it.calories,
+                    trainingLoad = it.trainingLoad
+                )
+            },
+            journalEntries = journalDao.getAll().map {
+                BackupJournalEntry(
+                    dateIso = it.dateIso,
+                    habitsCsv = it.habitsCsv,
+                    symptomsCsv = it.symptomsCsv,
+                    note = it.note,
+                    isSickDay = it.isSickDay,
+                    updatedAtEpochMs = it.updatedAtEpochMs
+                )
+            },
+            customTags = customTagDao.getAll().map {
+                BackupCustomTag(
+                    id = it.id,
+                    label = it.label,
+                    category = it.category,
+                    isHidden = it.isHidden,
+                    isDefault = it.isDefault
+                )
+            },
+            illnessEpisodes = illnessEpisodeDao.getAll().map {
+                BackupIllnessEpisode(
+                    id = it.id,
+                    startDateIso = it.startDateIso,
+                    endDateIso = it.endDateIso,
+                    symptomsCsv = it.symptomsCsv,
+                    note = it.note,
+                    followUpScheduledAtEpochMs = it.followUpScheduledAtEpochMs,
+                    isActive = it.isActive
+                )
+            }
+        )
+
+        val serialized = json.encodeToString(payload)
+        context.contentResolver.openOutputStream(uri)?.use { stream ->
+            stream.write(serialized.toByteArray(Charsets.UTF_8))
+        } ?: error("Nie udało się otworzyć pliku do zapisu.")
+
+        "Zapisano kopię zapasową (${payload.dailyMetrics.size} dni, ${payload.journalEntries.size} wpisów dziennika)."
+    }
+
+    suspend fun importFromUri(uri: Uri): Result<String> = runCatching {
+        val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
+            stream.bufferedReader(Charsets.UTF_8).readText()
+        } ?: error("Nie udało się odczytać wybranego pliku.")
+
+        val payload = json.decodeFromString<GarnewBackupPayload>(raw)
+
+        val birthDate = runCatching { LocalDate.parse(payload.profileBirthDateIso) }
+            .getOrDefault(LocalDate.of(1994, 5, 15))
+        val gender = runCatching { Gender.valueOf(payload.profileGender) }
+            .getOrDefault(Gender.MALE)
+        preferencesRepository.updateProfile(birthDate, gender, payload.profileSleepGoalHours)
+
+        dailyMetricDao.clearAll()
+        activityDao.clearAll()
+        journalDao.clearAll()
+        customTagDao.clearAll()
+        illnessEpisodeDao.clearAll()
+
+        dailyMetricDao.upsertAll(payload.dailyMetrics.map {
+            DailyMetricEntity(
+                dateIso = it.dateIso,
+                steps = it.steps,
+                rhr = it.rhr,
+                hrv = it.hrv,
+                sleepDurationMin = it.sleepDurationMin,
+                deepSleepMin = it.deepSleepMin,
+                remSleepMin = it.remSleepMin,
+                lightSleepMin = it.lightSleepMin,
+                awakeMin = it.awakeMin,
+                bedtimeOffsetMin = it.bedtimeOffsetMin,
+                wakeTimeMin = it.wakeTimeMin,
+                bodyBatteryMorning = it.bodyBatteryMorning,
+                bodyBatteryMin = it.bodyBatteryMin,
+                bodyBatteryMax = it.bodyBatteryMax,
+                avgStress = it.avgStress,
+                nightStress = it.nightStress,
+                respirationRate = it.respirationRate,
+                spo2 = it.spo2,
+                intensityMinutesModerate = it.intensityMinutesModerate,
+                intensityMinutesVigorous = it.intensityMinutesVigorous
+            )
+        })
+        activityDao.upsertAll(payload.activities.map {
+            ActivityEntity(
+                id = it.id,
+                dateIso = it.dateIso,
+                name = it.name,
+                type = it.type,
+                durationMin = it.durationMin,
+                distanceMeters = it.distanceMeters,
+                avgHr = it.avgHr,
+                calories = it.calories,
+                trainingLoad = it.trainingLoad
+            )
+        })
+        journalDao.upsertAll(payload.journalEntries.map {
+            JournalEntryEntity(
+                dateIso = it.dateIso,
+                habitsCsv = it.habitsCsv,
+                symptomsCsv = it.symptomsCsv,
+                note = it.note,
+                isSickDay = it.isSickDay,
+                updatedAtEpochMs = it.updatedAtEpochMs
+            )
+        })
+        customTagDao.upsertAll(payload.customTags.map {
+            CustomTagEntity(
+                id = it.id,
+                label = it.label,
+                category = it.category,
+                isHidden = it.isHidden,
+                isDefault = it.isDefault
+            )
+        })
+        illnessEpisodeDao.upsertAll(payload.illnessEpisodes.map {
+            IllnessEpisodeEntity(
+                id = it.id,
+                startDateIso = it.startDateIso,
+                endDateIso = it.endDateIso,
+                symptomsCsv = it.symptomsCsv,
+                note = it.note,
+                followUpScheduledAtEpochMs = it.followUpScheduledAtEpochMs,
+                isActive = it.isActive
+            )
+        })
+
+        val activeEpisode = payload.illnessEpisodes.any { it.isActive }
+        preferencesRepository.setRecoveryMode(activeEpisode)
+
+        "Przywrócono kopię zapasową (${payload.dailyMetrics.size} dni, ${payload.journalEntries.size} wpisów)."
+    }
+}

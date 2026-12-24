@@ -1,0 +1,45 @@
+name: Build Garnew APK
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Test & Build Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Pobierz kod repozytorium
+        uses: actions/checkout@v4
+
+      - name: Skonfiguruj JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Skonfiguruj Gradle i cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Nadaj uprawnienia uruchamiania gradlew
+        run: chmod +x ./gradlew
+
+      - name: Uruchom testy jednostkowe
+        run: ./gradlew testDebugUnitTest
+
+      - name: Zbuduj pakiet APK (Debug)
+        run: ./gradlew assembleDebug
+
+      - name: Przygotuj plik Garnew-debug.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Garnew-debug.apk
+
+      - name: Udostępnij Garnew-debug.apk jako artefakt
+        uses: actions/upload-artifact@v4
+        with:
+          name: Garnew-debug-apk
+          path: app/build/outputs/apk/debug/Garnew-debug.apk
+          retention-days: 30

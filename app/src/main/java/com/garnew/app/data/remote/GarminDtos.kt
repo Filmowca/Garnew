@@ -1,0 +1,59 @@
+package com.garnew.app.data.remote
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * Modele DTO dla Garmin Connect Personal API.
+ * Pola mają wartości domyślne i współpracują z `ignoreUnknownKeys = true`,
+ * dzięki czemu ewentualne zmiany w odpowiedziach Garmina nie powodują awarii parsowania.
+ */
+@Serializable
+data class GarminDailySummaryDto(
+    @SerialName("calendarDate") val calendarDate: String = "",
+    @SerialName("steps") val steps: Int = 0,
+    @SerialName("restingHeartRateInBeatsPerMinute") val restingHeartRate: Int? = null,
+    @SerialName("averageStressLevel") val averageStressLevel: Int? = null,
+    @SerialName("moderateIntensityDurationInSeconds") val moderateIntensitySeconds: Int = 0,
+    @SerialName("vigorousIntensityDurationInSeconds") val vigorousIntensitySeconds: Int = 0,
+    @SerialName("bodyBatteryHighestValue") val bodyBatteryMax: Int? = null,
+    @SerialName("bodyBatteryLowestValue") val bodyBatteryMin: Int? = null,
+    @SerialName("bodyBatteryChargedValue") val bodyBatteryMorning: Int? = null,
+    @SerialName("averageSpo2") val averageSpo2: Double? = null,
+    @SerialName("averageRespirationValue") val averageRespiration: Double? = null
+)
+
+@Serializable
+data class GarminSleepSummaryDto(
+    @SerialName("calendarDate") val calendarDate: String = "",
+    @SerialName("durationInSeconds") val durationInSeconds: Int = 0,
+    @SerialName("deepSleepDurationInSeconds") val deepSleepSeconds: Int = 0,
+    @SerialName("remSleepInSeconds") val remSleepSeconds: Int = 0,
+    @SerialName("lightSleepDurationInSeconds") val lightSleepSeconds: Int = 0,
+    @SerialName("awakeDurationInSeconds") val awakeSeconds: Int = 0,
+    @SerialName("startTimeInSeconds") val startTimeEpochSec: Long? = null,
+    @SerialName("startTimeOffsetInSeconds") val startTimeOffsetSec: Int = 0,
+    @SerialName("avgSleepStress") val avgSleepStress: Double? = null,
+    @SerialName("averageRespirationValue") val avgRespiration: Double? = null,
+    @SerialName("averageSpO2Value") val avgSpo2: Double? = null
+)
+
+@Serializable
+data class GarminHrvSummaryDto(
+    @SerialName("calendarDate") val calendarDate: String = "",
+    @SerialName("lastNightAvg") val lastNightAvg: Double? = null,
+    @SerialName("weeklyAvg") val weeklyAvg: Double? = null
+)
+
+@Serializable
+data class GarminActivityDto(
+    @SerialName("activityId") val activityId: String = "",
+    @SerialName("activityName") val activityName: String = "Aktywność",
+    @SerialName("activityType") val activityType: String = "OTHER",
+    @SerialName("startTimeInSeconds") val startTimeEpochSec: Long = 0L,
+    @SerialName("durationInSeconds") val durationInSeconds: Int = 0,
+    @SerialName("distanceInMeters") val distanceInMeters: Double = 0.0,
+    @SerialName("averageHeartRateInBeatsPerMinute") val averageHeartRate: Int = 0,
+    @SerialName("activeKilocalories") val calories: Int = 0,
+    @SerialName("activityTrainingLoad") val trainingLoad: Double = 0.0
+)
