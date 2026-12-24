@@ -48,6 +48,8 @@
 -keepclassmembers class com.garnew.app.data.local.** { *; }
 
 # --- WorkManager & Hilt ---
+-keep class com.garnew.app.GarnewApp { *; }
+-keep class androidx.hilt.work.** { *; }
 -keep class * extends androidx.work.ListenableWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
@@ -64,5 +66,9 @@
 # --- Quick Settings Tiles & Android Health Connect ---
 -keep class com.garnew.app.tile.** { *; }
 -keep class com.garnew.app.HealthConnectRationaleActivity { *; }
+-keep class androidx.health.connect.client.** { *; }
 -keep,includedescriptorclasses class com.garnew.app.domain.model.**$$serializer { *; }
+-keepclassmembers class com.garnew.app.domain.model.** {
+    *** Companion;
+}
 -dontwarn androidx.health.connect.**

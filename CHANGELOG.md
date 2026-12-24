@@ -2,6 +2,12 @@
 
 All notable changes to **Garnew** are documented in this file.
 
+## [1.1.2] - 2026-12-25
+
+### Fixed
+- **Startup crash (`DateTimeException: Invalid value for HourOfDay: 24`):** Fixed a deterministic crash during Demo Mode hydration seeding (`DemoGarminDataSource.seedV11DemoSupplementsAndBody`) where days with 9 glasses computed `8 + 8 * 2 = 24` for `LocalDate.atTime(...)`, causing an immediate crash loop on launch. Hydration timestamps are now evenly spaced within `07:30–21:30` with strict bounds clamping and unit test coverage.
+- **Startup resilience & R8 release rules:** Hardened `GarnewApp.onCreate` and `GarnewViewModel.init` with `runCatching` guards around background init, Health Connect checks, WorkManager scheduling, and Glance refreshes; added explicit R8 keep rules for `domain.model.**` serialization `Companion` objects, `androidx.health.connect.client.**`, `androidx.hilt.work.**`, and `GarnewApp`.
+
 ## [1.1.1] - 2026-12-25
 
 ### Added

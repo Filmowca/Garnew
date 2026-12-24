@@ -1,6 +1,7 @@
 package com.garnew.app
 
 import com.garnew.app.data.backup.GarnewBackupPayload
+import com.garnew.app.data.source.DemoGarminDataSource
 import com.garnew.app.domain.engine.BaselineEngine
 import com.garnew.app.domain.engine.CircadianEngine
 import com.garnew.app.domain.engine.CycleEngine
@@ -242,5 +243,21 @@ class V11EnginesTest {
         assertEquals(5.0, parsed.caffeineHalfLifeHours, 0.01)
         assertFalse(parsed.cycleTrackingEnabled)
         assertTrue(parsed.bodyMetrics.isEmpty())
+    }
+
+    @Test
+    fun demoHydrationTimestampsNeverThrowDateTimeException() {
+        val today = LocalDate.of(2026, 12, 25)
+        for (totalGlasses in 1..20) {
+            for (idx in 0 until totalGlasses) {
+                val (hour, minute) = DemoGarminDataSource.hydrationTimeForGlass(idx, totalGlasses)
+                assertTrue("Hour $hour out of 0..23 for $idx/$totalGlasses", hour in 0..23)
+                assertTrue("Minute $minute out of 0..59 for $idx/$totalGlasses", minute in 0..59)
+                // Verify LocalDate.atTime succeeds without throwing DateTimeException
+                val ldt = today.atTime(hour, minute)
+                assertEquals(hour, ldt.hour)
+                assertEquals(minute, ldt.minute)
+            }
+        }
     }
 }

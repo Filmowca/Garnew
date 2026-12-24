@@ -192,16 +192,20 @@ class GarnewViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            repository.ensureInitialized()
-            healthConnectConnectedFlow.value = repository.hasHealthConnectPermissions()
-            val prefs = repository.getSnapshotPreferences()
-            workScheduler.schedulePeriodicSync()
-            workScheduler.scheduleMorningSummary(
-                enabled = prefs.morningSummaryEnabled,
-                hour = prefs.morningSummaryHour,
-                minute = prefs.morningSummaryMinute
-            )
-            GarnewGlanceWidget.refreshAll(appContext)
+            runCatching { repository.ensureInitialized() }
+            healthConnectConnectedFlow.value = runCatching {
+                repository.hasHealthConnectPermissions()
+            }.getOrDefault(false)
+            runCatching {
+                val prefs = repository.getSnapshotPreferences()
+                workScheduler.schedulePeriodicSync()
+                workScheduler.scheduleMorningSummary(
+                    enabled = prefs.morningSummaryEnabled,
+                    hour = prefs.morningSummaryHour,
+                    minute = prefs.morningSummaryMinute
+                )
+            }
+            runCatching { GarnewGlanceWidget.refreshAll(appContext) }
         }
     }
 

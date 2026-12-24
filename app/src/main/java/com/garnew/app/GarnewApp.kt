@@ -20,6 +20,6 @@ class GarnewApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        notificationManager.createChannels()
+        runCatching { notificationManager.createChannels() }
     }
 }

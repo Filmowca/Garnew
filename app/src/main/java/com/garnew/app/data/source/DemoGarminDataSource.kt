@@ -519,7 +519,8 @@ class DemoGarminDataSource @Inject constructor(
             // Hydration logs (today partially filled so user can tap +250 ml!)
             val glasses = if (i == days - 1) 5 else (6 + random.nextInt(0, 4))
             for (g in 0 until glasses) {
-                val ts = date.atTime(8 + g * 2, 15).atZone(zone).toInstant().toEpochMilli()
+                val (hour, minute) = hydrationTimeForGlass(g, glasses)
+                val ts = date.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
                 waterList += HydrationLogEntity(
                     dateIso = date.toString(),
                     timestampEpochMs = ts,
@@ -751,6 +752,21 @@ class DemoGarminDataSource @Inject constructor(
         const val SUPP_MAGNESIUM = "supp_demo_magnesium"
         const val SUPP_VITD3 = "supp_demo_vitd3"
         const val SUPP_CREATINE = "supp_demo_creatine"
+
+        /**
+         * Spreads [totalGlasses] hydration entries evenly between 07:30 and 21:30 so
+         * `LocalDate.atTime(hour, minute)` is guaranteed valid (hour in 0..23, minute in 0..59)
+         * regardless of glass count.
+         */
+        internal fun hydrationTimeForGlass(glassIndex: Int, totalGlasses: Int): Pair<Int, Int> {
+            val safeTotal = totalGlasses.coerceAtLeast(1)
+            val safeIndex = glassIndex.coerceIn(0, safeTotal - 1)
+            val startMin = 7 * 60 + 30   // 07:30
+            val spanMin = 14 * 60        // up to 21:30
+            val offsetMin = if (safeTotal == 1) 0 else (safeIndex * spanMin) / (safeTotal - 1)
+            val totalMin = (startMin + offsetMin).coerceIn(0, 23 * 60 + 59)
+            return (totalMin / 60) to (totalMin % 60)
+        }
 
         val DEFAULT_TAGS: List<CustomTagEntity> = listOf(
             CustomTagEntity(CanonicalTags.HABIT_LATE_DINNER, CanonicalTags.HABIT_LATE_DINNER, TagCategory.HABIT.name, false, true),
