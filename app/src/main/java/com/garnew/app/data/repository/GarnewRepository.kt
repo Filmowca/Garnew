@@ -42,6 +42,7 @@ import com.garnew.app.data.source.HealthConnectAvailability
 import com.garnew.app.data.source.HealthConnectDataSource
 import com.garnew.app.data.source.HealthConnectSyncSummary
 import com.garnew.app.domain.model.ActivityRecord
+import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.BodyMetric
 import com.garnew.app.domain.model.BodyRegion
@@ -173,15 +174,40 @@ class GarnewRepository @Inject constructor(
     suspend fun ensureInitialized() {
         preferencesRepository.ensureFirstInstallTimestamp()
         demoDataSource.ensureDefaultTags()
-        demoDataSource.ensureDefaultGear()
-        demoDataSource.ensureDefaultSupplements()
         val prefs = preferencesRepository.getSnapshot()
-        if (prefs.dataSourceMode == DataSourceMode.DEMO &&
-            (dailyMetricDao.count() == 0 || bodyMetricDao.getAll().isEmpty() || strengthDao.count() == 0)
-        ) {
-            val result = demoDataSource.syncDays(90)
-            preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.message)
+        // Never seed demo metrics/gear/supplements before onboarding finishes or when Garmin API mode is selected.
+        if (prefs.onboardingCompleted && prefs.dataSourceMode == DataSourceMode.DEMO) {
+            demoDataSource.ensureDefaultGear()
+            demoDataSource.ensureDefaultSupplements()
+            if (dailyMetricDao.count() == 0 || bodyMetricDao.getAll().isEmpty() || strengthDao.count() == 0) {
+                val result = demoDataSource.syncDays(90)
+                preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.message)
+            }
         }
+    }
+
+    /**
+     * Wipes all local metrics, activities, journal entries, gear, supplements, naps, strength sets,
+     * and wellness logs so switching from Demo to Garmin Personal API starts with a 100% clean slate.
+     * Preserves user profile, appearance, custom tag definitions, encrypted API token, and algorithm settings.
+     */
+    suspend fun clearAllLocalData() {
+        dailyMetricDao.clearAll()
+        activityDao.clearAll()
+        journalDao.clearAll()
+        illnessEpisodeDao.clearAll()
+        gearDao.clearAll()
+        bodyMetricDao.clearAll()
+        hydrationDao.clearAll()
+        caffeineDao.clearAll()
+        cycleDao.clearAll()
+        supplementDao.clearAllIntakes()
+        supplementDao.clearAll()
+        painLogDao.clearAll()
+        napDao.clearAll()
+        strengthDao.clearAll()
+        preferencesRepository.setRecoveryMode(false)
+        preferencesRepository.updateSyncStatus(0L, "")
     }
 
     private suspend fun activeDataSource(): GarminDataSource {
@@ -352,7 +378,23 @@ class GarnewRepository @Inject constructor(
     }
 
     suspend fun setDataSourceMode(mode: DataSourceMode) {
+        val previous = preferencesRepository.getSnapshot().dataSourceMode
+        if (previous == mode) return
+        // Always wipe previous source data so Demo data never leaks into Garmin Personal API (and vice versa).
+        clearAllLocalData()
         preferencesRepository.setDataSourceMode(mode)
+        if (mode == DataSourceMode.DEMO) {
+            val result = demoDataSource.syncDays(90)
+            preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.message)
+        }
+    }
+
+    suspend fun updateAlgorithmConfig(config: AlgorithmConfig) {
+        preferencesRepository.updateAlgorithmConfig(config)
+    }
+
+    suspend fun resetAlgorithmConfig() {
+        preferencesRepository.resetAlgorithmConfig()
     }
 
     suspend fun saveApiToken(token: String) {

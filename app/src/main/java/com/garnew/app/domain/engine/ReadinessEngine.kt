@@ -1,5 +1,6 @@
 package com.garnew.app.domain.engine
 
+import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.BaselineSnapshot
 import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.HealthRadarLevel
@@ -27,13 +28,17 @@ class ReadinessEngine @Inject constructor(
         baseline: BaselineSnapshot,
         profile: UserProfile,
         radarLevel: HealthRadarLevel,
-        isRecoveryModeActive: Boolean
+        isRecoveryModeActive: Boolean,
+        config: AlgorithmConfig = AlgorithmConfig()
     ): ReadinessResult {
         val sorted = metrics.sortedBy { it.date }
         val today = sorted.last()
+        val safeCfg = config.clamped()
+        val zSens = safeCfg.readinessZScoreSensitivity
+        val weights = safeCfg.normalizedReadinessWeights()
 
-        val hrvScore = (75.0 + baseline.hrv.zScore * 16.0).coerceIn(15.0, 100.0)
-        val rhrScore = (75.0 - baseline.rhr.zScore * 16.0).coerceIn(15.0, 100.0)
+        val hrvScore = (75.0 + baseline.hrv.zScore * zSens).coerceIn(15.0, 100.0)
+        val rhrScore = (75.0 - baseline.rhr.zScore * zSens).coerceIn(15.0, 100.0)
 
         val goalMinutes = (profile.sleepGoalHours * 60.0).roundToInt().coerceAtLeast(300)
         val sleepRatio = (today.sleepDurationMin.toDouble() / goalMinutes).coerceIn(0.4, 1.15)
@@ -47,10 +52,10 @@ class ReadinessEngine @Inject constructor(
         val bbScore = today.bodyBatteryMorning.toDouble().coerceIn(10.0, 100.0)
 
         var weightedScore = (
-            hrvScore * 0.35 +
-                rhrScore * 0.25 +
-                sleepScore * 0.25 +
-                bbScore * 0.15
+            hrvScore * weights.hrv +
+                rhrScore * weights.rhr +
+                sleepScore * weights.sleep +
+                bbScore * weights.bodyBattery
             ).roundToInt().coerceIn(5, 100)
 
         if (radarLevel == HealthRadarLevel.ALERT) {

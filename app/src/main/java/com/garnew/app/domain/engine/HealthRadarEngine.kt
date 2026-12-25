@@ -1,5 +1,6 @@
 package com.garnew.app.domain.engine
 
+import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.BaselineMetric
 import com.garnew.app.domain.model.BaselineSnapshot
 import com.garnew.app.domain.model.HealthRadarLevel
@@ -22,21 +23,25 @@ class HealthRadarEngine @Inject constructor(
     fun evaluate(
         baseline: BaselineSnapshot,
         isRecoveryModeActive: Boolean,
-        isLutealPhase: Boolean = false
+        isLutealPhase: Boolean = false,
+        config: AlgorithmConfig = AlgorithmConfig()
     ): HealthRadarResult {
+        val safeCfg = config.clamped()
+        val baseWarn = safeCfg.radarWarnZThreshold
+        val baseAlert = safeCfg.radarAlertZThreshold
         // In the luteal phase, resting HR naturally rises ~2-3 bpm and HRV dips slightly;
         // widening z-score thresholds prevents false illness alerts.
-        val rhrWarn = if (isLutealPhase) 1.85 else 1.0
-        val rhrSevere = if (isLutealPhase) 2.35 else 1.5
-        val hrvWarn = if (isLutealPhase) -1.5 else -1.0
-        val hrvSevere = if (isLutealPhase) -2.0 else -1.5
+        val rhrWarn = baseWarn + if (isLutealPhase) 0.85 else 0.0
+        val rhrSevere = baseAlert + if (isLutealPhase) 0.85 else 0.0
+        val hrvWarn = -(baseWarn + if (isLutealPhase) 0.5 else 0.0)
+        val hrvSevere = -(baseAlert + if (isLutealPhase) 0.5 else 0.0)
 
         val checks = listOf(
             checkLowerIsWorse(baseline.hrv, warnThresholdZ = hrvWarn, severeThresholdZ = hrvSevere),
             checkHigherIsWorse(baseline.rhr, warnThresholdZ = rhrWarn, severeThresholdZ = rhrSevere),
-            checkHigherIsWorse(baseline.respirationRate, warnThresholdZ = 1.1, severeThresholdZ = 1.6),
-            checkHigherIsWorse(baseline.nightStress, warnThresholdZ = 1.1, severeThresholdZ = 1.7),
-            checkLowerIsWorse(baseline.spo2, warnThresholdZ = -1.3, severeThresholdZ = -2.0)
+            checkHigherIsWorse(baseline.respirationRate, warnThresholdZ = baseWarn + 0.1, severeThresholdZ = baseAlert + 0.1),
+            checkHigherIsWorse(baseline.nightStress, warnThresholdZ = baseWarn + 0.1, severeThresholdZ = baseAlert + 0.2),
+            checkLowerIsWorse(baseline.spo2, warnThresholdZ = -(baseWarn + 0.3), severeThresholdZ = -(baseAlert + 0.5))
         )
 
         val flaggedCount = checks.count { it.isFlagged }

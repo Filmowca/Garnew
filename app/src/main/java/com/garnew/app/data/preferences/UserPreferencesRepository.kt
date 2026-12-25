@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.DataSourceMode
@@ -22,6 +23,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -57,7 +60,8 @@ data class UserPreferences(
     val cycleTrackingEnabled: Boolean = false,
     val cycleTypicalLengthDays: Int = 28,
     val morningReportEnabled: Boolean = true,
-    val lastMorningReportDateIso: String = ""
+    val lastMorningReportDateIso: String = "",
+    val algorithmConfig: AlgorithmConfig = AlgorithmConfig()
 )
 
 @Singleton
@@ -100,6 +104,12 @@ class UserPreferencesRepository @Inject constructor(
         val CYCLE_TYPICAL_LENGTH_DAYS = intPreferencesKey("cycle_typical_length_days")
         val MORNING_REPORT_ENABLED = booleanPreferencesKey("morning_report_enabled")
         val LAST_MORNING_REPORT_DATE_ISO = stringPreferencesKey("last_morning_report_date_iso")
+        val ALGORITHM_CONFIG_JSON = stringPreferencesKey("algorithm_config_json")
+    }
+
+    private val algoJson = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.garnewDataStore.data.map { prefs ->
@@ -159,11 +169,15 @@ class UserPreferencesRepository @Inject constructor(
             privacyModeEnabled = prefs[Keys.PRIVACY_MODE] ?: false,
             healthConnectEnabled = prefs[Keys.HEALTH_CONNECT_ENABLED] ?: false,
             waterBaseGoalMl = (prefs[Keys.WATER_BASE_GOAL_ML] ?: 2200).coerceIn(1200, 5000),
-            caffeineHalfLifeHours = (prefs[Keys.CAFFEINE_HALF_LIFE_HOURS] ?: 5.0).coerceIn(4.0, 6.0),
+            caffeineHalfLifeHours = (prefs[Keys.CAFFEINE_HALF_LIFE_HOURS] ?: 5.0).coerceIn(3.0, 8.0),
             cycleTrackingEnabled = prefs[Keys.CYCLE_TRACKING_ENABLED] ?: false,
             cycleTypicalLengthDays = (prefs[Keys.CYCLE_TYPICAL_LENGTH_DAYS] ?: 28).coerceIn(21, 40),
             morningReportEnabled = prefs[Keys.MORNING_REPORT_ENABLED] ?: true,
-            lastMorningReportDateIso = prefs[Keys.LAST_MORNING_REPORT_DATE_ISO].orEmpty()
+            lastMorningReportDateIso = prefs[Keys.LAST_MORNING_REPORT_DATE_ISO].orEmpty(),
+            algorithmConfig = prefs[Keys.ALGORITHM_CONFIG_JSON]
+                ?.takeIf { it.isNotBlank() }
+                ?.let { raw -> runCatching { algoJson.decodeFromString<AlgorithmConfig>(raw).clamped() }.getOrNull() }
+                ?: AlgorithmConfig()
         )
     }
 
@@ -311,7 +325,7 @@ class UserPreferencesRepository @Inject constructor(
     ) {
         context.garnewDataStore.edit { prefs ->
             waterBaseGoalMl?.let { prefs[Keys.WATER_BASE_GOAL_ML] = it.coerceIn(1200, 5000) }
-            caffeineHalfLifeHours?.let { prefs[Keys.CAFFEINE_HALF_LIFE_HOURS] = it.coerceIn(4.0, 6.0) }
+            caffeineHalfLifeHours?.let { prefs[Keys.CAFFEINE_HALF_LIFE_HOURS] = it.coerceIn(3.0, 8.0) }
             cycleTrackingEnabled?.let { prefs[Keys.CYCLE_TRACKING_ENABLED] = it }
             cycleTypicalLengthDays?.let { prefs[Keys.CYCLE_TYPICAL_LENGTH_DAYS] = it.coerceIn(21, 40) }
         }
@@ -326,6 +340,19 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun markMorningReportSeen(dateIso: String) {
         context.garnewDataStore.edit { prefs ->
             prefs[Keys.LAST_MORNING_REPORT_DATE_ISO] = dateIso
+        }
+    }
+
+    suspend fun updateAlgorithmConfig(config: AlgorithmConfig) {
+        val safe = config.clamped()
+        context.garnewDataStore.edit { prefs ->
+            prefs[Keys.ALGORITHM_CONFIG_JSON] = algoJson.encodeToString(safe)
+        }
+    }
+
+    suspend fun resetAlgorithmConfig() {
+        context.garnewDataStore.edit { prefs ->
+            prefs.remove(Keys.ALGORITHM_CONFIG_JSON)
         }
     }
 }

@@ -34,6 +34,7 @@ import com.garnew.app.data.local.entity.SupplementEntity
 import com.garnew.app.data.local.entity.SupplementIntakeEntity
 import com.garnew.app.data.preferences.UserPreferencesRepository
 import com.garnew.app.data.text.AndroidGarnewTextProvider
+import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.Gender
@@ -90,7 +91,8 @@ data class GarnewBackupPayload(
     val supplementIntakes: List<BackupSupplementIntake> = emptyList(),
     val painLogs: List<BackupPainLog> = emptyList(),
     val napLogs: List<BackupNapLog> = emptyList(),
-    val strengthSets: List<BackupStrengthSet> = emptyList()
+    val strengthSets: List<BackupStrengthSet> = emptyList(),
+    val algorithmConfig: AlgorithmConfig? = null
 )
 
 @Serializable
@@ -434,7 +436,8 @@ class BackupManager @Inject constructor(
             },
             strengthSets = strengthDao.getAll().map {
                 BackupStrengthSet(it.dateIso, it.timestampEpochMs, it.exerciseKey, it.exerciseName, it.muscleGroup, it.setsCount, it.reps, it.weightKg, it.rpe)
-            }
+            },
+            algorithmConfig = prefs.algorithmConfig
         )
 
         val serialized = json.encodeToString(payload)
@@ -477,6 +480,7 @@ class BackupManager @Inject constructor(
                 customUpperBounds = payload.hrCustomUpperBounds
             )
         )
+        payload.algorithmConfig?.let { preferencesRepository.updateAlgorithmConfig(it) }
         preferencesRepository.restoreSupportPromptPreference(
             dismissedForever = payload.supportPromptDismissedForever,
             shownCount = payload.supportPromptShownCount,

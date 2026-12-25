@@ -1020,4 +1020,57 @@
     <string name="ex_lunges">Lunges</string>
     <string name="ex_plank">Weighted Plank</string>
     <string name="ex_calf_raise">Calf Raise</string>
+
+    <!-- Clean API Switch & Empty State -->
+    <string name="msg_source_switched_api_cleared">Switched to Garmin Personal API — previous demo data cleared. Sync with your API key.</string>
+    <string name="msg_local_data_cleared">All local metrics &amp; test data cleared.</string>
+    <string name="source_clear_local_btn">Clear local data (remove old / test data)</string>
+    <string name="today_empty_title">No synced data yet</string>
+    <string name="today_empty_sub">Demo data has been cleared. Sync with your Garmin Personal API key, connect Health Connect, or import a .FIT/.GPX file.</string>
+    <string name="today_empty_sync_btn">Sync now</string>
+    <string name="today_empty_settings_btn">Data Source</string>
+
+    <!-- Geek Algorithm Inspector & Parameter Lab -->
+    <string name="settings_algo_lab_title">Algorithms &amp; Formulas (Geek)</string>
+    <string name="settings_summary_algo_default">Default calibrated formulas · inspect &amp; tune</string>
+    <string name="settings_summary_algo_custom">Custom tuned weights &amp; thresholds active</string>
+    <string name="algo_live_preview_title">Live Algorithm Lab</string>
+    <string name="algo_badge_default">Default</string>
+    <string name="algo_badge_custom">Custom</string>
+    <string name="algo_lab_intro">Inspect exact deterministic formulas with today\'s live numbers and customize weights, Z-score thresholds, and recovery constants in real time.</string>
+    <string name="algo_presets_title">Quick presets</string>
+    <string name="algo_preset_balanced">Balanced</string>
+    <string name="algo_preset_hrv">HRV-First</string>
+    <string name="algo_preset_sleep">Sleep-First</string>
+    <string name="algo_preset_athlete">Athlete</string>
+    <string name="algo_reset_btn">Reset defaults</string>
+    <string name="algo_copy_btn">Copy trace</string>
+    <string name="algo_reset_done">Algorithms restored to calibrated defaults.</string>
+    <string name="algo_copied_msg">Algorithm formulas &amp; live trace copied.</string>
+    <string name="algo_card_readiness">Readiness Score (0–100%)</string>
+    <string name="algo_card_radar">Personal Baseline &amp; Health Radar</string>
+    <string name="algo_card_sleep">Sleep Quality Score (0–100)</string>
+    <string name="algo_card_strain">Daily Strain &amp; Recovery Time</string>
+    <string name="algo_card_strength">Strength 1RM &amp; Muscle Freshness</string>
+    <string name="algo_card_pharm">Caffeine Half-Life &amp; Hydration</string>
+    <string name="algo_weight_hrv">HRV weight: %1$d%% (normalized)</string>
+    <string name="algo_weight_rhr">RHR weight: %1$d%% (normalized)</string>
+    <string name="algo_weight_sleep">Sleep weight: %1$d%% (normalized)</string>
+    <string name="algo_weight_bb">Body Battery weight: %1$d%% (normalized)</string>
+    <string name="algo_z_sensitivity">Z-score sensitivity k: %1$.0f pts / SD</string>
+    <string name="algo_baseline_window">Rolling baseline window: %1$d days</string>
+    <string name="algo_radar_warn_z">Radar caution threshold: %1$.2f SD</string>
+    <string name="algo_radar_alert_z">Radar alert threshold: %1$.2f SD</string>
+    <string name="algo_sleep_w_dur">Duration weight: %1$d%%</string>
+    <string name="algo_sleep_w_arch">Deep + REM stages weight: %1$d%%</string>
+    <string name="algo_sleep_w_eff">Sleep efficiency weight: %1$d%%</string>
+    <string name="algo_sleep_w_rec">Night stress calm weight: %1$d%%</string>
+    <string name="algo_strain_scale">Strain log scale α: %1$.1f</string>
+    <string name="algo_recovery_mult">Recovery time multiplier: %1$.2fx</string>
+    <string name="algo_muscle_tau">Large-muscle recovery constant τ: %1$d h</string>
+    <string name="algo_caffeine_hl">Caffeine half-life t½: %1$.2f h</string>
+    <string name="algo_sweat_rate">Workout sweat rate: %1$d ml/h</string>
+    <string name="algo_chip_sleep">Sleep</string>
+    <string name="algo_chip_strain">Strain</string>
+    <string name="algo_chip_recovery">Recovery</string>
 </resources>

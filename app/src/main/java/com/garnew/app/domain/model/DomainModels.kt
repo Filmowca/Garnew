@@ -1,7 +1,9 @@
 package com.garnew.app.domain.model
 
+import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.math.abs
 import java.time.Period
 
 enum class DataSourceMode {
@@ -866,3 +868,147 @@ data class StrengthSummaryResult(
     val topExercises: List<ExerciseProgressSummary>,
     val recentLogs: List<StrengthSetLog>
 )
+
+// --- v1.4.0: Geek Algorithm Inspector & Live Parameter Tuning ---
+
+data class NormalizedReadinessWeights(
+    val hrv: Double,
+    val rhr: Double,
+    val sleep: Double,
+    val bodyBattery: Double
+)
+
+data class NormalizedSleepWeights(
+    val duration: Double,
+    val architecture: Double,
+    val efficiency: Double,
+    val nightRecovery: Double
+)
+
+enum class AlgorithmPreset {
+    BALANCED,
+    HRV_FIRST,
+    SLEEP_FIRST,
+    ATHLETE
+}
+
+/**
+ * Editable local deterministic algorithm parameters for power users ("Algorithm Lab").
+ * Defaults match Garnew's calibrated baseline formulas 1:1.
+ */
+@Serializable
+data class AlgorithmConfig(
+    // Baseline Engine
+    val baselineWindowDays: Int = 30,
+    // Readiness Engine weights (auto-normalized to 100%)
+    val readinessWeightHrv: Int = 35,
+    val readinessWeightRhr: Int = 25,
+    val readinessWeightSleep: Int = 25,
+    val readinessWeightBodyBattery: Int = 15,
+    val readinessZScoreSensitivity: Double = 16.0,
+    // Sleep Quality Score weights (auto-normalized to 100%)
+    val sleepWeightDuration: Int = 35,
+    val sleepWeightArchitecture: Int = 30,
+    val sleepWeightEfficiency: Int = 20,
+    val sleepWeightNightRecovery: Int = 15,
+    // Health Radar Z-score thresholds (SD)
+    val radarWarnZThreshold: Double = 1.0,
+    val radarAlertZThreshold: Double = 1.5,
+    // Daily Strain & Sport Recovery
+    val strainScaleFactor: Double = 6.4,
+    val recoveryTimeMultiplier: Double = 1.0,
+    // Strength & Muscle Recovery (large muscle tau hours)
+    val muscleRecoveryBaseHours: Int = 44,
+    // Hydration workout sweat replacement rate (moderate ml/h)
+    val workoutSweatMlPerHour: Int = 510
+) {
+    fun clamped(): AlgorithmConfig {
+        val warn = radarWarnZThreshold.coerceIn(0.6, 1.6)
+        val alert = radarAlertZThreshold.coerceIn(maxOf(warn + 0.25, 1.0), 2.5)
+        return copy(
+            baselineWindowDays = baselineWindowDays.coerceIn(14, 60),
+            readinessWeightHrv = readinessWeightHrv.coerceIn(0, 100),
+            readinessWeightRhr = readinessWeightRhr.coerceIn(0, 100),
+            readinessWeightSleep = readinessWeightSleep.coerceIn(0, 100),
+            readinessWeightBodyBattery = readinessWeightBodyBattery.coerceIn(0, 100),
+            readinessZScoreSensitivity = readinessZScoreSensitivity.coerceIn(8.0, 28.0),
+            sleepWeightDuration = sleepWeightDuration.coerceIn(0, 100),
+            sleepWeightArchitecture = sleepWeightArchitecture.coerceIn(0, 100),
+            sleepWeightEfficiency = sleepWeightEfficiency.coerceIn(0, 100),
+            sleepWeightNightRecovery = sleepWeightNightRecovery.coerceIn(0, 100),
+            radarWarnZThreshold = warn,
+            radarAlertZThreshold = alert,
+            strainScaleFactor = strainScaleFactor.coerceIn(4.0, 9.0),
+            recoveryTimeMultiplier = recoveryTimeMultiplier.coerceIn(0.6, 1.5),
+            muscleRecoveryBaseHours = muscleRecoveryBaseHours.coerceIn(24, 72),
+            workoutSweatMlPerHour = workoutSweatMlPerHour.coerceIn(300, 1000)
+        )
+    }
+
+    fun normalizedReadinessWeights(): NormalizedReadinessWeights {
+        val sum = (readinessWeightHrv + readinessWeightRhr + readinessWeightSleep + readinessWeightBodyBattery)
+        if (sum <= 0) return NormalizedReadinessWeights(0.35, 0.25, 0.25, 0.15)
+        val d = sum.toDouble()
+        return NormalizedReadinessWeights(
+            hrv = readinessWeightHrv / d,
+            rhr = readinessWeightRhr / d,
+            sleep = readinessWeightSleep / d,
+            bodyBattery = readinessWeightBodyBattery / d
+        )
+    }
+
+    fun normalizedSleepWeights(): NormalizedSleepWeights {
+        val sum = (sleepWeightDuration + sleepWeightArchitecture + sleepWeightEfficiency + sleepWeightNightRecovery)
+        if (sum <= 0) return NormalizedSleepWeights(0.35, 0.30, 0.20, 0.15)
+        val d = sum.toDouble()
+        return NormalizedSleepWeights(
+            duration = sleepWeightDuration / d,
+            architecture = sleepWeightArchitecture / d,
+            efficiency = sleepWeightEfficiency / d,
+            nightRecovery = sleepWeightNightRecovery / d
+        )
+    }
+
+    val isDefault: Boolean
+        get() = this == DEFAULT
+
+    companion object {
+        val DEFAULT = AlgorithmConfig()
+
+        fun fromPreset(preset: AlgorithmPreset): AlgorithmConfig = when (preset) {
+            AlgorithmPreset.BALANCED -> DEFAULT
+            AlgorithmPreset.HRV_FIRST -> AlgorithmConfig(
+                baselineWindowDays = 28,
+                readinessWeightHrv = 45,
+                readinessWeightRhr = 25,
+                readinessWeightSleep = 20,
+                readinessWeightBodyBattery = 10,
+                readinessZScoreSensitivity = 18.0,
+                radarWarnZThreshold = 0.85,
+                radarAlertZThreshold = 1.35
+            )
+            AlgorithmPreset.SLEEP_FIRST -> AlgorithmConfig(
+                baselineWindowDays = 30,
+                readinessWeightHrv = 25,
+                readinessWeightRhr = 20,
+                readinessWeightSleep = 40,
+                readinessWeightBodyBattery = 15,
+                sleepWeightDuration = 40,
+                sleepWeightArchitecture = 30,
+                sleepWeightEfficiency = 15,
+                sleepWeightNightRecovery = 15
+            )
+            AlgorithmPreset.ATHLETE -> AlgorithmConfig(
+                baselineWindowDays = 42,
+                readinessWeightHrv = 40,
+                readinessWeightRhr = 25,
+                readinessWeightSleep = 25,
+                readinessWeightBodyBattery = 10,
+                strainScaleFactor = 5.8,
+                recoveryTimeMultiplier = 1.15,
+                muscleRecoveryBaseHours = 54,
+                workoutSweatMlPerHour = 750
+            )
+        }
+    }
+}

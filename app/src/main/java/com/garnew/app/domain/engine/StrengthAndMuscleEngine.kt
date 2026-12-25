@@ -1,5 +1,6 @@
 package com.garnew.app.domain.engine
 
+import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.ExerciseProgressSummary
 import com.garnew.app.domain.model.MuscleGroup
 import com.garnew.app.domain.model.MuscleRecoveryStatus
@@ -24,8 +25,10 @@ class StrengthAndMuscleEngine @Inject constructor() {
     fun analyze(
         logs: List<StrengthSetLog>,
         today: LocalDate = LocalDate.now(),
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        config: AlgorithmConfig = AlgorithmConfig()
     ): StrengthSummaryResult {
+        val baseTau = config.clamped().muscleRecoveryBaseHours.toDouble()
         val last7Start = today.minusDays(6)
         val prev7Start = today.minusDays(13)
         val prev7End = today.minusDays(7)
@@ -59,9 +62,9 @@ class StrengthAndMuscleEngine @Inject constructor() {
                 val setFatigue = (log.setsCount * 8.5 * intensityFactor).coerceAtMost(65.0)
                 // Larger muscle groups (Legs/Back) recover slightly slower (~44h tau vs ~34h arms/core)
                 val tauHours = when (group) {
-                    MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS_GLUTES, MuscleGroup.BACK -> 44.0
-                    MuscleGroup.CHEST, MuscleGroup.SHOULDERS -> 38.0
-                    else -> 32.0
+                    MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS_GLUTES, MuscleGroup.BACK -> baseTau
+                    MuscleGroup.CHEST, MuscleGroup.SHOULDERS -> (baseTau - 6.0).coerceAtLeast(18.0)
+                    else -> (baseTau - 12.0).coerceAtLeast(14.0)
                 }
                 cumulativeFatigue += setFatigue * exp(-hoursAgo / tauHours)
             }

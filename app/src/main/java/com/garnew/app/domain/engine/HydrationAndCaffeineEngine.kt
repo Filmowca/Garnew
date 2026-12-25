@@ -1,6 +1,7 @@
 package com.garnew.app.domain.engine
 
 import com.garnew.app.domain.model.ActivityRecord
+import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.CaffeineCurvePoint
 import com.garnew.app.domain.model.CaffeineLog
 import com.garnew.app.domain.model.HydrationCaffeineResult
@@ -31,7 +32,7 @@ class HydrationAndCaffeineEngine @Inject constructor() {
         halfLifeHours: Double = 5.0
     ): Double {
         if (elapsedHours < 0.0 || doseMg <= 0.0) return 0.0
-        val hl = halfLifeHours.coerceIn(3.5, 7.0)
+        val hl = halfLifeHours.coerceIn(3.0, 8.0)
         return doseMg * 0.5.pow(elapsedHours / hl)
     }
 
@@ -44,17 +45,20 @@ class HydrationAndCaffeineEngine @Inject constructor() {
         suggestedBedtime: LocalTime = LocalTime.of(22, 45),
         nowEpochMs: Long = System.currentTimeMillis(),
         today: LocalDate = LocalDate.now(),
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        config: AlgorithmConfig = AlgorithmConfig()
     ): HydrationCaffeineResult {
         val waterToday = hydrationLogs
             .filter { it.date == today }
             .sumOf { it.amountMl }
 
         // Estimate sweat fluid replacement from today's workouts
+        val moderateMlPerMin = config.clamped().workoutSweatMlPerHour / 60.0
+        val vigorousMlPerMin = moderateMlPerMin * (12.0 / 8.5)
         val workoutBonusMl = todayActivities
             .filter { it.date == today }
             .sumOf { act ->
-                val mlPerMin = if (act.avgHr >= 145 || act.trainingLoad >= 70) 12.0 else 8.5
+                val mlPerMin = if (act.avgHr >= 145 || act.trainingLoad >= 70) vigorousMlPerMin else moderateMlPerMin
                 (act.durationMin * mlPerMin).roundToInt()
             }
             .coerceIn(0, 1800)

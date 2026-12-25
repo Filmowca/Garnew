@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NightlightRound
@@ -41,7 +42,9 @@ import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -120,6 +123,7 @@ private val BentoTightPadding = PaddingValues(horizontal = 13.dp, vertical = 11.
 fun TodayScreen(
     state: GarnewUiState,
     onSyncNow: () -> Unit,
+    onOpenDataSourceSettings: () -> Unit = {},
     onToggleQuickHabit: (String) -> Unit,
     onAddWater250: () -> Unit,
     onAddCaffeine: (Int, String) -> Unit,
@@ -301,6 +305,60 @@ fun TodayScreen(
                             tint = radarContentColor(activeLevel),
                             modifier = Modifier.size(18.dp)
                         )
+                    }
+                }
+            }
+        }
+
+        // =====================================================================
+        // 0C. Clean Empty State (e.g. switched to Garmin API with zero demo data)
+        // =====================================================================
+        if (todayMetric == null) {
+            item(key = "today_empty_api") {
+                GarnewCard(cornerRadius = 26.dp) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Key,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.today_empty_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = stringResource(R.string.today_empty_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = onSyncNow,
+                            enabled = !state.isSyncing,
+                            shape = CircleShape,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(stringResource(R.string.today_empty_sync_btn))
+                        }
+                        FilledTonalButton(
+                            onClick = onOpenDataSourceSettings,
+                            shape = CircleShape,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(stringResource(R.string.today_empty_settings_btn))
+                        }
                     }
                 }
             }

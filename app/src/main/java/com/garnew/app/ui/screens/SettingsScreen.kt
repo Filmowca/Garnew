@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tag
@@ -124,6 +125,7 @@ enum class SettingsSection(val route: String) {
     TAGS("settings/tags"),
     NOTIFICATIONS("settings/notifications"),
     DATA_SOURCE("settings/source"),
+    ALGORITHM_LAB("settings/algorithms"),
     BACKUP_UPDATES("settings/backup"),
     ABOUT("settings/about")
 }
@@ -298,6 +300,19 @@ fun SettingsHubScreen(
                     title = stringResource(R.string.settings_data_source_title),
                     summary = sourceSummary,
                     onClick = { onOpenSection(SettingsSection.DATA_SOURCE) }
+                )
+                SettingsHubDivider()
+                SettingsHubRow(
+                    icon = Icons.Rounded.Science,
+                    title = stringResource(R.string.settings_algo_lab_title),
+                    summary = stringResource(
+                        if (prefs.algorithmConfig.isDefault && prefs.caffeineHalfLifeHours == 5.0) {
+                            R.string.settings_summary_algo_default
+                        } else {
+                            R.string.settings_summary_algo_custom
+                        }
+                    ),
+                    onClick = { onOpenSection(SettingsSection.ALGORITHM_LAB) }
                 )
                 SettingsHubDivider()
                 SettingsHubRow(
@@ -750,11 +765,11 @@ fun ProfileSettingsScreen(
                     style = MaterialTheme.typography.titleSmall
                 )
                 Slider(
-                    value = cafHalfLife.toFloat(),
+                    value = cafHalfLife.toFloat().coerceIn(3.0f, 8.0f),
                     onValueChange = { cafHalfLife = (it * 2f).roundToInt() / 2.0 },
                     onValueChangeFinished = { onUpdateWellnessPrefs(null, cafHalfLife, null, null) },
-                    valueRange = 4.0f..6.0f,
-                    steps = 3
+                    valueRange = 3.0f..8.0f,
+                    steps = 9
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
@@ -1047,6 +1062,7 @@ fun DataSourceSettingsScreen(
     onSaveApiToken: (String) -> Unit,
     onTestAndSyncApi: (pendingToken: String?) -> Unit,
     onRegenerateDemo: () -> Unit,
+    onClearLocalData: () -> Unit = {},
     onImportActivityFile: (Uri) -> Unit,
     onHealthConnectPermissionsResult: () -> Unit = {},
     onSyncHealthConnect: () -> Unit = {},
@@ -1195,6 +1211,18 @@ fun DataSourceSettingsScreen(
                         ) {
                             Text(stringResource(R.string.source_test_sync))
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onClearLocalData,
+                        enabled = !state.isSyncing,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.source_clear_local_btn))
                     }
 
                     // Expandable Token-Safe Connection Diagnostics (API Debug)

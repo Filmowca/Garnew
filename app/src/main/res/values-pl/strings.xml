@@ -1020,4 +1020,57 @@
     <string name="ex_lunges">Wykroki</string>
     <string name="ex_plank">Plank z obciążeniem</string>
     <string name="ex_calf_raise">Wspięcia na palce</string>
+
+    <!-- Czyste przełączanie na API i pusty stan -->
+    <string name="msg_source_switched_api_cleared">Przełączono na Garmin Personal API — usunięto dane testowe. Zsynchronizuj dane kluczem API.</string>
+    <string name="msg_local_data_cleared">Wyczyszczono wszystkie lokalne metryki i dane testowe.</string>
+    <string name="source_clear_local_btn">Wyczyść dane lokalne (usuń stare / testowe)</string>
+    <string name="today_empty_title">Brak zsynchronizowanych danych</string>
+    <string name="today_empty_sub">Dane testowe zostały usunięte. Zsynchronizuj konto przez Garmin Personal API, podłącz Health Connect lub zaimportuj plik .FIT/.GPX.</string>
+    <string name="today_empty_sync_btn">Synchronizuj teraz</string>
+    <string name="today_empty_settings_btn">Źródło danych</string>
+
+    <!-- Laboratorium Algorytmów (Tryb Geek) -->
+    <string name="settings_algo_lab_title">Algorytmy i wzory (Tryb Geek)</string>
+    <string name="settings_summary_algo_default">Domyślne wzory · podgląd i edycja wag</string>
+    <string name="settings_summary_algo_custom">Aktywne własne wagi i progi obliczeń</string>
+    <string name="algo_live_preview_title">Laboratorium Algorytmów</string>
+    <string name="algo_badge_default">Domyślne</string>
+    <string name="algo_badge_custom">Własne</string>
+    <string name="algo_lab_intro">Sprawdzaj dokładne wzory matematyczne z dzisiejszymi danymi na żywo i edytuj wagi, progi Z-score oraz stałe regeneracji w czasie rzeczywistym.</string>
+    <string name="algo_presets_title">Szybkie presety</string>
+    <string name="algo_preset_balanced">Zbalansowany</string>
+    <string name="algo_preset_hrv">HRV-First</string>
+    <string name="algo_preset_sleep">Priorytet Snu</string>
+    <string name="algo_preset_athlete">Sportowiec</string>
+    <string name="algo_reset_btn">Przywróć domyślne</string>
+    <string name="algo_copy_btn">Kopiuj obliczenia</string>
+    <string name="algo_reset_done">Przywrócono domyślne parametry algorytmów.</string>
+    <string name="algo_copied_msg">Skopiowano wzory i bieżący ślad obliczeń.</string>
+    <string name="algo_card_readiness">Gotowość (0–100%)</string>
+    <string name="algo_card_radar">Osobista baza i Radar Zdrowia</string>
+    <string name="algo_card_sleep">Ocena Jakości Snu (0–100)</string>
+    <string name="algo_card_strain">Obciążenie Dnia i Czas Regeneracji</string>
+    <string name="algo_card_strength">Siła 1RM i Regeneracja Mięśni</string>
+    <string name="algo_card_pharm">Rozkład Kofeiny i Nawodnienie</string>
+    <string name="algo_weight_hrv">Waga HRV: %1$d%% (znormalizowana)</string>
+    <string name="algo_weight_rhr">Waga RHR: %1$d%% (znormalizowana)</string>
+    <string name="algo_weight_sleep">Waga Snu: %1$d%% (znormalizowana)</string>
+    <string name="algo_weight_bb">Waga Body Battery: %1$d%% (znormalizowana)</string>
+    <string name="algo_z_sensitivity">Czułość Z-score k: %1$.0f pkt / SD</string>
+    <string name="algo_baseline_window">Okno kroczącej bazy: %1$d dni</string>
+    <string name="algo_radar_warn_z">Próg uwagi Radaru: %1$.2f SD</string>
+    <string name="algo_radar_alert_z">Próg alertu Radaru: %1$.2f SD</string>
+    <string name="algo_sleep_w_dur">Waga długości snu: %1$d%%</string>
+    <string name="algo_sleep_w_arch">Waga faz Deep + REM: %1$d%%</string>
+    <string name="algo_sleep_w_eff">Waga wydajności snu: %1$d%%</string>
+    <string name="algo_sleep_w_rec">Waga spokoju nocnego: %1$d%%</string>
+    <string name="algo_strain_scale">Skala logarytmiczna Strain α: %1$.1f</string>
+    <string name="algo_recovery_mult">Mnożnik czasu regeneracji: %1$.2fx</string>
+    <string name="algo_muscle_tau">Stała regeneracji dużych mięśni τ: %1$d h</string>
+    <string name="algo_caffeine_hl">Okres półtrwania kofeiny t½: %1$.2f h</string>
+    <string name="algo_sweat_rate">Utrata potu na treningu: %1$d ml/h</string>
+    <string name="algo_chip_sleep">Sen</string>
+    <string name="algo_chip_strain">Wysiłek</string>
+    <string name="algo_chip_recovery">Regen.</string>
 </resources>

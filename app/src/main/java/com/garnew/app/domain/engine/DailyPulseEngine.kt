@@ -1,6 +1,7 @@
 package com.garnew.app.domain.engine
 
 import com.garnew.app.domain.model.ActivityRecord
+import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.AnsBalanceState
 import com.garnew.app.domain.model.BaselineSnapshot
 import com.garnew.app.domain.model.BodyBatteryFactor
@@ -50,9 +51,11 @@ class DailyPulseEngine @Inject constructor() {
         napLogs: List<NapLog> = emptyList(),
         bedtimeCaffeineMg: Int = 0,
         today: LocalDate = LocalDate.now(),
-        nowTime: LocalTime = LocalTime.now()
+        nowTime: LocalTime = LocalTime.now(),
+        config: AlgorithmConfig = AlgorithmConfig()
     ): DailyPulseResult? {
         if (dailyMetrics.isEmpty()) return null
+        val safeCfg = config.clamped()
         val sorted = dailyMetrics.sortedBy { it.date }
         val latest = sorted.last()
         val recent7 = sorted.takeLast(7)
@@ -62,7 +65,7 @@ class DailyPulseEngine @Inject constructor() {
         val todayNapMin = todayNaps.sumOf { it.durationMin }.coerceIn(0, 180)
         val napBbBoost = ((todayNapMin * 0.45).roundToInt()).coerceIn(0, 22)
 
-        val sleepQuality = computeSleepQuality(latest, recent7, goalMin)
+        val sleepQuality = computeSleepQuality(latest, recent7, goalMin, safeCfg)
 
         val prevDay = if (sorted.size >= 2) sorted[sorted.size - 2] else null
         val todayActs = activities.filter { it.date == latest.date || it.date == today }
@@ -75,7 +78,8 @@ class DailyPulseEngine @Inject constructor() {
             recent7 = recent7,
             todayActivities = todayActs,
             readinessScore = readiness?.score ?: 70,
-            isRecoveryModeActive = isRecoveryModeActive
+            isRecoveryModeActive = isRecoveryModeActive,
+            strainScaleFactor = safeCfg.strainScaleFactor
         )
 
         val hrvStatus = computeHrvStatus(sorted, baseline)
@@ -105,7 +109,12 @@ class DailyPulseEngine @Inject constructor() {
         )
     }
 
-    internal fun scoreSingleNightSleep(metric: DailyMetric, goalMinutes: Int): SleepQualityResult {
+    internal fun scoreSingleNightSleep(
+        metric: DailyMetric,
+        goalMinutes: Int,
+        config: AlgorithmConfig = AlgorithmConfig()
+    ): SleepQualityResult {
+        val weights = config.normalizedSleepWeights()
         val durMin = metric.sleepDurationMin.coerceAtLeast(1)
         val durationRatio = (durMin.toDouble() / goalMinutes.coerceAtLeast(300)).coerceIn(0.3, 1.05)
         val durationScore = (durationRatio * 100.0).roundToInt().coerceIn(0, 100)
@@ -125,10 +134,10 @@ class DailyPulseEngine @Inject constructor() {
             .coerceIn(15, 100)
 
         val composite = (
-            durationScore * 0.35 +
-                architectureScore * 0.30 +
-                efficiencyScore * 0.20 +
-                nightRecoveryScore * 0.15
+            durationScore * weights.duration +
+                architectureScore * weights.architecture +
+                efficiencyScore * weights.efficiency +
+                nightRecoveryScore * weights.nightRecovery
             ).roundToInt().coerceIn(10, 100)
 
         val grade = when {
@@ -264,10 +273,11 @@ class DailyPulseEngine @Inject constructor() {
     private fun computeSleepQuality(
         latest: DailyMetric,
         recent7: List<DailyMetric>,
-        goalMin: Int
+        goalMin: Int,
+        config: AlgorithmConfig
     ): SleepQualityResult {
-        val base = scoreSingleNightSleep(latest, goalMin)
-        val spark = recent7.map { scoreSingleNightSleep(it, goalMin).score.toFloat() }
+        val base = scoreSingleNightSleep(latest, goalMin, config)
+        val spark = recent7.map { scoreSingleNightSleep(it, goalMin, config).score.toFloat() }
         return base.copy(sparkline7d = spark)
     }
 
@@ -359,7 +369,8 @@ class DailyPulseEngine @Inject constructor() {
         recent7: List<DailyMetric>,
         todayActivities: List<ActivityRecord>,
         readinessScore: Int,
-        isRecoveryModeActive: Boolean
+        isRecoveryModeActive: Boolean,
+        strainScaleFactor: Double = 6.4
     ): DailyStrainSummary {
         val workoutLoad = todayActivities.sumOf { it.trainingLoad }.toDouble()
         val stepsLoad = (latest.steps / 320.0)
@@ -368,7 +379,7 @@ class DailyPulseEngine @Inject constructor() {
         val strain = if (rawLoad <= 1.0) {
             0.0
         } else {
-            (ln(1.0 + rawLoad / 18.0) * 6.4).coerceIn(0.0, 21.0)
+            (ln(1.0 + rawLoad / 18.0) * strainScaleFactor).coerceIn(0.0, 21.0)
         }
         val roundedStrain = (strain * 10.0).roundToInt() / 10.0
 

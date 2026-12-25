@@ -1,6 +1,7 @@
 package com.garnew.app.domain.engine
 
 import com.garnew.app.domain.model.ActivityRecord
+import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.BaselineSnapshot
 import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.GearItem
@@ -66,7 +67,8 @@ class TrainingLoadEngine @Inject constructor(
         readiness: ReadinessResult?,
         radar: HealthRadarResult?,
         hrConfig: HrZoneConfig = HrZoneConfig(),
-        today: LocalDate = LocalDate.now()
+        today: LocalDate = LocalDate.now(),
+        config: AlgorithmConfig = AlgorithmConfig()
     ): TrainingLoadResult {
         val rhr = baseline?.rhr?.mean30d?.roundToInt() ?: dailyMetrics.lastOrNull()?.rhr ?: 56
         val maxHr = hrConfig.maxHr
@@ -140,10 +142,11 @@ class TrainingLoadEngine @Inject constructor(
         }
         val sleepDebtMin = readiness?.sleepDebt?.debtMinutes7d ?: 0
         val sleepBonusHrs = if (sleepDebtMin > 90) 6.0 else if (sleepDebtMin > 45) 3.0 else 0.0
+        val recoveryMult = config.clamped().recoveryTimeMultiplier
         val recoveryHours = if (radar?.isRecoveryModeActive == true) {
             48
         } else {
-            (baseRecoveryHrs * hrvModifier + sleepBonusHrs).roundToInt().coerceIn(0, 72)
+            ((baseRecoveryHrs * hrvModifier + sleepBonusHrs) * recoveryMult).roundToInt().coerceIn(0, 72)
         }
 
         // Hidden fatigue detection: ≥2 recent (14d) low-HR workouts (HR < 72% HRmax) rated RPE ≥ 7

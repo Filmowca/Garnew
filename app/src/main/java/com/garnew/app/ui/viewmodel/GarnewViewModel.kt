@@ -37,6 +37,7 @@ import com.garnew.app.domain.engine.TrainingLoadEngine
 import com.garnew.app.domain.engine.WeightTrendEngine
 import com.garnew.app.domain.engine.WrappedSummaryEngine
 import com.garnew.app.domain.model.ActivityRecord
+import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.BaselineSnapshot
 import com.garnew.app.domain.model.BodyMetric
@@ -416,12 +417,14 @@ class GarnewViewModel @Inject constructor(
             )
         }
 
-        val baseline = baselineEngine.compute(sortedMetrics, sickDates)
+        val algoCfg = prefs.algorithmConfig
+        val baseline = baselineEngine.compute(sortedMetrics, sickDates, config = algoCfg)
         val radar = baseline?.let {
             healthRadarEngine.evaluate(
                 baseline = it,
                 isRecoveryModeActive = prefs.isRecoveryModeActive,
-                isLutealPhase = cycleStatus?.isLutealToleranceActive == true
+                isLutealPhase = cycleStatus?.isLutealToleranceActive == true,
+                config = algoCfg
             )
         }
         val readiness = if (baseline != null && radar != null) {
@@ -430,7 +433,8 @@ class GarnewViewModel @Inject constructor(
                 baseline = baseline,
                 profile = prefs.profile,
                 radarLevel = radar.level,
-                isRecoveryModeActive = prefs.isRecoveryModeActive
+                isRecoveryModeActive = prefs.isRecoveryModeActive,
+                config = algoCfg
             )
         } else null
 
@@ -449,7 +453,8 @@ class GarnewViewModel @Inject constructor(
             baseWaterGoalMl = prefs.waterBaseGoalMl,
             halfLifeHours = prefs.caffeineHalfLifeHours,
             suggestedBedtime = suggestedBedtime,
-            today = today
+            today = today,
+            config = algoCfg
         )
 
         // Feed high bedtime caffeine (>50mg) and supplement intakes into HabitCorrelationEngine!
@@ -502,7 +507,8 @@ class GarnewViewModel @Inject constructor(
             readiness = readiness,
             radar = radar,
             hrConfig = prefs.hrZoneConfig,
-            today = today
+            today = today,
+            config = algoCfg
         )
 
         val recurringPain = trainingLoadEngine.detectRecurringPainPatterns(
@@ -553,11 +559,13 @@ class GarnewViewModel @Inject constructor(
             isRecoveryModeActive = prefs.isRecoveryModeActive,
             napLogs = suite.napLogs,
             bedtimeCaffeineMg = hydroCaf.caffeineAtBedtimeMg,
-            today = today
+            today = today,
+            config = algoCfg
         )
         val strengthSummary = strengthAndMuscleEngine.analyze(
             logs = suite.strengthSets,
-            today = today
+            today = today,
+            config = algoCfg
         )
         val nowHour = java.time.LocalTime.now().hour
         val autoMorningEligible = prefs.onboardingCompleted &&
@@ -950,8 +958,8 @@ class GarnewViewModel @Inject constructor(
         viewModelScope.launch {
             repository.updateProfile(birthDate, gender, sleepGoalHours)
             repository.setDataSourceMode(DataSourceMode.DEMO)
-            repository.ensureInitialized()
             repository.setOnboardingCompleted(true)
+            repository.ensureInitialized()
             GarnewGlanceWidget.refreshAll(appContext)
         }
     }
@@ -963,11 +971,14 @@ class GarnewViewModel @Inject constructor(
         token: String
     ) {
         viewModelScope.launch {
+            isSyncingFlow.value = true
             repository.updateProfile(birthDate, gender, sleepGoalHours)
             repository.saveApiToken(token)
+            repository.clearAllLocalData()
             repository.setDataSourceMode(DataSourceMode.GARMIN_API)
             repository.setOnboardingCompleted(true)
             val sync = repository.syncNow(45)
+            isSyncingFlow.value = false
             _messages.emit(sync.message)
             GarnewGlanceWidget.refreshAll(appContext)
         }
@@ -975,8 +986,9 @@ class GarnewViewModel @Inject constructor(
 
     fun skipOnboarding() {
         viewModelScope.launch {
-            repository.ensureInitialized()
             repository.setOnboardingCompleted(true)
+            repository.ensureInitialized()
+            GarnewGlanceWidget.refreshAll(appContext)
         }
     }
 
@@ -995,13 +1007,40 @@ class GarnewViewModel @Inject constructor(
 
     fun setDataSourceMode(mode: DataSourceMode) {
         viewModelScope.launch {
+            isSyncingFlow.value = true
             repository.setDataSourceMode(mode)
-            val label = if (mode == DataSourceMode.DEMO) {
-                text.string(R.string.source_demo)
+            isSyncingFlow.value = false
+            val msg = if (mode == DataSourceMode.DEMO) {
+                text.string(R.string.msg_source_switched, text.string(R.string.source_demo))
             } else {
-                text.string(R.string.source_garmin_api)
+                text.string(R.string.msg_source_switched_api_cleared)
             }
-            _messages.emit(text.string(R.string.msg_source_switched, label))
+            _messages.emit(msg)
+            GarnewGlanceWidget.refreshAll(appContext)
+        }
+    }
+
+    fun clearAllLocalData() {
+        viewModelScope.launch {
+            repository.clearAllLocalData()
+            _messages.emit(text.string(R.string.msg_local_data_cleared))
+            GarnewGlanceWidget.refreshAll(appContext)
+        }
+    }
+
+    fun updateAlgorithmConfig(config: AlgorithmConfig) {
+        viewModelScope.launch {
+            repository.updateAlgorithmConfig(config)
+            GarnewGlanceWidget.refreshAll(appContext)
+        }
+    }
+
+    fun resetAlgorithmConfig() {
+        viewModelScope.launch {
+            repository.resetAlgorithmConfig()
+            repository.updateWellnessPreferences(caffeineHalfLifeHours = 5.0)
+            _messages.emit(text.string(R.string.algo_reset_done))
+            GarnewGlanceWidget.refreshAll(appContext)
         }
     }
 

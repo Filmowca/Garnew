@@ -59,6 +59,7 @@ import com.garnew.app.R
 import com.garnew.app.ui.components.VoluntarySupportDialog
 import com.garnew.app.ui.screens.AboutSettingsScreen
 import com.garnew.app.ui.screens.ActivityDetailScreen
+import com.garnew.app.ui.screens.AlgorithmLabScreen
 import com.garnew.app.ui.screens.AppearanceSettingsScreen
 import com.garnew.app.ui.screens.BackupAndUpdatesSettingsScreen
 import com.garnew.app.ui.screens.BreathingExerciseScreen
@@ -166,6 +167,7 @@ fun GarnewAppRoot(
         SettingsSection.TAGS.route -> stringResource(R.string.settings_tags_title)
         SettingsSection.NOTIFICATIONS.route -> stringResource(R.string.settings_notifications_title)
         SettingsSection.DATA_SOURCE.route -> stringResource(R.string.settings_data_source_title)
+        SettingsSection.ALGORITHM_LAB.route -> stringResource(R.string.settings_algo_lab_title)
         SettingsSection.BACKUP_UPDATES.route -> stringResource(R.string.settings_backup_updates_title)
         SettingsSection.ABOUT.route -> stringResource(R.string.settings_about_title)
         else -> stringResource(R.string.app_name)
@@ -293,6 +295,7 @@ fun GarnewAppRoot(
                 TodayScreen(
                     state = state,
                     onSyncNow = viewModel::syncNow,
+                    onOpenDataSourceSettings = { navController.navigate(SettingsSection.DATA_SOURCE.route) },
                     onToggleQuickHabit = viewModel::toggleTodayHabitQuick,
                     onAddWater250 = viewModel::addWater250ml,
                     onAddCaffeine = viewModel::addCaffeine,
@@ -457,9 +460,19 @@ fun GarnewAppRoot(
                     onSaveApiToken = viewModel::saveApiToken,
                     onTestAndSyncApi = viewModel::testAndSyncApi,
                     onRegenerateDemo = viewModel::regenerateDemoData,
+                    onClearLocalData = viewModel::clearAllLocalData,
                     onImportActivityFile = viewModel::importActivityFile,
                     onHealthConnectPermissionsResult = viewModel::onHealthConnectPermissionsResult,
                     onSyncHealthConnect = viewModel::syncHealthConnectNow,
+                    onNotifyMessage = viewModel::showInfoMessage
+                )
+            }
+            composable(SettingsSection.ALGORITHM_LAB.route) {
+                AlgorithmLabScreen(
+                    state = state,
+                    onUpdateAlgorithmConfig = viewModel::updateAlgorithmConfig,
+                    onUpdateCaffeineHalfLife = { hl -> viewModel.updateWellnessPrefs(caffeineHalfLifeHours = hl) },
+                    onResetDefaults = viewModel::resetAlgorithmConfig,
                     onNotifyMessage = viewModel::showInfoMessage
                 )
             }

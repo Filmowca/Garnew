@@ -1,5 +1,6 @@
 package com.garnew.app.domain.engine
 
+import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.BaselineMetric
 import com.garnew.app.domain.model.BaselineSnapshot
 import com.garnew.app.domain.model.DailyMetric
@@ -26,7 +27,8 @@ class BaselineEngine @Inject constructor(
     fun compute(
         metrics: List<DailyMetric>,
         sickDates: Set<LocalDate>,
-        targetDate: LocalDate? = null
+        targetDate: LocalDate? = null,
+        config: AlgorithmConfig = AlgorithmConfig()
     ): BaselineSnapshot? {
         if (metrics.isEmpty()) return null
         val sorted = metrics.sortedBy { it.date }
@@ -36,7 +38,8 @@ class BaselineEngine @Inject constructor(
             sorted.last()
         }
 
-        val windowStart = todayMetric.date.minusDays(30)
+        val windowDays = config.baselineWindowDays.coerceIn(14, 60).toLong()
+        val windowStart = todayMetric.date.minusDays(windowDays)
         val cleanHistory = sorted.filter { m ->
             m.date.isBefore(todayMetric.date) &&
                 !m.date.isBefore(windowStart) &&
