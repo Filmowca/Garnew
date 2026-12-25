@@ -2,11 +2,19 @@
 
 All notable changes to **Garnew** are documented in this file.
 
-## [1.1.3] - 2026-12-25
+## [1.2.0] - 2026-12-25
+
+### Added
+- **Compact High-Density Today Dashboard (`TodayScreen` + `DailyPulseEngine`):** Redesigned the Today screen so key biometrics fit cleanly above the fold without scrolling:
+  - **Compact Horizontal Readiness Hero:** Animated `94.dp` Readiness Ring paired with *"What today?"* plan and a **Daily Strain (`0.0–21.0`) vs Readiness-Adaptive Target** bar.
+  - **Body Battery & Day Stress Tile:** Live energy reserve estimate, overnight charge (`+X`), daytime drain (`−Y`), morning peak marker gauge, stress pill, 7-day sparkline, and tap-to-inspect detail sheet.
+  - **Sleep Quality Score (`0–100`) Tile:** Weighted composite score (Duration 35%, Deep+REM 30%, Continuity 20%, Night Calm 15%), grade badge, stages bar, suggested bedtime, and 4-factor breakdown BottomSheet.
+  - **Heart Rate & Autonomic Nervous System (ANS) Balance Tile:** Resting HR (`bpm`), HRV (`ms`), Restorative/Balanced/Strained ANS status, 7-day HRV sparkline, and detail BottomSheet.
+  - **Weekly WHO Intensity Minutes (`150 min/week`):** Live 7-day cardio goal badge inside the Movement tile + dedicated long-term progress card.
+  - **Compact Hydration (`+250 ml`) & Caffeine Strip + Expressive Quick-Action Pills:** Above-the-fold water/caffeine logging (tapping Caffeine opens full decay curve sheet) plus 1-tap Fitness Age, Streak/Shield, 2-min Breathe, and Wrapped pills.
 
 ### Changed
 - **Visual Cohesion & Research-Backed Information Architecture:** Unified Material 3 Expressive containment tokens (`GarnewTokens`), subtle card hairline borders, editorial section headers (`GarnewSectionHeader`, `GarnewCardHeader`), and active Privacy Mode top-bar indicator across all tabs.
-- **Today Tab Hierarchy (Cognitive-Purpose Pyramid):** Surfaced urgent Health Radar alerts dynamically at the top only when attention is needed; integrated *"What today?"* directly into the Readiness Hero card; merged Suggested Bedtime into the Sleep Bento tile; grouped Hydration, Caffeine, Quick Habits, and Mindful Reset cleanly above Long-Term Fitness Age & Streaks.
 - **Sport & Workout Detail Polish:** Prioritized Hidden Fatigue & Recurring Pain alerts at the top of Sport, added interactive ACWR explanation sheet, placed Compare & `.FIT`/`.GPX` Import directly above Recent Workouts, and upgraded `ActivityDetailScreen` to a localized `2×2` summary Bento with grouped Route, Physiological Impact, and Feedback sections.
 - **Health & Journal Clarity:** Reordered Health from immediate overnight biomarkers (Health Radar + calm collapsible Recovery Mode symptom tray) -> Fitness Age & 5 Pillars -> Circadian Energy Window & Weight Trend -> labeled `7D | 30D` Health Trends with a 1-tap section quick-jump strip; balanced Journal's 7-day calendar strip symmetrically across all screen widths and decluttered the Check-in header.
 

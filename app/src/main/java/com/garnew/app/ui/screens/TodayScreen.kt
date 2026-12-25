@@ -7,7 +7,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,9 +27,11 @@ import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -40,8 +41,8 @@ import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,11 +62,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.garnew.app.R
 import com.garnew.app.domain.engine.ReadinessEngine
+import com.garnew.app.domain.model.AnsBalanceState
 import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.HealthRadarLevel
+import com.garnew.app.domain.model.SleepQualityGrade
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.text.CanonicalTags
+import com.garnew.app.ui.components.BodyBatteryGauge
 import com.garnew.app.ui.components.CaffeineDecayCurveChart
+import com.garnew.app.ui.components.CompactReadinessRing
 import com.garnew.app.ui.components.DetailsPill
 import com.garnew.app.ui.components.ExpressiveFilterChip
 import com.garnew.app.ui.components.GarnewCard
@@ -73,9 +78,10 @@ import com.garnew.app.ui.components.GarnewCardHeader
 import com.garnew.app.ui.components.GarnewDetailBottomSheet
 import com.garnew.app.ui.components.GarnewSectionHeader
 import com.garnew.app.ui.components.GarnewTokens
-import com.garnew.app.ui.components.HeroReadinessRing
 import com.garnew.app.ui.components.MiniSleepStagesStrip
+import com.garnew.app.ui.components.MiniSparkline
 import com.garnew.app.ui.components.StatusPill
+import com.garnew.app.ui.components.StrainTargetBar
 import com.garnew.app.ui.components.WavyProgressBar
 import com.garnew.app.ui.components.iconForTagKey
 import com.garnew.app.ui.components.privacyBlur
@@ -93,12 +99,21 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val BentoTightPadding = PaddingValues(horizontal = 13.dp, vertical = 11.dp)
+
 /**
- * Material 3 Expressive "Today" Screen organized by the Cognitive-Purpose Pyramid:
- * - Tier 1 (Immediate State & Action): Urgent Radar Alert (when active) + Dominant Readiness Ring Hero
- *   with integrated "What today?" plan + 2-column Movement & Sleep/Bedtime Bento.
- * - Tier 2 (Daily Fuel & Micro-Actions): Hydration (+250 ml), Caffeine Decay, Quick Habits & Mindful Reset.
- * - Tier 3 (Long-Term Trajectory): Fitness Age Organic Scallop Mini-Hero & Streaks with Illness Shield.
+ * Compact, high-density Material 3 Expressive "Today" Dashboard engineered to display
+ * maximum actionable biometrics ABOVE THE FOLD (zero scroll fatigue):
+ * 1. Single-line Greeting + Demo/Sync + Priority Radar Pill (when anomalous)
+ * 2. Compact Horizontal Hero: Readiness Ring + "What today?" + Daily Strain vs Adaptive Target (0–21)
+ * 3. Core Vitals 2×2 Bento Grid (every tile interactive -> detail BottomSheet):
+ *    - Body Battery (live reserve, charge/drain, stress, gauge)
+ *    - Sleep Quality Score (0–100 grade, duration, stages strip, bedtime)
+ *    - Heart Rate & ANS Balance (RHR bpm + delta, HRV ms, ANS state, 7d sparkline)
+ *    - Movement & Weekly WHO Intensity Minutes (steps, wavy bar, 150m/wk tracker)
+ * 4. Compact Fuel 2-Col Strip: Hydration (+250 ml) & Caffeine (bedtime mg + quick chips -> full curve sheet)
+ * 5. Expressive Quick-Action Strip (Fitness Age, Streak/Shield, 2-min Breathe, Wrapped)
+ * Below the fold: Quick Habits Check-in + Fitness Age Scallop Mini-Hero + Weekly WHO Cardio Card.
  */
 @Composable
 fun TodayScreen(
@@ -118,13 +133,19 @@ fun TodayScreen(
     val sem = GarnewThemeExtras.semantic
     val locale = Locale.getDefault()
     val todayDateText = LocalDate.now().format(
-        DateTimeFormatter.ofPattern("EEEE, d MMMM", locale)
+        DateTimeFormatter.ofPattern("EEE, d MMM", locale)
     ).replaceFirstChar { it.uppercase() }
 
     var showBriefSheet by remember { mutableStateOf(false) }
     var showWhatTodaySheet by remember { mutableStateOf(false) }
     var showStreakSheet by remember { mutableStateOf(false) }
+    var showBodyBatterySheet by remember { mutableStateOf(false) }
+    var showSleepScoreSheet by remember { mutableStateOf(false) }
+    var showHeartAnsSheet by remember { mutableStateOf(false) }
+    var showCaffeineSheet by remember { mutableStateOf(false) }
     val privacy = state.preferences.privacyModeEnabled
+
+    fun setSheetOpen(open: Boolean) = onDialogOpenChange(open)
 
     if (state.isLoading) {
         Column(
@@ -138,6 +159,7 @@ fun TodayScreen(
     }
 
     val readiness = state.readiness
+    val pulse = state.dailyPulse
     val radar = state.radar
     val fitnessAge = state.fitnessAge
     val insights = state.dailyInsights
@@ -152,46 +174,62 @@ fun TodayScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // 0. Greeting & Sync Header
+        // 0. Ultra-Compact Single-Line Header (~38 dp)
         item(key = "today_header") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 2.dp)
                     .expressiveEntrance(0),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text(
                         text = insights?.greeting ?: stringResource(R.string.greeting_morning),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = todayDateText,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "· $todayDateText",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     if (state.preferences.dataSourceMode == DataSourceMode.DEMO) {
                         StatusPill(
                             text = stringResource(R.string.badge_demo_mode),
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
                     }
-                    IconButton(onClick = onSyncNow, enabled = !state.isSyncing) {
+                    IconButton(
+                        onClick = onSyncNow,
+                        enabled = !state.isSyncing,
+                        modifier = Modifier.size(36.dp)
+                    ) {
                         if (state.isSyncing) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = stringResource(R.string.cd_sync_now)
+                                contentDescription = stringResource(R.string.cd_sync_now),
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -199,14 +237,14 @@ fun TodayScreen(
             }
         }
 
-        // 0B. Dynamic Priority Banner: Surfaces Health Radar at top ONLY when Caution / Alert / Recovery Mode
+        // 0B. Compact Priority Radar Pill (surfaces ONLY when Caution / Alert / Recovery Mode)
         if (radar != null && radarNeedsAttention) {
             item(key = "today_radar_priority") {
                 val activeLevel = if (radar.isRecoveryModeActive) HealthRadarLevel.ALERT else radar.level
                 val infinite = rememberInfiniteTransition(label = "radar_pulse")
                 val pulseScale by infinite.animateFloat(
                     initialValue = 1f,
-                    targetValue = 1.02f,
+                    targetValue = 1.018f,
                     animationSpec = infiniteRepeatable(
                         animation = tween(1500, easing = FastOutSlowInEasing),
                         repeatMode = RepeatMode.Reverse
@@ -225,9 +263,8 @@ fun TodayScreen(
                     },
                     containerColor = radarContainerColor(activeLevel),
                     borderColor = radarAccentColor(activeLevel).copy(alpha = 0.35f),
-                    cornerRadius = GarnewTokens.TileRadius,
-                    contentPadding = GarnewTokens.CompactTilePadding,
-                    entranceIndex = 1,
+                    cornerRadius = 18.dp,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     onClick = onOpenHealth
                 ) {
                     Row(
@@ -237,37 +274,29 @@ fun TodayScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
                                 imageVector = if (radar.isRecoveryModeActive) Icons.Rounded.Shield else Icons.Rounded.HealthAndSafety,
                                 contentDescription = null,
                                 tint = radarContentColor(activeLevel),
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(18.dp)
                             )
-                            Column {
-                                Text(
-                                    text = "${radar.level.badgeEmoji} $bannerTitle",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = radarContentColor(activeLevel),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = radar.headline,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = radarContentColor(activeLevel).copy(alpha = 0.85f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = "${radar.level.badgeEmoji} $bannerTitle · ${5 - radar.flaggedCount}/5 OK",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = radarContentColor(activeLevel),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        StatusPill(
-                            text = "${5 - radar.flaggedCount}/5 OK",
-                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                            contentColor = radarContentColor(activeLevel)
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = radarContentColor(activeLevel),
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -275,137 +304,154 @@ fun TodayScreen(
         }
 
         // =====================================================================
-        // TIER 1: DOMINANT READINESS HERO + INTEGRATED "WHAT TODAY?" + PILLARS
+        // 1. COMPACT HORIZONTAL HERO (~142 dp): Readiness Ring + Plan + Strain
         // =====================================================================
         if (readiness != null && todayMetric != null && insights != null) {
-            item(key = "today_hero") {
+            item(key = "today_compact_hero") {
                 val accent = radarAccentColor(readiness.statusLevel)
                 GarnewCard(
-                    entranceIndex = 1,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    cornerRadius = GarnewTokens.HeroRadius,
+                    entranceIndex = 0,
+                    cornerRadius = 28.dp,
+                    contentPadding = PaddingValues(14.dp),
                     onClick = {
                         showBriefSheet = true
-                        onDialogOpenChange(true)
+                        setSheetOpen(true)
                     }
                 ) {
-                    // Top Vitals & Calm Radar Strip
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        StatusPill(
-                            text = "HRV ${todayMetric.hrv.toInt()} ms • RHR ${todayMetric.rhr}",
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.privacyBlur(privacy)
+                        CompactReadinessRing(
+                            score = readiness.score,
+                            accentColor = accent,
+                            secondaryColor = MaterialTheme.colorScheme.primary,
+                            ringSize = 94.dp
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (!radarNeedsAttention && radar != null) {
-                                Surface(
-                                    onClick = onOpenHealth,
-                                    shape = CircleShape,
-                                    color = sem.goodContainer
-                                ) {
-                                    Text(
-                                        text = "🟢 5/5 OK",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = sem.onGoodContainer,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                    )
-                                }
-                            }
-                            DetailsPill(onClick = {
-                                showBriefSheet = true
-                                onDialogOpenChange(true)
-                            })
-                        }
-                    }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    HeroReadinessRing(
-                        score = readiness.score,
-                        accentColor = accent,
-                        secondaryColor = MaterialTheme.colorScheme.primary,
-                        statusPillText = "${readiness.statusLevel.badgeEmoji} ${insights.shortCaption}",
-                        pillContainer = radarContainerColor(readiness.statusLevel),
-                        pillContent = radarContentColor(readiness.statusLevel),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    // Integrated "What today?" actionable plan inside Hero containment
-                    state.trainingLoad?.let { load ->
-                        val wt = load.whatToday
-                        val wtTint = when (wt.level) {
-                            "REST" -> sem.alert
-                            "WALK" -> sem.caution
-                            "TEMPO" -> MaterialTheme.colorScheme.primary
-                            else -> sem.good
-                        }
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Surface(
-                            onClick = {
-                                showWhatTodaySheet = true
-                                onDialogOpenChange(true)
-                            },
-                            shape = RoundedCornerShape(20.dp),
-                            color = wtTint.copy(alpha = 0.12f)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                Text(
+                                    text = "${readiness.statusLevel.badgeEmoji} ${insights.shortCaption}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Bolt,
-                                        contentDescription = null,
-                                        tint = wtTint,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Column {
+                                )
+                                if (!radarNeedsAttention && radar != null) {
+                                    Surface(
+                                        onClick = onOpenHealth,
+                                        shape = CircleShape,
+                                        color = sem.goodContainer
+                                    ) {
                                         Text(
-                                            text = stringResource(R.string.what_today_label),
+                                            text = "5/5 OK",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = wt.shortTitle,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = wtTint,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            fontWeight = FontWeight.Bold,
+                                            color = sem.onGoodContainer,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                         )
                                     }
                                 }
+                            }
+
+                            // Integrated "What today?" pill inside Hero
+                            state.trainingLoad?.let { load ->
+                                val wt = load.whatToday
+                                val wtTint = when (wt.level) {
+                                    "REST" -> sem.alert
+                                    "WALK" -> sem.caution
+                                    "TEMPO" -> MaterialTheme.colorScheme.primary
+                                    else -> sem.good
+                                }
                                 Surface(
-                                    onClick = onOpenSport,
-                                    shape = CircleShape,
-                                    color = wtTint.copy(alpha = 0.18f)
+                                    onClick = {
+                                        showWhatTodaySheet = true
+                                        setSheetOpen(true)
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = wtTint.copy(alpha = 0.13f)
                                 ) {
-                                    Text(
-                                        text = if (load.recoveryHoursRemaining == 0) {
-                                            stringResource(R.string.sport_recovery_fresh)
-                                        } else {
-                                            stringResource(R.string.sport_recovery_hours_format, load.recoveryHoursRemaining)
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = wtTint,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Bolt,
+                                                contentDescription = null,
+                                                tint = wtTint,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Text(
+                                                text = wt.shortTitle,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = wtTint,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Text(
+                                            text = if (load.recoveryHoursRemaining == 0) {
+                                                stringResource(R.string.sport_recovery_fresh)
+                                            } else {
+                                                stringResource(R.string.sport_recovery_hours_format, load.recoveryHoursRemaining)
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = wtTint.copy(alpha = 0.85f)
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Live Daily Strain (0..21) vs Readiness-Adaptive Target
+                            pulse?.strain?.let { strain ->
+                                val strainColor = when {
+                                    strain.aboveTarget -> sem.alert
+                                    strain.inOptimalZone -> sem.good
+                                    else -> MaterialTheme.colorScheme.primary
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.strain_label_format, strain.score),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                            fontWeight = FontWeight.Bold,
+                                            color = strainColor
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.strain_target_format, strain.targetLow, strain.targetHigh),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    StrainTargetBar(
+                                        score = strain.score,
+                                        targetLow = strain.targetLow,
+                                        targetHigh = strain.targetHigh,
+                                        accentColor = strainColor
                                     )
                                 }
                             }
@@ -414,81 +460,35 @@ fun TodayScreen(
                 }
             }
 
-            // Core Daily Pillars Bento: Movement + Sleep (with integrated Bedtime & Debt)
-            item(key = "today_pillars_bento") {
+            // =================================================================
+            // 2. CORE VITALS 2×2 COMPACT BENTO GRID (ABOVE THE FOLD!)
+            //    Row A: Body Battery + Sleep Quality Score (0–100)
+            //    Row B: Heart Rate (RHR + HRV + ANS) + Movement & WHO 150m
+            // =================================================================
+            item(key = "today_vitals_row_a") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .expressiveEntrance(2),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .expressiveEntrance(1),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Movement Bento tile
-                    GarnewCard(
-                        modifier = Modifier.weight(1f),
-                        cornerRadius = GarnewTokens.CardRadius,
-                        contentPadding = GarnewTokens.CompactTilePadding,
-                        onClick = onOpenSport
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
-                                contentDescription = null,
-                                tint = sem.movementAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.ring_movement),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        if (readiness.movementGoal.isSuspendedForRecovery) {
-                            Text(
-                                text = stringResource(R.string.ring_paused),
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            WavyProgressBar(progress = 1f, activeColor = sem.caution)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            StatusPill(
-                                text = "🛡️ ${stringResource(R.string.ring_recovery)}",
-                                containerColor = sem.cautionContainer,
-                                contentColor = sem.onCautionContainer
-                            )
-                        } else {
-                            AnimatedIntCounter(
-                                targetValue = todayMetric.steps,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            WavyProgressBar(
-                                progress = readiness.movementGoal.progressFraction,
-                                activeColor = sem.movementAccent
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "/ ${readiness.movementGoal.targetSteps} ${stringResource(R.string.unit_steps)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    // TILE 1: BODY BATTERY & DAY STRESS
+                    val bb = pulse?.bodyBattery
+                    val bbLevel = bb?.currentLevel ?: todayMetric.bodyBatteryMorning
+                    val bbPeak = bb?.morningPeak ?: todayMetric.bodyBatteryMax
+                    val bbColor = when {
+                        bbLevel >= 65 -> sem.good
+                        bbLevel >= 35 -> sem.caution
+                        else -> sem.alert
                     }
-
-                    // Sleep & Bedtime Bento tile
                     GarnewCard(
                         modifier = Modifier.weight(1f),
-                        cornerRadius = GarnewTokens.CardRadius,
-                        contentPadding = GarnewTokens.CompactTilePadding,
-                        onClick = onOpenHealth
+                        cornerRadius = GarnewTokens.TileRadius,
+                        contentPadding = BentoTightPadding,
+                        onClick = {
+                            showBodyBatterySheet = true
+                            setSheetOpen(true)
+                        }
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -497,36 +497,149 @@ fun TodayScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.BatteryChargingFull,
+                                    contentDescription = null,
+                                    tint = bbColor,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.bb_title),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                            if (bb != null) {
+                                Text(
+                                    text = stringResource(R.string.bb_stress_short, bb.avgStress),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = radarAccentColor(bb.stressLevel),
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            AnimatedIntCounter(
+                                targetValue = bbLevel,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (bb != null) {
+                                Text(
+                                    text = stringResource(R.string.bb_charge_drain_format, bb.overnightCharge, bb.todayDrain),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 4.dp),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        BodyBatteryGauge(
+                            currentLevel = bbLevel,
+                            morningPeak = bbPeak,
+                            accentColor = bbColor
+                        )
+                        if (bb != null && bb.sparkline7d.size >= 2) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            MiniSparkline(values = bb.sparkline7d, color = bbColor, height = 18.dp)
+                        }
+                    }
+
+                    // TILE 2: SLEEP QUALITY SCORE (0–100) + DURATION + STAGES + BEDTIME
+                    val sq = pulse?.sleepQuality
+                    val sleepScore = sq?.score ?: readiness.sleepContribution
+                    val sleepGradeRes = when (sq?.grade) {
+                        SleepQualityGrade.EXCELLENT -> R.string.sleep_grade_excellent
+                        SleepQualityGrade.GOOD -> R.string.sleep_grade_good
+                        SleepQualityGrade.FAIR -> R.string.sleep_grade_fair
+                        else -> R.string.sleep_grade_poor
+                    }
+                    val sleepTint = when (sq?.grade) {
+                        SleepQualityGrade.EXCELLENT, SleepQualityGrade.GOOD -> sem.good
+                        SleepQualityGrade.FAIR -> sem.caution
+                        else -> sem.alert
+                    }
+                    GarnewCard(
+                        modifier = Modifier.weight(1f),
+                        cornerRadius = GarnewTokens.TileRadius,
+                        contentPadding = BentoTightPadding,
+                        onClick = {
+                            showSleepScoreSheet = true
+                            setSheetOpen(true)
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Bedtime,
                                     contentDescription = null,
                                     tint = sem.sleepAccent,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = stringResource(R.string.ring_sleep),
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
                                 )
                             }
+                            Text(
+                                text = ReadinessEngine.formatDuration(todayMetric.sleepDurationMin),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = ReadinessEngine.formatDuration(todayMetric.sleepDurationMin),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            AnimatedIntCounter(
+                                targetValue = sleepScore,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(sleepGradeRes),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = sleepTint,
+                                modifier = Modifier.padding(bottom = 4.dp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
                         MiniSleepStagesStrip(
                             deepMin = todayMetric.deepSleepMin,
                             remMin = todayMetric.remSleepMin,
                             lightMin = todayMetric.lightSleepMin,
                             awakeMin = todayMetric.awakeMin
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -535,12 +648,11 @@ fun TodayScreen(
                                 imageVector = Icons.Rounded.NightlightRound,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(12.dp)
                             )
                             Text(
                                 text = insights.bedtimeShort,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -549,103 +661,195 @@ fun TodayScreen(
                     }
                 }
             }
-        }
 
-        // =====================================================================
-        // TIER 2: ENERGY, HYDRATION & DAILY HABITS
-        // =====================================================================
-        item(key = "section_fuel_header") {
-            GarnewSectionHeader(
-                title = stringResource(R.string.section_today_fuel),
-                icon = Icons.Rounded.WaterDrop,
-                modifier = Modifier.expressiveEntrance(3)
-            )
-        }
-
-        state.hydrationCaffeine?.let { hc ->
-            // Hydration Card
-            item(key = "today_water") {
-                GarnewCard(
-                    entranceIndex = 3,
-                    cornerRadius = GarnewTokens.CardRadius
+            item(key = "today_vitals_row_b") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .expressiveEntrance(2),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    GarnewCardHeader(
-                        title = stringResource(R.string.water_progress_format, hc.waterTodayMl, hc.waterTargetMl),
-                        subtitle = if (hc.waterWorkoutBonusMl > 0) {
-                            stringResource(R.string.water_bonus_format, hc.waterWorkoutBonusMl)
-                        } else {
-                            stringResource(R.string.water_title)
-                        },
-                        icon = Icons.Rounded.WaterDrop,
-                        iconTint = sem.sleepLight,
-                        trailing = {
-                            FilledTonalButton(
-                                onClick = onAddWater250,
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                    // TILE 3: HEART RATE (RHR + HRV + ANS BALANCE + 7D SPARKLINE)
+                    val heart = pulse?.heartAns
+                    val ansLabelRes = when (heart?.ansState) {
+                        AnsBalanceState.RESTORATIVE -> R.string.ans_state_restorative
+                        AnsBalanceState.STRAINED -> R.string.ans_state_strained
+                        else -> R.string.ans_state_balanced
+                    }
+                    val ansTint = when (heart?.ansState) {
+                        AnsBalanceState.RESTORATIVE -> sem.good
+                        AnsBalanceState.STRAINED -> sem.alert
+                        else -> MaterialTheme.colorScheme.primary
+                    }
+                    GarnewCard(
+                        modifier = Modifier.weight(1f),
+                        cornerRadius = GarnewTokens.TileRadius,
+                        contentPadding = BentoTightPadding,
+                        onClick = {
+                            showHeartAnsSheet = true
+                            setSheetOpen(true)
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text(stringResource(R.string.water_plus_250), fontWeight = FontWeight.Bold)
+                                Icon(
+                                    imageVector = Icons.Rounded.Favorite,
+                                    contentDescription = null,
+                                    tint = sem.alert,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.heart_tile_title),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
                             }
+                            Text(
+                                text = stringResource(ansLabelRes),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = ansTint,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    WavyProgressBar(
-                        progress = hc.waterProgressFraction.coerceIn(0f, 1f),
-                        activeColor = sem.sleepLight
-                    )
-                }
-            }
 
-            // Caffeine Decay Card
-            item(key = "today_caffeine") {
-                val cafAccent = if (hc.bedtimeCaffeineWarning) sem.alert else sem.good
-                GarnewCard(
-                    entranceIndex = 3,
-                    cornerRadius = GarnewTokens.CardRadius
-                ) {
-                    GarnewCardHeader(
-                        title = stringResource(R.string.caffeine_now_format, hc.caffeineActiveNowMg),
-                        subtitle = stringResource(R.string.caffeine_title),
-                        icon = Icons.Rounded.LocalCafe,
-                        iconTint = cafAccent,
-                        trailing = {
-                            StatusPill(
-                                text = stringResource(R.string.caffeine_bedtime_format, hc.caffeineAtBedtimeMg),
-                                containerColor = if (hc.bedtimeCaffeineWarning) sem.alertContainer else sem.goodContainer,
-                                contentColor = if (hc.bedtimeCaffeineWarning) sem.onAlertContainer else sem.onGoodContainer
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .privacyBlur(privacy),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = "${todayMetric.rhr}",
+                                    style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "bpm",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 4.dp)
+                                )
+                            }
+                            Text(
+                                text = "HRV ${todayMetric.hrv.toInt()}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Bold,
+                                color = ansTint,
+                                modifier = Modifier.padding(bottom = 3.dp)
                             )
                         }
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    CaffeineDecayCurveChart(
-                        points = hc.curvePoints,
-                        bedtimeHourDecimal = hc.bedtimeHourDecimal,
-                        bedtimeWarning = hc.bedtimeCaffeineWarning
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item {
-                            FilterChip(
-                                selected = false,
-                                onClick = { onAddCaffeine(75, "Espresso") },
-                                label = { Text(stringResource(R.string.caffeine_chip_espresso)) },
-                                shape = CircleShape
+
+                        if (heart != null && heart.hrvSparkline7d.size >= 2) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            MiniSparkline(
+                                values = heart.hrvSparkline7d,
+                                color = ansTint,
+                                height = 22.dp,
+                                modifier = Modifier.privacyBlur(privacy)
                             )
                         }
-                        item {
-                            FilterChip(
-                                selected = false,
-                                onClick = { onAddCaffeine(120, "Coffee") },
-                                label = { Text(stringResource(R.string.caffeine_chip_coffee)) },
-                                shape = CircleShape
+                    }
+
+                    // TILE 4: MOVEMENT STEPS & WEEKLY WHO 150m INTENSITY
+                    val whoMin = pulse?.strain?.weeklyIntensityMinutes ?: 0
+                    val whoGoal = pulse?.strain?.weeklyIntensityGoal ?: 150
+                    GarnewCard(
+                        modifier = Modifier.weight(1f),
+                        cornerRadius = GarnewTokens.TileRadius,
+                        contentPadding = BentoTightPadding,
+                        onClick = onOpenSport
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                                    contentDescription = null,
+                                    tint = sem.movementAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.ring_movement),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.who_intensity_short_format, whoMin, whoGoal),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Bold,
+                                color = if (whoMin >= whoGoal) sem.good else MaterialTheme.colorScheme.primary,
+                                maxLines = 1
                             )
                         }
-                        item {
-                            FilterChip(
-                                selected = false,
-                                onClick = { onAddCaffeine(45, "Tea") },
-                                label = { Text(stringResource(R.string.caffeine_chip_tea)) },
-                                shape = CircleShape
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        if (readiness.movementGoal.isSuspendedForRecovery) {
+                            Text(
+                                text = stringResource(R.string.ring_paused),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            WavyProgressBar(progress = 1f, activeColor = sem.caution, height = 10.dp, amplitudeDp = 2.dp)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "🛡️ ${stringResource(R.string.ring_recovery)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = sem.caution,
+                                maxLines = 1
+                            )
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AnimatedIntCounter(
+                                    targetValue = todayMetric.steps,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "/${readiness.movementGoal.targetSteps}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 4.dp),
+                                    maxLines = 1
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            WavyProgressBar(
+                                progress = readiness.movementGoal.progressFraction,
+                                activeColor = sem.movementAccent,
+                                height = 12.dp,
+                                amplitudeDp = 2.5.dp
                             )
                         }
                     }
@@ -653,13 +857,295 @@ fun TodayScreen(
             }
         }
 
-        // Quick Check-in Horizontal Pills
+        // =====================================================================
+        // 3. COMPACT FUEL STRIP (HYDRATION +250ml & CAFFEINE) — ABOVE THE FOLD!
+        // =====================================================================
+        state.hydrationCaffeine?.let { hc ->
+            item(key = "today_compact_fuel") {
+                val cafAccent = if (hc.bedtimeCaffeineWarning) sem.alert else sem.good
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .expressiveEntrance(3),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Compact Hydration Tile
+                    GarnewCard(
+                        modifier = Modifier.weight(1f),
+                        cornerRadius = GarnewTokens.TileRadius,
+                        contentPadding = BentoTightPadding
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WaterDrop,
+                                    contentDescription = null,
+                                    tint = sem.sleepLight,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.water_title),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                            Surface(
+                                onClick = onAddWater250,
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.water_plus_250),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = stringResource(R.string.water_progress_format, hc.waterTodayMl, hc.waterTargetMl),
+                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        WavyProgressBar(
+                            progress = hc.waterProgressFraction.coerceIn(0f, 1f),
+                            activeColor = sem.sleepLight,
+                            height = 10.dp,
+                            amplitudeDp = 2.dp
+                        )
+                    }
+
+                    // Compact Caffeine Tile (tap -> full pharmacokinetic decay curve BottomSheet)
+                    GarnewCard(
+                        modifier = Modifier.weight(1f),
+                        cornerRadius = GarnewTokens.TileRadius,
+                        contentPadding = BentoTightPadding,
+                        onClick = {
+                            showCaffeineSheet = true
+                            setSheetOpen(true)
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.LocalCafe,
+                                    contentDescription = null,
+                                    tint = cafAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.caffeine_now_format, hc.caffeineActiveNowMg),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.caffeine_bedtime_short_format, hc.caffeineAtBedtimeMg),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Bold,
+                                color = cafAccent,
+                                maxLines = 1
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                onClick = { onAddCaffeine(75, "Espresso") },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = "+75 mg",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    maxLines = 1
+                                )
+                            }
+                            Surface(
+                                onClick = { onAddCaffeine(120, "Coffee") },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = "+120 mg",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // =====================================================================
+        // 4. COMPACT EXPRESSIVE QUICK-ACTION PILL STRIP (ABOVE THE FOLD!)
+        // =====================================================================
+        item(key = "today_quick_pill_strip") {
+            LazyRow(
+                modifier = Modifier.expressiveEntrance(3),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (fitnessAge != null) {
+                    item {
+                        val younger = fitnessAge.deltaYears <= 0.0
+                        Surface(
+                            onClick = onOpenHealth,
+                            shape = CircleShape,
+                            color = if (younger) sem.goodContainer else sem.cautionContainer
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .privacyBlur(privacy),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (fitnessAge.agingPace <= 1.0) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
+                                    contentDescription = null,
+                                    tint = if (younger) sem.onGoodContainer else sem.onCautionContainer,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = "${stringResource(R.string.quick_age_pill_format, fitnessAge.fitnessAge)} (${fitnessAge.formattedDelta})",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (younger) sem.onGoodContainer else sem.onCautionContainer
+                                )
+                            }
+                        }
+                    }
+                }
+                state.streakSummary?.let { streak ->
+                    item {
+                        val shielded = streak.isCurrentlyShielded
+                        Surface(
+                            onClick = {
+                                showStreakSheet = true
+                                setSheetOpen(true)
+                            },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (shielded) Icons.Rounded.Shield else Icons.Rounded.LocalFireDepartment,
+                                    contentDescription = null,
+                                    tint = if (shielded) sem.sleepRem else sem.caution,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.streak_days_format, streak.movementStreakDays),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    Surface(
+                        onClick = onOpenBreathing,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SelfImprovement,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.breathe_quick_chip),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
+                if (state.wrappedWeekly != null) {
+                    item {
+                        Surface(
+                            onClick = onOpenWrapped,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.wrapped_short_title),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // =====================================================================
+        // BELOW THE FOLD: QUICK HABITS + WEEKLY WHO CARDIO + FITNESS AGE HERO
+        // =====================================================================
         if (quickHabitTags.isNotEmpty()) {
             item(key = "today_quick_habits") {
                 GarnewCard(
                     entranceIndex = 4,
                     cornerRadius = GarnewTokens.CardRadius,
-                    contentPadding = GarnewTokens.CompactTilePadding
+                    contentPadding = BentoTightPadding
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -695,7 +1181,7 @@ fun TodayScreen(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(quickHabitTags, key = { it.id }) { tag ->
                             val key = if (tag.isDefault) tag.id else tag.label
@@ -712,81 +1198,46 @@ fun TodayScreen(
             }
         }
 
-        // Mindful Reset (2-min Breathe) + Garnew Wrapped Recap Strip
-        item(key = "today_mindful_recap") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .expressiveEntrance(4),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                GarnewCard(
-                    modifier = Modifier.weight(1f),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                    cornerRadius = GarnewTokens.TileRadius,
-                    contentPadding = GarnewTokens.CompactTilePadding,
-                    onClick = onOpenBreathing
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SelfImprovement,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.breathe_quick_chip),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                if (state.wrappedWeekly != null) {
-                    GarnewCard(
-                        modifier = Modifier.weight(1f),
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
-                        cornerRadius = GarnewTokens.TileRadius,
-                        contentPadding = GarnewTokens.CompactTilePadding,
-                        onClick = onOpenWrapped
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.wrapped_short_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // =====================================================================
-        // TIER 3: LONG-TERM TRAJECTORY (FITNESS AGE & STREAKS)
-        // =====================================================================
-        if (fitnessAge != null || state.streakSummary != null) {
+        // Weekly WHO 150-min Intensity Progress + Fitness Age Mini-Hero
+        if (pulse != null || fitnessAge != null) {
             item(key = "section_long_term_header") {
                 GarnewSectionHeader(
                     title = stringResource(R.string.section_today_long_term),
-                    icon = Icons.Rounded.AutoAwesome,
-                    modifier = Modifier.expressiveEntrance(5)
+                    icon = Icons.Rounded.AutoAwesome
                 )
+            }
+        }
+
+        pulse?.strain?.let { strain ->
+            item(key = "today_who_intensity") {
+                val metGoal = strain.weeklyIntensityMinutes >= strain.weeklyIntensityGoal
+                val barTint = if (metGoal) sem.good else MaterialTheme.colorScheme.primary
+                GarnewCard(
+                    cornerRadius = GarnewTokens.TileRadius,
+                    contentPadding = BentoTightPadding,
+                    onClick = onOpenSport
+                ) {
+                    GarnewCardHeader(
+                        title = stringResource(R.string.who_intensity_card_title),
+                        subtitle = stringResource(R.string.who_intensity_card_sub, strain.weeklyIntensityMinutes, strain.weeklyIntensityGoal),
+                        icon = Icons.Rounded.Bolt,
+                        iconTint = barTint,
+                        trailing = {
+                            StatusPill(
+                                text = "${(strain.weeklyIntensityFraction * 100).toInt()}%",
+                                containerColor = if (metGoal) sem.goodContainer else MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = if (metGoal) sem.onGoodContainer else MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    WavyProgressBar(
+                        progress = strain.weeklyIntensityFraction,
+                        activeColor = barTint,
+                        height = 12.dp,
+                        amplitudeDp = 2.5.dp
+                    )
+                }
             }
         }
 
@@ -796,24 +1247,24 @@ fun TodayScreen(
                 val slower = fitnessAge.agingPace <= 1.0
                 val paceFormatted = String.format(locale, "%.2fx", fitnessAge.agingPace)
                 GarnewCard(
-                    entranceIndex = 5,
                     cornerRadius = GarnewTokens.CardRadius,
+                    contentPadding = BentoTightPadding,
                     onClick = onOpenHealth
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         ExpressiveOrganicHero(
                             containerColor = if (younger) sem.goodContainer else sem.cautionContainer,
-                            size = 84.dp,
+                            size = 76.dp,
                             shape = ExpressiveShapes.softScallop(lobes = 10, depthFraction = 0.06f)
                         ) {
                             AnimatedFloatCounter(
                                 targetValue = fitnessAge.fitnessAge.toFloat(),
                                 formatter = { String.format(locale, "%.1f", it) },
-                                style = MaterialTheme.typography.headlineMedium,
+                                style = MaterialTheme.typography.headlineSmall,
                                 color = if (younger) sem.onGoodContainer else sem.onCautionContainer,
                                 modifier = Modifier.privacyBlur(privacy)
                             )
@@ -826,7 +1277,7 @@ fun TodayScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 StatusPill(
                                     text = fitnessAge.formattedDelta,
@@ -852,54 +1303,19 @@ fun TodayScreen(
             }
         }
 
-        state.streakSummary?.let { streak ->
-            item(key = "today_streaks") {
-                val shielded = streak.isCurrentlyShielded
-                val streakTint = if (shielded) sem.sleepRem else sem.caution
-                GarnewCard(
-                    entranceIndex = 5,
-                    cornerRadius = GarnewTokens.TileRadius,
-                    contentPadding = GarnewTokens.CompactTilePadding,
-                    onClick = {
-                        showStreakSheet = true
-                        onDialogOpenChange(true)
-                    }
-                ) {
-                    GarnewCardHeader(
-                        title = stringResource(R.string.streak_detail_title),
-                        icon = if (shielded) Icons.Rounded.Shield else Icons.Rounded.LocalFireDepartment,
-                        iconTint = streakTint,
-                        trailing = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                StatusPill(
-                                    text = stringResource(R.string.streak_days_format, streak.movementStreakDays),
-                                    containerColor = sem.goodContainer,
-                                    contentColor = sem.onGoodContainer
-                                )
-                                if (shielded || streak.shieldedDaysCount > 0) {
-                                    StatusPill(
-                                        text = "🛡️ ${stringResource(R.string.streak_shield_active)}",
-                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                }
-                            }
-                        }
-                    )
-                }
-            }
-        }
-
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { Spacer(modifier = Modifier.height(10.dp)) }
     }
 
-    // Progressive Disclosure BottomSheet for Today's detailed explanation
+    // =========================================================================
+    // PROGRESSIVE DISCLOSURE BOTTOM SHEETS (RICH DEPTH ON TAP!)
+    // =========================================================================
+
     if (showBriefSheet && insights != null && readiness != null) {
         GarnewDetailBottomSheet(
             title = insights.headline,
             onDismiss = {
                 showBriefSheet = false
-                onDialogOpenChange(false)
+                setSheetOpen(false)
             }
         ) {
             insights.summarySentences.forEach { sentence ->
@@ -939,13 +1355,164 @@ fun TodayScreen(
         }
     }
 
+    if (showBodyBatterySheet && pulse != null) {
+        val bb = pulse.bodyBattery
+        GarnewDetailBottomSheet(
+            title = stringResource(R.string.bb_detail_title),
+            onDismiss = {
+                showBodyBatterySheet = false
+                setSheetOpen(false)
+            }
+        ) {
+            BodyBatteryGauge(
+                currentLevel = bb.currentLevel,
+                morningPeak = bb.morningPeak,
+                accentColor = if (bb.currentLevel >= 65) sem.good else if (bb.currentLevel >= 35) sem.caution else sem.alert
+            )
+            Text(
+                text = stringResource(
+                    R.string.bb_detail_body,
+                    bb.currentLevel,
+                    bb.morningPeak,
+                    bb.overnightCharge,
+                    bb.todayDrain,
+                    bb.avgStress
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+
+    if (showSleepScoreSheet && pulse != null && insights != null) {
+        val sq = pulse.sleepQuality
+        GarnewDetailBottomSheet(
+            title = stringResource(R.string.sleep_score_breakdown_title, sq.score),
+            onDismiss = {
+                showSleepScoreSheet = false
+                setSheetOpen(false)
+            }
+        ) {
+            Text(
+                text = stringResource(R.string.sleep_detail_stats_format, sq.deepPct, sq.remPct, sq.efficiencyPct),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            SleepScoreFactorRow(stringResource(R.string.sleep_factor_duration), sq.durationScore, sem.sleepAccent)
+            SleepScoreFactorRow(stringResource(R.string.sleep_factor_stages), sq.architectureScore, sem.sleepRem)
+            SleepScoreFactorRow(stringResource(R.string.sleep_factor_efficiency), sq.efficiencyScore, sem.good)
+            SleepScoreFactorRow(stringResource(R.string.sleep_factor_calm), sq.nightRecoveryScore, MaterialTheme.colorScheme.primary)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            Text(
+                text = insights.bedtimeAdvice,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+
+    if (showHeartAnsSheet && pulse != null) {
+        val h = pulse.heartAns
+        val ansText = stringResource(
+            when (h.ansState) {
+                AnsBalanceState.RESTORATIVE -> R.string.ans_state_restorative
+                AnsBalanceState.STRAINED -> R.string.ans_state_strained
+                AnsBalanceState.BALANCED -> R.string.ans_state_balanced
+            }
+        )
+        GarnewDetailBottomSheet(
+            title = stringResource(R.string.heart_ans_detail_title),
+            onDismiss = {
+                showHeartAnsSheet = false
+                setSheetOpen(false)
+            }
+        ) {
+            StatusPill(
+                text = "$ansText (${if (h.ansBalanceScore >= 0) "+" else ""}${h.ansBalanceScore})",
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Text(
+                text = stringResource(
+                    R.string.heart_ans_detail_body,
+                    h.rhrBpm,
+                    h.rhrBaselineBpm,
+                    h.hrvMs.toInt(),
+                    h.hrvBaselineMs.toInt(),
+                    ansText
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+
+    if (showCaffeineSheet && state.hydrationCaffeine != null) {
+        val hc = state.hydrationCaffeine
+        GarnewDetailBottomSheet(
+            title = stringResource(R.string.caffeine_title),
+            onDismiss = {
+                showCaffeineSheet = false
+                setSheetOpen(false)
+            }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.caffeine_now_format, hc.caffeineActiveNowMg),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                StatusPill(
+                    text = stringResource(R.string.caffeine_bedtime_format, hc.caffeineAtBedtimeMg),
+                    containerColor = if (hc.bedtimeCaffeineWarning) sem.alertContainer else sem.goodContainer,
+                    contentColor = if (hc.bedtimeCaffeineWarning) sem.onAlertContainer else sem.onGoodContainer
+                )
+            }
+            CaffeineDecayCurveChart(
+                points = hc.curvePoints,
+                bedtimeHourDecimal = hc.bedtimeHourDecimal,
+                bedtimeWarning = hc.bedtimeCaffeineWarning
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    FilterChip(
+                        selected = false,
+                        onClick = { onAddCaffeine(75, "Espresso") },
+                        label = { Text(stringResource(R.string.caffeine_chip_espresso)) },
+                        shape = CircleShape
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = false,
+                        onClick = { onAddCaffeine(120, "Coffee") },
+                        label = { Text(stringResource(R.string.caffeine_chip_coffee)) },
+                        shape = CircleShape
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = false,
+                        onClick = { onAddCaffeine(45, "Tea") },
+                        label = { Text(stringResource(R.string.caffeine_chip_tea)) },
+                        shape = CircleShape
+                    )
+                }
+            }
+        }
+    }
+
     if (showWhatTodaySheet && state.trainingLoad != null) {
         val wt = state.trainingLoad.whatToday
         GarnewDetailBottomSheet(
             title = "${stringResource(R.string.what_today_label)} • ${wt.shortTitle}",
             onDismiss = {
                 showWhatTodaySheet = false
-                onDialogOpenChange(false)
+                setSheetOpen(false)
             }
         ) {
             Text(
@@ -962,7 +1529,7 @@ fun TodayScreen(
             title = stringResource(R.string.streak_detail_title),
             onDismiss = {
                 showStreakSheet = false
-                onDialogOpenChange(false)
+                setSheetOpen(false)
             }
         ) {
             Text(
@@ -977,5 +1544,33 @@ fun TodayScreen(
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
+    }
+}
+
+@Composable
+private fun SleepScoreFactorRow(
+    label: String,
+    score: Int,
+    color: androidx.compose.ui.graphics.Color
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(text = label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = "$score / 100",
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold,
+                color = color
+            )
+        }
+        WavyProgressBar(
+            progress = (score / 100f).coerceIn(0.05f, 1f),
+            activeColor = color,
+            height = 10.dp,
+            amplitudeDp = 2.dp
+        )
     }
 }

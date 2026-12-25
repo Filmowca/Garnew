@@ -21,6 +21,7 @@ import com.garnew.app.data.updater.UpdateCheckResult
 import com.garnew.app.domain.engine.BaselineEngine
 import com.garnew.app.domain.engine.CircadianEngine
 import com.garnew.app.domain.engine.CycleEngine
+import com.garnew.app.domain.engine.DailyPulseEngine
 import com.garnew.app.domain.engine.FitnessAgeEngine
 import com.garnew.app.domain.engine.FormComparatorEngine
 import com.garnew.app.domain.engine.HabitCorrelationEngine
@@ -46,6 +47,7 @@ import com.garnew.app.domain.model.CycleLog
 import com.garnew.app.domain.model.CycleStatusResult
 import com.garnew.app.domain.model.DailyInsights
 import com.garnew.app.domain.model.DailyMetric
+import com.garnew.app.domain.model.DailyPulseResult
 import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.FitnessAgeResult
 import com.garnew.app.domain.model.FormComparisonResult
@@ -120,6 +122,7 @@ data class GarnewUiState(
     val baseline: BaselineSnapshot? = null,
     val radar: HealthRadarResult? = null,
     val readiness: ReadinessResult? = null,
+    val dailyPulse: DailyPulseResult? = null,
     val fitnessAge: FitnessAgeResult? = null,
     val habitAnalysis: HabitAnalysisResult = HabitAnalysisResult(emptyList(), emptyList(), emptyList()),
     val dailyInsights: DailyInsights? = null,
@@ -166,6 +169,7 @@ class GarnewViewModel @Inject constructor(
     private val hydrationAndCaffeineEngine: HydrationAndCaffeineEngine,
     private val circadianEngine: CircadianEngine,
     private val cycleEngine: CycleEngine,
+    private val dailyPulseEngine: DailyPulseEngine,
     private val wrappedSummaryEngine: WrappedSummaryEngine,
     private val pdfReportGenerator: HealthPdfReportGenerator,
     private val shareCardGenerator: ShareCardGenerator,
@@ -492,6 +496,15 @@ class GarnewViewModel @Inject constructor(
         )
 
         val defaultPair = formComparatorEngine.findDefaultPair(localizedActivities)
+        val dailyPulse = dailyPulseEngine.compute(
+            dailyMetrics = sortedMetrics,
+            activities = localizedActivities,
+            baseline = baseline,
+            readiness = readiness,
+            profile = prefs.profile,
+            isRecoveryModeActive = prefs.isRecoveryModeActive,
+            today = today
+        )
 
         GarnewUiState(
             isLoading = false,
@@ -507,6 +520,7 @@ class GarnewViewModel @Inject constructor(
             baseline = baseline,
             radar = radar,
             readiness = readiness,
+            dailyPulse = dailyPulse,
             fitnessAge = fitnessAge,
             habitAnalysis = habitAnalysis,
             dailyInsights = dailyInsights,

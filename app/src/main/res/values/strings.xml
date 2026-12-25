@@ -897,4 +897,35 @@
     <string name="journal_selected_today">Today</string>
     <string name="journal_tags_selected_format">%1$d selected</string>
     <string name="journal_correlations_count_format">%1$d insights</string>
+
+    <!-- v1.2.0: Compact Today Pulse (Body Battery, Sleep Score, Heart/ANS, Strain & WHO) -->
+    <string name="bb_title">Body Battery</string>
+    <string name="bb_stress_short">Stress %1$d</string>
+    <string name="bb_charge_drain_format">+%1$d / −%2$d</string>
+    <string name="bb_detail_title">Body Battery &amp; Stress</string>
+    <string name="bb_detail_body">Estimated energy reserve: %1$d/100 (morning peak %2$d, overnight recharge +%3$d, daytime drain −%4$d). Average daytime stress: %5$d.</string>
+    <string name="sleep_quality_title">Sleep quality</string>
+    <string name="sleep_grade_excellent">Excellent</string>
+    <string name="sleep_grade_good">Good</string>
+    <string name="sleep_grade_fair">Fair</string>
+    <string name="sleep_grade_poor">Poor</string>
+    <string name="sleep_score_breakdown_title">Sleep quality • %1$d/100</string>
+    <string name="sleep_factor_duration">Duration</string>
+    <string name="sleep_factor_stages">Deep &amp; REM</string>
+    <string name="sleep_factor_efficiency">Continuity</string>
+    <string name="sleep_factor_calm">Night calm</string>
+    <string name="sleep_detail_stats_format">Deep %1$d%% · REM %2$d%% · Continuity %3$d%%</string>
+    <string name="heart_tile_title">Heart</string>
+    <string name="ans_state_restorative">Restorative</string>
+    <string name="ans_state_balanced">Balanced</string>
+    <string name="ans_state_strained">Strained</string>
+    <string name="heart_ans_detail_title">Heart rate &amp; ANS balance</string>
+    <string name="heart_ans_detail_body">Resting HR %1$d bpm (30d norm %2$d bpm) and overnight HRV %3$d ms (norm %4$d ms). Autonomic balance (ANS): %5$s.</string>
+    <string name="strain_label_format">Strain %1$.1f</string>
+    <string name="strain_target_format">Target %1$.0f–%2$.0f</string>
+    <string name="who_intensity_short_format">WHO %1$d/%2$dm</string>
+    <string name="who_intensity_card_title">Weekly intensity (WHO)</string>
+    <string name="who_intensity_card_sub">%1$d of %2$d min in last 7 days (vigorous counts 2×)</string>
+    <string name="caffeine_bedtime_short_format">%1$d mg bed</string>
+    <string name="quick_age_pill_format">Age %1$.1f</string>
 </resources>

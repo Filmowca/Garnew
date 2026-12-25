@@ -670,3 +670,75 @@ enum class BreathingProtocol(
     SLEEP_4_7_8(4, 7, 8, 0),
     RESET_4_6(4, 0, 6, 0)
 }
+
+// =============================================================================
+// v1.2.0: Compact Today Pulse Models (Sleep Score, Body Battery, ANS, Strain)
+// =============================================================================
+
+enum class SleepQualityGrade {
+    EXCELLENT,
+    GOOD,
+    FAIR,
+    POOR
+}
+
+data class SleepQualityResult(
+    val score: Int, // 0..100
+    val grade: SleepQualityGrade,
+    val durationScore: Int,
+    val architectureScore: Int,
+    val efficiencyScore: Int,
+    val nightRecoveryScore: Int,
+    val efficiencyPct: Int,
+    val deepPct: Int,
+    val remPct: Int,
+    val sparkline7d: List<Float>
+)
+
+data class BodyBatterySummary(
+    val currentLevel: Int, // 0..100
+    val morningPeak: Int,
+    val minToday: Int,
+    val overnightCharge: Int,
+    val todayDrain: Int,
+    val avgStress: Int,
+    val stressLevel: HealthRadarLevel,
+    val sparkline7d: List<Float>
+)
+
+enum class AnsBalanceState {
+    RESTORATIVE,
+    BALANCED,
+    STRAINED
+}
+
+data class HeartAndAnsSummary(
+    val rhrBpm: Int,
+    val rhrBaselineBpm: Int,
+    val rhrDeltaBpm: Int,
+    val hrvMs: Double,
+    val hrvBaselineMs: Double,
+    val hrvDeltaPct: Int,
+    val ansBalanceScore: Int, // -100..+100
+    val ansState: AnsBalanceState,
+    val rhrSparkline7d: List<Float>,
+    val hrvSparkline7d: List<Float>
+)
+
+data class DailyStrainSummary(
+    val score: Double, // 0.0..21.0 (Whoop/Bevel logarithmic scale)
+    val targetLow: Double,
+    val targetHigh: Double,
+    val inOptimalZone: Boolean,
+    val aboveTarget: Boolean,
+    val weeklyIntensityMinutes: Int,
+    val weeklyIntensityGoal: Int,
+    val weeklyIntensityFraction: Float
+)
+
+data class DailyPulseResult(
+    val sleepQuality: SleepQualityResult,
+    val bodyBattery: BodyBatterySummary,
+    val heartAns: HeartAndAnsSummary,
+    val strain: DailyStrainSummary
+)

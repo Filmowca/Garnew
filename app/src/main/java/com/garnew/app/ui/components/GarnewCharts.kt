@@ -1501,3 +1501,235 @@ fun iconForActivityType(type: String): ImageVector = when {
     type.contains("sleep", true) || type.contains("sen", true) -> Icons.Rounded.Bedtime
     else -> Icons.Rounded.FitnessCenter
 }
+
+// =============================================================================
+// v1.2.0: Compact High-Density Today Dashboard Visualizations
+// =============================================================================
+
+/**
+ * Compact 96.dp animated M3 Expressive Readiness Ring designed for horizontal above-the-fold Hero.
+ */
+@Composable
+fun CompactReadinessRing(
+    score: Int,
+    accentColor: Color,
+    secondaryColor: Color,
+    modifier: Modifier = Modifier,
+    ringSize: Dp = 94.dp
+) {
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(score) {
+        progress.animateTo(
+            targetValue = (score / 100f).coerceIn(0.04f, 1f),
+            animationSpec = GarnewMotion.spatialLarge()
+        )
+    }
+
+    Box(
+        modifier = modifier.size(ringSize),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(ringSize)) {
+            val strokePx = 10.5.dp.toPx()
+            val inset = strokePx / 2f
+            val arcSize = Size(size.width - strokePx, size.height - strokePx)
+            drawArc(
+                color = trackColor,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+            drawArc(
+                brush = Brush.sweepGradient(listOf(accentColor, secondaryColor, accentColor)),
+                startAngle = -90f,
+                sweepAngle = 360f * progress.value,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            AnimatedIntCounter(
+                targetValue = score,
+                suffix = "%",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(R.string.ring_readiness),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/**
+ * Ultra-lightweight 7-day smooth Bézier sparkline with glowing end-dot for compact Bento tiles.
+ */
+@Composable
+fun MiniSparkline(
+    values: List<Float>,
+    color: Color,
+    modifier: Modifier = Modifier,
+    height: Dp = 24.dp
+) {
+    if (values.size < 2) return
+    val minVal = values.minOrNull() ?: 0f
+    val maxVal = values.maxOrNull() ?: 1f
+    val span = (maxVal - minVal).coerceAtLeast(1f)
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+    ) {
+        val w = size.width
+        val h = size.height
+        val padY = 4.dp.toPx()
+        val usableH = (h - padY * 2f).coerceAtLeast(4f)
+        val stepX = w / (values.size - 1).coerceAtLeast(1)
+
+        val pts = values.mapIndexed { idx, v ->
+            val norm = ((v - minVal) / span).coerceIn(0f, 1f)
+            Offset(idx * stepX, h - padY - norm * usableH)
+        }
+        val line = Path()
+        val area = Path()
+        pts.forEachIndexed { idx, pt ->
+            if (idx == 0) {
+                line.moveTo(pt.x, pt.y)
+                area.moveTo(pt.x, h)
+                area.lineTo(pt.x, pt.y)
+            } else {
+                val prev = pts[idx - 1]
+                val midX = (prev.x + pt.x) / 2f
+                line.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                area.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+            }
+        }
+        area.lineTo(pts.last().x, h)
+        area.close()
+
+        drawPath(
+            path = area,
+            brush = Brush.verticalGradient(listOf(color.copy(alpha = 0.24f), Color.Transparent))
+        )
+        drawPath(
+            path = line,
+            color = color,
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+        )
+        val last = pts.last()
+        drawCircle(Color.White, 3.6.dp.toPx(), last)
+        drawCircle(color, 2.3.dp.toPx(), last)
+    }
+}
+
+/**
+ * Compact horizontal Body Battery reserve gauge (0..100) showing live level and morning peak marker.
+ */
+@Composable
+fun BodyBatteryGauge(
+    currentLevel: Int,
+    morningPeak: Int,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val peakMarkColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    val animFill by animateFloatAsState(
+        targetValue = (currentLevel / 100f).coerceIn(0.04f, 1f),
+        animationSpec = GarnewMotion.spatialLarge(),
+        label = "bb_fill"
+    )
+    val peakFrac = (morningPeak / 100f).coerceIn(0.05f, 1f)
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(12.dp)
+    ) {
+        val barH = 8.dp.toPx()
+        val top = (size.height - barH) / 2f
+        val r = CornerRadius(barH / 2f, barH / 2f)
+        drawRoundRect(trackColor, Offset(0f, top), Size(size.width, barH), r)
+
+        val fillW = (size.width * animFill).coerceAtLeast(barH)
+        drawRoundRect(
+            brush = Brush.horizontalGradient(listOf(accentColor.copy(alpha = 0.72f), accentColor)),
+            topLeft = Offset(0f, top),
+            size = Size(fillW, barH),
+            cornerRadius = r
+        )
+
+        // Subtle morning peak marker tick
+        val peakX = (size.width * peakFrac).coerceIn(2f, size.width - 2f)
+        drawLine(
+            color = peakMarkColor,
+            start = Offset(peakX, 0f),
+            end = Offset(peakX, size.height),
+            strokeWidth = 2.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+/**
+ * Compact 0..21 Daily Strain progress bar with shaded adaptive Readiness target window.
+ */
+@Composable
+fun StrainTargetBar(
+    score: Double,
+    targetLow: Double,
+    targetHigh: Double,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val targetBandColor = accentColor.copy(alpha = 0.24f)
+    val animScore by animateFloatAsState(
+        targetValue = (score / 21.0).toFloat().coerceIn(0.02f, 1f),
+        animationSpec = GarnewMotion.spatialLarge(),
+        label = "strain_fill"
+    )
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(10.dp)
+    ) {
+        val barH = 6.dp.toPx()
+        val top = (size.height - barH) / 2f
+        val r = CornerRadius(barH / 2f, barH / 2f)
+        drawRoundRect(trackColor, Offset(0f, top), Size(size.width, barH), r)
+
+        // Highlighted adaptive target range
+        val tLowX = (targetLow / 21.0).toFloat().coerceIn(0f, 1f) * size.width
+        val tHighX = (targetHigh / 21.0).toFloat().coerceIn(0f, 1f) * size.width
+        if (tHighX > tLowX) {
+            drawRoundRect(
+                color = targetBandColor,
+                topLeft = Offset(tLowX, top),
+                size = Size(tHighX - tLowX, barH),
+                cornerRadius = r
+            )
+        }
+
+        val dotX = (size.width * animScore).coerceIn(barH / 2f, size.width - barH / 2f)
+        drawRoundRect(
+            color = accentColor,
+            topLeft = Offset(0f, top),
+            size = Size(dotX.coerceAtLeast(barH), barH),
+            cornerRadius = r
+        )
+        drawCircle(Color.White, 4.5.dp.toPx(), Offset(dotX, size.height / 2f))
+        drawCircle(accentColor, 3.dp.toPx(), Offset(dotX, size.height / 2f))
+    }
+}

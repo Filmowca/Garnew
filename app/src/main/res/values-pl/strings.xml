@@ -897,4 +897,35 @@
     <string name="journal_selected_today">Dziś</string>
     <string name="journal_tags_selected_format">Wybrano: %1$d</string>
     <string name="journal_correlations_count_format">Odkrycia: %1$d</string>
+
+    <!-- v1.2.0: Kompaktowy panel Dziś (Body Battery, Jakość snu, Tętno/ANS, Wysiłek i WHO) -->
+    <string name="bb_title">Body Battery</string>
+    <string name="bb_stress_short">Stres %1$d</string>
+    <string name="bb_charge_drain_format">+%1$d / −%2$d</string>
+    <string name="bb_detail_title">Body Battery i Stres</string>
+    <string name="bb_detail_body">Szacowana rezerwa energii: %1$d/100 (szczyt poranny %2$d, nocne ładowanie +%3$d, dzienny spadek −%4$d). Średni stres dnia: %5$d.</string>
+    <string name="sleep_quality_title">Jakość snu</string>
+    <string name="sleep_grade_excellent">Świetny</string>
+    <string name="sleep_grade_good">Dobry</string>
+    <string name="sleep_grade_fair">Średni</string>
+    <string name="sleep_grade_poor">Słaby</string>
+    <string name="sleep_score_breakdown_title">Jakość snu • %1$d/100</string>
+    <string name="sleep_factor_duration">Czas snu</string>
+    <string name="sleep_factor_stages">Głęboki i REM</string>
+    <string name="sleep_factor_efficiency">Ciągłość</string>
+    <string name="sleep_factor_calm">Spokój nocny</string>
+    <string name="sleep_detail_stats_format">Głęboki %1$d%% · REM %2$d%% · Ciągłość %3$d%%</string>
+    <string name="heart_tile_title">Tętno</string>
+    <string name="ans_state_restorative">Regeneracja</string>
+    <string name="ans_state_balanced">Równowaga</string>
+    <string name="ans_state_strained">Obciążenie</string>
+    <string name="heart_ans_detail_title">Tętno i bilans układu nerwowego</string>
+    <string name="heart_ans_detail_body">Tętno spoczynkowe %1$d bpm (norma 30d: %2$d bpm) oraz nocne HRV %3$d ms (norma: %4$d ms). Bilans układu nerwowego (ANS): %5$s.</string>
+    <string name="strain_label_format">Wysiłek %1$.1f</string>
+    <string name="strain_target_format">Cel %1$.0f–%2$.0f</string>
+    <string name="who_intensity_short_format">WHO %1$d/%2$dm</string>
+    <string name="who_intensity_card_title">Minuty intensywne (WHO)</string>
+    <string name="who_intensity_card_sub">%1$d z %2$d min w ostatnich 7 dniach (mocne liczą się 2×)</string>
+    <string name="caffeine_bedtime_short_format">%1$d mg sen</string>
+    <string name="quick_age_pill_format">Wiek %1$.1f</string>
 </resources>
