@@ -3,17 +3,244 @@ package com.garnew.app.data.remote
 import com.garnew.app.data.local.entity.ActivityEntity
 import com.garnew.app.data.local.entity.DailyMetricEntity
 import com.garnew.app.domain.text.CanonicalTags
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 /**
- * Isolated mapper from Garmin Connect Personal API DTOs to Room entities.
- * Keeps all unit conversions and field mappings in one file for easy maintenance.
+ * Isolated mapper from Garmin Connect Personal API responses & DTOs to Room entities.
+ * Resiliently parses both the official nested `personal.connectapi.garmin.com` v2 JSON
+ * structures (`data[]`, `dailySleepDto[]`, `hrvSummaries[]`, `activityType.typeKey`)
+ * and flat DTO arrays with `ignoreUnknownKeys = true` & `isLenient = true`.
  */
 object GarminDtoMapper {
+
+    private val lenientJson = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+    }
+
+    private val localDateTimeSpaceFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+
+    /**
+     * Extracts the short-lived JWT access token from the `POST .../personal-api-key/token`
+     * response body. Garmin returns a plaintext JWT string, but this also tolerates
+     * JSON wrappers (`{"token":"..."}` / `{"access_token":"..."}`) or surrounding quotes.
+     */
+    fun extractJwtToken(rawBody: String): String {
+        val trimmed = rawBody.trim()
+        if (trimmed.isEmpty()) return ""
+        if (trimmed.startsWith("{")) {
+            val obj = runCatching { lenientJson.parseToJsonElement(trimmed) as? JsonObject }.getOrNull()
+            if (obj != null) {
+                val candidate = obj.str("access_token")
+                    ?: obj.str("accessToken")
+                    ?: obj.str("token")
+                    ?: obj.str("jwt")
+                if (!candidate.isNullOrBlank()) return candidate.trim()
+            }
+        }
+        return trimmed.trim('"', '\'', ' ', '\r', '\n')
+    }
+
+    fun parseDailySummariesJson(rawJson: String): List<GarminDailySummaryDto> {
+        val items = extractObjectArray(rawJson, listOf("data", "dailySummaries", "summaries", "items"))
+        return items.mapNotNull { obj ->
+            val date = obj.str("calendarDate") ?: obj.str("date") ?: return@mapNotNull null
+            val movement = obj.obj("movement")
+            val heartRate = obj.obj("heartRate")
+            val stress = obj.obj("stress")
+            val bb = obj.obj("bodyBattery")
+            val intensity = obj.obj("intensityMinutes")
+            val resp = obj.obj("respiration")
+            val spo2Obj = obj.obj("spo2") ?: obj.obj("pulseOx")
+
+            val steps = movement?.obj("steps")?.int("value")
+                ?: movement?.int("steps")
+                ?: obj.int("totalSteps")
+                ?: obj.int("steps")
+                ?: 0
+
+            val rhr = heartRate?.int("restingValue")
+                ?: heartRate?.int("restingHeartRate")
+                ?: obj.int("restingHeartRate")
+                ?: obj.int("restingHeartRateInBeatsPerMinute")
+
+            val avgStress = stress?.int("avgLevel")
+                ?: stress?.int("averageStressLevel")
+                ?: obj.int("averageStressLevel")
+
+            val bbMax = bb?.int("maxValue")
+                ?: bb?.int("highestValue")
+                ?: obj.int("bodyBatteryHighestValue")
+            val bbMin = bb?.int("minValue")
+                ?: bb?.int("lowestValue")
+                ?: obj.int("bodyBatteryLowestValue")
+            val bbMorning = bb?.int("mostRecentValue")
+                ?: bb?.int("chargedValue")
+                ?: bbMax
+                ?: obj.int("bodyBatteryChargedValue")
+
+            val modSec = (intensity?.int("moderate") ?: obj.int("moderateIntensityMinutes"))?.times(60)
+                ?: obj.int("moderateIntensityDurationInSeconds")
+                ?: 0
+            val vigSec = (intensity?.int("vigorous") ?: obj.int("vigorousIntensityMinutes"))?.times(60)
+                ?: obj.int("vigorousIntensityDurationInSeconds")
+                ?: 0
+
+            val avgSpo2 = spo2Obj?.dbl("avgValue")
+                ?: spo2Obj?.dbl("average")
+                ?: obj.dbl("averageSpo2")
+                ?: obj.dbl("averageSpO2Value")
+
+            val avgResp = resp?.dbl("avgValue")
+                ?: resp?.dbl("average")
+                ?: obj.dbl("averageRespirationValue")
+                ?: obj.dbl("avgWakingRespirationValue")
+
+            GarminDailySummaryDto(
+                calendarDate = date.take(10),
+                steps = steps,
+                restingHeartRate = rhr,
+                averageStressLevel = avgStress,
+                moderateIntensitySeconds = modSec,
+                vigorousIntensitySeconds = vigSec,
+                bodyBatteryMax = bbMax,
+                bodyBatteryMin = bbMin,
+                bodyBatteryMorning = bbMorning,
+                averageSpo2 = avgSpo2,
+                averageRespiration = avgResp
+            )
+        }
+    }
+
+    fun parseSleepSummariesJson(rawJson: String): List<GarminSleepSummaryDto> {
+        val items = extractObjectArray(rawJson, listOf("dailySleepDto", "dailySleepSummaries", "sleepSummaries", "data", "items"))
+        return items.mapNotNull { rawObj ->
+            val obj = rawObj.obj("dailySleepDTO") ?: rawObj.obj("dailySleepDto") ?: rawObj
+            val date = obj.str("calendarDate") ?: obj.str("date") ?: return@mapNotNull null
+
+            val totalSec = obj.int("sleepTimeSeconds")
+                ?: obj.int("durationInSeconds")
+                ?: 0
+            val deepSec = obj.int("deepSleepSeconds")
+                ?: obj.int("deepSleepDurationInSeconds")
+                ?: 0
+            val remSec = obj.int("remSleepSeconds")
+                ?: obj.int("remSleepInSeconds")
+                ?: 0
+            val lightSec = obj.int("lightSleepSeconds")
+                ?: obj.int("lightSleepDurationInSeconds")
+                ?: 0
+            val awakeSec = obj.int("awakeSleepSeconds")
+                ?: obj.int("awakeDurationInSeconds")
+                ?: 0
+
+            val startSec = obj.lng("sleepStartTimestampGMT")?.div(1000L)
+                ?: obj.lng("startTimeInSeconds")
+            val startLocalMs = obj.lng("sleepStartTimestampLocal")
+            val startGmtMs = obj.lng("sleepStartTimestampGMT")
+            val offsetSec = if (startLocalMs != null && startGmtMs != null) {
+                ((startLocalMs - startGmtMs) / 1000L).toInt()
+            } else {
+                obj.int("startTimeOffsetInSeconds") ?: 0
+            }
+
+            val avgStress = obj.dbl("avgSleepStress")
+            val avgResp = obj.obj("respirationEstimation")?.dbl("average")
+                ?: obj.dbl("averageRespirationValue")
+            val avgSpo2 = obj.obj("spo2Estimation")?.dbl("average")
+                ?: obj.dbl("averageSpO2Value")
+                ?: obj.dbl("averageSpo2")
+
+            GarminSleepSummaryDto(
+                calendarDate = date.take(10),
+                durationInSeconds = totalSec,
+                deepSleepSeconds = deepSec,
+                remSleepSeconds = remSec,
+                lightSleepSeconds = lightSec,
+                awakeSeconds = awakeSec,
+                startTimeEpochSec = startSec,
+                startTimeOffsetSec = offsetSec,
+                avgSleepStress = avgStress,
+                avgRespiration = avgResp,
+                avgSpo2 = avgSpo2
+            )
+        }
+    }
+
+    fun parseHrvSummariesJson(rawJson: String): List<GarminHrvSummaryDto> {
+        val items = extractObjectArray(rawJson, listOf("hrvSummaries", "data", "summaries", "items"))
+        return items.mapNotNull { obj ->
+            val date = obj.str("calendarDate") ?: obj.str("date") ?: return@mapNotNull null
+            GarminHrvSummaryDto(
+                calendarDate = date.take(10),
+                lastNightAvg = obj.dbl("lastNightAvg") ?: obj.dbl("lastNightAverage"),
+                weeklyAvg = obj.dbl("weeklyAvg") ?: obj.dbl("weeklyAverage")
+            )
+        }
+    }
+
+    fun parseActivitiesJson(rawJson: String): List<GarminActivityDto> {
+        val items = extractObjectArray(rawJson, listOf("activities", "data", "items"))
+        return items.mapNotNull { obj ->
+            val id = obj.str("activityId")
+                ?: obj.lng("activityId")?.toString()
+                ?: ""
+            val name = obj.str("activityName") ?: "Activity"
+            val typeStr = obj.obj("activityType")?.str("typeKey")
+                ?: obj.str("activityType")
+                ?: "OTHER"
+
+            val startEpochSec = obj.lng("startTimeInSeconds")
+                ?: obj.lng("beginTimestamp")?.div(1000L)
+                ?: parseLocalDateTimeEpochSec(obj.str("startTimeLocal") ?: obj.str("startTimeGMT"))
+                ?: 0L
+
+            val durationSec = obj.dbl("duration")?.roundToInt()
+                ?: obj.int("durationInSeconds")
+                ?: 0
+            val distanceM = obj.dbl("distance")
+                ?: obj.dbl("distanceInMeters")
+                ?: 0.0
+            val avgHr = obj.dbl("averageHR")?.roundToInt()
+                ?: obj.int("averageHeartRateInBeatsPerMinute")
+                ?: 0
+            val calories = obj.dbl("calories")?.roundToInt()
+                ?: obj.int("activeKilocalories")
+                ?: 0
+            val trainingLoad = obj.dbl("activityTrainingLoad")
+                ?: obj.dbl("trainingLoad")
+                ?: 0.0
+
+            if (id.isBlank() && durationSec <= 0) return@mapNotNull null
+
+            GarminActivityDto(
+                activityId = id,
+                activityName = name,
+                activityType = typeStr,
+                startTimeEpochSec = startEpochSec,
+                durationInSeconds = durationSec,
+                distanceInMeters = distanceM,
+                averageHeartRate = avgHr,
+                calories = calories,
+                trainingLoad = trainingLoad
+            )
+        }
+    }
 
     fun mergeToDailyEntities(
         dailies: List<GarminDailySummaryDto>,
@@ -80,11 +307,11 @@ object GarminDtoMapper {
         }
 
         val canonicalType = when (dto.activityType.uppercase()) {
-            "RUNNING", "TRAIL_RUNNING", "TREADMILL_RUNNING" -> CanonicalTags.ACT_TYPE_RUNNING
-            "WALKING", "HIKING" -> CanonicalTags.ACT_TYPE_WALKING
-            "CYCLING", "INDOOR_CYCLING", "MOUNTAIN_BIKING" -> CanonicalTags.ACT_TYPE_CYCLING
+            "RUNNING", "TRAIL_RUNNING", "TREADMILL_RUNNING", "TRACK_RUNNING" -> CanonicalTags.ACT_TYPE_RUNNING
+            "WALKING", "HIKING", "CASUAL_WALKING" -> CanonicalTags.ACT_TYPE_WALKING
+            "CYCLING", "INDOOR_CYCLING", "MOUNTAIN_BIKING", "GRAVEL_CYCLING", "ROAD_BIKING" -> CanonicalTags.ACT_TYPE_CYCLING
             "STRENGTH_TRAINING", "FITNESS_EQUIPMENT" -> CanonicalTags.ACT_TYPE_STRENGTH
-            "SWIMMING", "LAP_SWIMMING" -> CanonicalTags.ACT_TYPE_SWIMMING
+            "SWIMMING", "LAP_SWIMMING", "OPEN_WATER_SWIMMING" -> CanonicalTags.ACT_TYPE_SWIMMING
             "YOGA", "PILATES", "BREATHWORK" -> CanonicalTags.ACT_TYPE_YOGA
             else -> dto.activityType.replace('_', ' ').lowercase()
                 .replaceFirstChar { it.uppercase() }
@@ -105,7 +332,7 @@ object GarminDtoMapper {
 
     private fun computeBedAndWakeMinutes(sleep: GarminSleepSummaryDto?): Pair<Int, Int> {
         val startSec = sleep?.startTimeEpochSec ?: return (-45 to 415)
-        val zoneOffset = ZoneOffset.ofTotalSeconds(sleep.startTimeOffsetSec)
+        val zoneOffset = ZoneOffset.ofTotalSeconds(sleep.startTimeOffsetSec.coerceIn(-18 * 3600, 18 * 3600))
         val startLocal = Instant.ofEpochSecond(startSec).atOffset(zoneOffset).toLocalTime()
         val rawMinutes = startLocal.hour * 60 + startLocal.minute
         val bedtimeOffset = if (rawMinutes >= 12 * 60) rawMinutes - 24 * 60 else rawMinutes
@@ -113,4 +340,38 @@ object GarminDtoMapper {
         val wakeTime = ((bedtimeOffset + durationMin + 24 * 60) % (24 * 60))
         return bedtimeOffset to wakeTime
     }
+
+    private fun extractObjectArray(rawJson: String, wrapperKeys: List<String>): List<JsonObject> {
+        if (rawJson.isBlank()) return emptyList()
+        val root = runCatching { lenientJson.parseToJsonElement(rawJson) }.getOrNull() ?: return emptyList()
+        return when (root) {
+            is JsonArray -> root.mapNotNull { it as? JsonObject }
+            is JsonObject -> {
+                for (k in wrapperKeys) {
+                    val child = root[k]
+                    if (child is JsonArray) return child.mapNotNull { it as? JsonObject }
+                }
+                // Fallback: single-day summary object
+                if (root.containsKey("calendarDate") || root.containsKey("activityId")) listOf(root) else emptyList()
+            }
+            else -> emptyList()
+        }
+    }
+
+    private fun parseLocalDateTimeEpochSec(raw: String?): Long? {
+        if (raw.isNullOrBlank()) return null
+        val cleaned = raw.trim().replace('T', ' ').take(19)
+        return runCatching {
+            LocalDateTime.parse(cleaned, localDateTimeSpaceFmt)
+                .atZone(ZoneId.systemDefault())
+                .toEpochSecond()
+        }.getOrNull()
+    }
+
+    private fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
+    private fun JsonObject.prim(key: String): JsonPrimitive? = this[key] as? JsonPrimitive
+    private fun JsonObject.str(key: String): String? = prim(key)?.takeIf { it.isString }?.content?.takeIf { it != "null" }
+    private fun JsonObject.int(key: String): Int? = prim(key)?.intOrNull ?: prim(key)?.doubleOrNull?.roundToInt()
+    private fun JsonObject.lng(key: String): Long? = prim(key)?.longOrNull ?: prim(key)?.doubleOrNull?.toLong()
+    private fun JsonObject.dbl(key: String): Double? = prim(key)?.doubleOrNull
 }

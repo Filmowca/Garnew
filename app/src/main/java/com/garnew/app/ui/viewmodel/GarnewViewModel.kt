@@ -12,6 +12,7 @@ import com.garnew.app.R
 import com.garnew.app.data.preferences.UserPreferences
 import com.garnew.app.data.report.HealthPdfReportGenerator
 import com.garnew.app.data.repository.GarnewRepository
+import com.garnew.app.data.source.GarminApiDiagnostics
 import com.garnew.app.data.source.HealthConnectAvailability
 import com.garnew.app.data.text.AndroidGarnewTextProvider
 import com.garnew.app.data.updater.ApkInstallResult
@@ -146,6 +147,7 @@ data class GarnewUiState(
     val wrappedMonthly: WrappedSummaryResult? = null,
     val healthConnectAvailability: HealthConnectAvailability = HealthConnectAvailability.UNAVAILABLE,
     val healthConnectConnected: Boolean = false,
+    val apiDiagnostics: GarminApiDiagnostics? = null,
     val updater: UpdaterUiState = UpdaterUiState(),
     val showSupportPrompt: Boolean = false,
     val showSupportDontShowCheckbox: Boolean = false
@@ -269,7 +271,8 @@ class GarnewViewModel @Inject constructor(
         val periodDays: Int,
         val updater: UpdaterUiState,
         val dismissedSupportSession: Boolean,
-        val localeTick: Int
+        val localeTick: Int,
+        val apiDiagnostics: GarminApiDiagnostics?
     )
 
     private val coreDataFlow = combine(
@@ -287,9 +290,9 @@ class GarnewViewModel @Inject constructor(
         trendPeriodDaysFlow,
         updaterStateFlow,
         supportPromptDismissedThisSession,
-        localeRefreshCounter
-    ) { syncing, periodDays, updaterState, dismissedSession, localeTick ->
-        ControlBundle(syncing, periodDays, updaterState, dismissedSession, localeTick)
+        combine(localeRefreshCounter, repository.apiDiagnosticsFlow) { tick, diag -> tick to diag }
+    ) { syncing, periodDays, updaterState, dismissedSession, tickAndDiag ->
+        ControlBundle(syncing, periodDays, updaterState, dismissedSession, tickAndDiag.first, tickAndDiag.second)
     }
 
     val uiState: StateFlow<GarnewUiState> = combine(
@@ -361,6 +364,7 @@ class GarnewViewModel @Inject constructor(
                 painLogs = suite.painLogs,
                 healthConnectAvailability = hcAvail,
                 healthConnectConnected = hcConnected,
+                apiDiagnostics = ctrl.apiDiagnostics,
                 trendPeriodDays = ctrl.periodDays,
                 updater = ctrl.updater,
                 showSupportPrompt = eligibleForSupport,
@@ -544,6 +548,7 @@ class GarnewViewModel @Inject constructor(
             wrappedMonthly = wrappedMonthly,
             healthConnectAvailability = hcAvail,
             healthConnectConnected = hcConnected,
+            apiDiagnostics = ctrl.apiDiagnostics,
             updater = ctrl.updater,
             showSupportPrompt = eligibleForSupport,
             showSupportDontShowCheckbox = prefs.supportPromptShownCount >= 1
@@ -709,9 +714,12 @@ class GarnewViewModel @Inject constructor(
         }
     }
 
-    fun testAndSyncApi() {
+    fun testAndSyncApi(pendingToken: String? = null) {
         viewModelScope.launch {
             isSyncingFlow.value = true
+            if (!pendingToken.isNullOrBlank()) {
+                repository.saveApiToken(pendingToken)
+            }
             val test = repository.testConnection()
             if (test.success) {
                 val sync = repository.syncNow(45)
@@ -722,6 +730,10 @@ class GarnewViewModel @Inject constructor(
             isSyncingFlow.value = false
             GarnewGlanceWidget.refreshAll(appContext)
         }
+    }
+
+    fun showInfoMessage(message: String) {
+        viewModelScope.launch { _messages.emit(message) }
     }
 
     fun regenerateDemoData() {

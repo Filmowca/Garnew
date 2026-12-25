@@ -928,4 +928,16 @@
     <string name="who_intensity_card_sub">%1$d z %2$d min w ostatnich 7 dniach (mocne liczą się 2×)</string>
     <string name="caffeine_bedtime_short_format">%1$d mg sen</string>
     <string name="quick_age_pill_format">Wiek %1$.1f</string>
+
+    <!-- v1.2.1: Diagnostyka Garmin Personal API -->
+    <string name="api_debug_title">Diagnostyka połączenia (API Debug)</string>
+    <string name="api_debug_empty">Kliknij „Testuj i synchronizuj teraz”, aby zobaczyć dokładny URL, zamaskowany status tokena, kod HTTP oraz odpowiedź serwera Garmina.</string>
+    <string name="api_debug_url_label">Wywołany URL</string>
+    <string name="api_debug_auth_label">Nagłówek i token (zamaskowany)</string>
+    <string name="api_debug_http_label">Kod HTTP</string>
+    <string name="api_debug_no_http">Brak odpowiedzi HTTP (sieć/wyjątek)</string>
+    <string name="api_debug_body_label">Odpowiedź serwera (do 400 znaków)</string>
+    <string name="api_debug_steps_label">Przebieg zapytań</string>
+    <string name="api_debug_copy_btn">Kopiuj raport</string>
+    <string name="api_debug_copied">Skopiowano raport diagnostyczny (token zamaskowany).</string>
 </resources>

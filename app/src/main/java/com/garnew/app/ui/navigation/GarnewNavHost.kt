@@ -442,7 +442,8 @@ fun GarnewAppRoot(
                     onRegenerateDemo = viewModel::regenerateDemoData,
                     onImportActivityFile = viewModel::importActivityFile,
                     onHealthConnectPermissionsResult = viewModel::onHealthConnectPermissionsResult,
-                    onSyncHealthConnect = viewModel::syncHealthConnectNow
+                    onSyncHealthConnect = viewModel::syncHealthConnectNow,
+                    onNotifyMessage = viewModel::showInfoMessage
                 )
             }
             composable(SettingsSection.BACKUP_UPDATES.route) {

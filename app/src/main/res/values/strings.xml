@@ -928,4 +928,16 @@
     <string name="who_intensity_card_sub">%1$d of %2$d min in last 7 days (vigorous counts 2×)</string>
     <string name="caffeine_bedtime_short_format">%1$d mg bed</string>
     <string name="quick_age_pill_format">Age %1$.1f</string>
+
+    <!-- v1.2.1: Garmin Personal API Diagnostics -->
+    <string name="api_debug_title">Connection diagnostics (API Debug)</string>
+    <string name="api_debug_empty">Tap “Test &amp; sync now” to inspect the exact URL, masked token status, HTTP code, and Garmin server response.</string>
+    <string name="api_debug_url_label">Called URL</string>
+    <string name="api_debug_auth_label">Auth &amp; masked token</string>
+    <string name="api_debug_http_label">HTTP status</string>
+    <string name="api_debug_no_http">No HTTP response (network/exception)</string>
+    <string name="api_debug_body_label">Server response (max 400 chars)</string>
+    <string name="api_debug_steps_label">Request log</string>
+    <string name="api_debug_copy_btn">Copy report</string>
+    <string name="api_debug_copied">Diagnostic report copied (token masked).</string>
 </resources>

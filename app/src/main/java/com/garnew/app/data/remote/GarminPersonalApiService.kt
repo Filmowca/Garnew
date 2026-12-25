@@ -1,45 +1,67 @@
 package com.garnew.app.data.remote
 
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
- * Interfejs REST pod oficjalne Garmin Connect Personal API.
- * Token generowany przez użytkownika w: connect.garmin.com/app/settings/personalApiToken
+ * Official Garmin Connect Personal API REST client (aligned with `garmin/connect-personal-api-python`).
+ *
+ * Two-step auth flow:
+ * 1. Exchange Personal API key (`GCDC_...` from connect.garmin.com/app/settings/personalApiToken)
+ *    via `POST /personalapitoken-service/personal-api/personal-api-key/token`
+ *    with header `Authorization: ApiKey <personal-api-key>` -> returns a 24h plaintext JWT.
+ * 2. Query read-only personal data endpoints with `Authorization: Bearer <jwt>` and
+ *    `Accept: application/json`.
  */
 interface GarminPersonalApiService {
 
-    @GET("wellness-api/rest/dailies")
-    suspend fun getDailySummaries(
-        @Header("Authorization") bearerToken: String,
-        @Query("uploadStartTimeInSeconds") startEpochSec: Long,
-        @Query("uploadEndTimeInSeconds") endEpochSec: Long
-    ): Response<List<GarminDailySummaryDto>>
+    @POST("personalapitoken-service/personal-api/personal-api-key/token")
+    suspend fun exchangePersonalApiKey(
+        @Header("Authorization") apiKeyHeader: String,
+        @Header("Accept") accept: String = "text/plain, application/json"
+    ): Response<ResponseBody>
 
-    @GET("wellness-api/rest/sleeps")
-    suspend fun getSleepSummaries(
+    @GET("usersummary-service/v2/dailysummaries")
+    suspend fun getDailySummariesV2(
         @Header("Authorization") bearerToken: String,
-        @Query("uploadStartTimeInSeconds") startEpochSec: Long,
-        @Query("uploadEndTimeInSeconds") endEpochSec: Long
-    ): Response<List<GarminSleepSummaryDto>>
+        @Header("Accept") accept: String = "application/json",
+        @Query("startDate") startDate: String,
+        @Query("endDate") endDate: String
+    ): Response<ResponseBody>
 
-    @GET("wellness-api/rest/hrv")
-    suspend fun getHrvSummaries(
+    @GET("sleep-service/sleep/dailySleepSummariesByDate")
+    suspend fun getSleepSummariesByDate(
         @Header("Authorization") bearerToken: String,
-        @Query("uploadStartTimeInSeconds") startEpochSec: Long,
-        @Query("uploadEndTimeInSeconds") endEpochSec: Long
-    ): Response<List<GarminHrvSummaryDto>>
+        @Header("Accept") accept: String = "application/json",
+        @Query("startDate") startDate: String,
+        @Query("endDate") endDate: String
+    ): Response<ResponseBody>
 
-    @GET("wellness-api/rest/activities")
-    suspend fun getActivities(
+    @GET("hrv-service/hrv/daily/{startDate}/{endDate}")
+    suspend fun getHrvSummariesRange(
         @Header("Authorization") bearerToken: String,
-        @Query("uploadStartTimeInSeconds") startEpochSec: Long,
-        @Query("uploadEndTimeInSeconds") endEpochSec: Long
-    ): Response<List<GarminActivityDto>>
+        @Header("Accept") accept: String = "application/json",
+        @Path("startDate") startDate: String,
+        @Path("endDate") endDate: String
+    ): Response<ResponseBody>
+
+    @GET("activitylist-service/activities/search/activities")
+    suspend fun searchActivities(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Query("start") start: Int = 0,
+        @Query("limit") limit: Int = 50,
+        @Query("startDate") startDate: String,
+        @Query("endDate") endDate: String
+    ): Response<ResponseBody>
 
     companion object {
-        const val BASE_URL = "https://apis.garmin.com/"
+        const val BASE_URL = "https://personal.connectapi.garmin.com/"
+        const val TOKEN_ENDPOINT_PATH = "personalapitoken-service/personal-api/personal-api-key/token"
     }
 }

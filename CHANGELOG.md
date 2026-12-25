@@ -2,6 +2,15 @@
 
 All notable changes to **Garnew** are documented in this file.
 
+## [1.2.1] - 2026-12-25
+
+### Fixed
+- **Garmin Connect Personal API HTTP 401 Fix:** Migrated `GarminPersonalApiService` and `GarminPersonalApiDataSource` from the commercial partner host (`apis.garmin.com`) to the official Personal API host (`https://personal.connectapi.garmin.com/`) with the required two-step authentication flow: `POST /personalapitoken-service/personal-api/personal-api-key/token` (`Authorization: ApiKey <key>`) to obtain a 24h JWT, followed by `Authorization: Bearer <JWT>` calls to `usersummary-service/v2/dailysummaries`, `sleep-service/sleep/dailySleepSummariesByDate`, `hrv-service/hrv/daily/{startDate}/{endDate}`, and `activitylist-service/activities/search/activities` with automatic 28-day window chunking and lenient nested JSON parsing.
+- **API Key Sanitization & Cipher Testing:** Added `ApiTokenSanitizer` (strips whitespace, `\r`, `\n`, quotes, and accidental `ApiKey`/`Bearer` prefixes) and JVM unit tests covering the full AES-256-GCM encrypt/decrypt round-trip.
+
+### Added
+- **Connection Diagnostics (API Debug) Panel:** Added a token-safe expandable diagnostics card in *Settings → Data Source* showing the exact URL called, masked token preview & auth header format, HTTP status code, `WWW-Authenticate` header, server response preview (up to 400 chars), and a 1-tap **Copy report** button.
+
 ## [1.2.0] - 2026-12-25
 
 ### Added

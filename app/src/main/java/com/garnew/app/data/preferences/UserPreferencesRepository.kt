@@ -173,12 +173,12 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun getDecryptedApiToken(): String {
         val encrypted = context.garnewDataStore.data.first()[Keys.ENCRYPTED_API_TOKEN].orEmpty()
-        return apiKeyCipher.decrypt(encrypted)
+        return ApiTokenSanitizer.sanitize(apiKeyCipher.decrypt(encrypted))
     }
 
     suspend fun saveApiToken(plainToken: String) {
-        val trimmed = plainToken.trim()
-        val encrypted = if (trimmed.isEmpty()) "" else apiKeyCipher.encrypt(trimmed)
+        val sanitized = ApiTokenSanitizer.sanitize(plainToken)
+        val encrypted = if (sanitized.isEmpty()) "" else apiKeyCipher.encrypt(sanitized)
         context.garnewDataStore.edit { prefs ->
             prefs[Keys.ENCRYPTED_API_TOKEN] = encrypted
         }

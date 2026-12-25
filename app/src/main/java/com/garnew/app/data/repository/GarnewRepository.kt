@@ -31,6 +31,7 @@ import com.garnew.app.data.local.toDomain
 import com.garnew.app.data.preferences.UserPreferences
 import com.garnew.app.data.preferences.UserPreferencesRepository
 import com.garnew.app.data.source.DemoGarminDataSource
+import com.garnew.app.data.source.GarminApiDiagnostics
 import com.garnew.app.data.source.GarminDataSource
 import com.garnew.app.data.source.GarminPersonalApiDataSource
 import com.garnew.app.data.source.HealthConnectAvailability
@@ -130,6 +131,8 @@ class GarnewRepository @Inject constructor(
         painLogDao.observeAll().map { list -> list.map { it.toDomain() } }
 
     val preferencesFlow: Flow<UserPreferences> = preferencesRepository.preferencesFlow
+
+    val apiDiagnosticsFlow: Flow<GarminApiDiagnostics?> = apiDataSource.lastDiagnostics
 
     suspend fun getSnapshotDailyMetrics(): List<DailyMetric> =
         dailyMetricDao.getAll().map { it.toDomain() }

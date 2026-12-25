@@ -1,9 +1,13 @@
 package com.garnew.app.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,10 +31,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.HealthAndSafety
@@ -82,6 +90,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -1011,16 +1020,23 @@ fun DataSourceSettingsScreen(
     state: GarnewUiState,
     onSetDataSourceMode: (DataSourceMode) -> Unit,
     onSaveApiToken: (String) -> Unit,
-    onTestAndSyncApi: () -> Unit,
+    onTestAndSyncApi: (pendingToken: String?) -> Unit,
     onRegenerateDemo: () -> Unit,
     onImportActivityFile: (Uri) -> Unit,
     onHealthConnectPermissionsResult: () -> Unit = {},
     onSyncHealthConnect: () -> Unit = {},
+    onNotifyMessage: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val prefs = state.preferences
+    val context = LocalContext.current
     var tokenInput by remember { mutableStateOf("") }
     var showToken by remember { mutableStateOf(false) }
+    val diag = state.apiDiagnostics
+    var debugExpanded by remember(diag?.timestamp) {
+        mutableStateOf(diag != null && !diag.succeeded)
+    }
+    val copiedMsg = stringResource(R.string.api_debug_copied)
     val importActivityLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -1143,12 +1159,108 @@ fun DataSourceSettingsScreen(
                             Text(stringResource(R.string.source_save_key))
                         }
                         Button(
-                            onClick = onTestAndSyncApi,
+                            onClick = {
+                                val pending = tokenInput.takeIf { it.isNotBlank() }
+                                if (pending != null) tokenInput = ""
+                                onTestAndSyncApi(pending)
+                            },
                             enabled = !state.isSyncing,
                             shape = CircleShape,
                             modifier = Modifier.weight(1.2f)
                         ) {
                             Text(stringResource(R.string.source_test_sync))
+                        }
+                    }
+
+                    // Expandable Token-Safe Connection Diagnostics (API Debug)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { debugExpanded = !debugExpanded }
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.BugReport,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.api_debug_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (debugExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            AnimatedVisibility(visible = debugExpanded) {
+                                Column(
+                                    modifier = Modifier.padding(top = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (diag == null) {
+                                        Text(
+                                            text = stringResource(R.string.api_debug_empty),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else {
+                                        ApiDebugLine(stringResource(R.string.api_debug_url_label), diag.calledUrl)
+                                        ApiDebugLine(stringResource(R.string.api_debug_auth_label), "${diag.authHeaderDescription} • ${diag.tokenStatusMasked}")
+                                        ApiDebugLine(
+                                            stringResource(R.string.api_debug_http_label),
+                                            diag.httpCode?.toString() ?: stringResource(R.string.api_debug_no_http)
+                                        )
+                                        if (!diag.wwwAuthenticateHeader.isNullOrBlank()) {
+                                            ApiDebugLine("WWW-Authenticate", diag.wwwAuthenticateHeader)
+                                        }
+                                        if (diag.rawErrorOrBodyPreview.isNotBlank()) {
+                                            ApiDebugLine(stringResource(R.string.api_debug_body_label), diag.rawErrorOrBodyPreview)
+                                        }
+                                        if (diag.stepSummary.isNotEmpty()) {
+                                            ApiDebugLine(
+                                                stringResource(R.string.api_debug_steps_label),
+                                                diag.stepSummary.joinToString("\n")
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        FilledTonalButton(
+                                            onClick = {
+                                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                                cm?.setPrimaryClip(
+                                                    ClipData.newPlainText("Garnew API Diagnostics", diag.toCopyableReport())
+                                                )
+                                                onNotifyMessage(copiedMsg)
+                                            },
+                                            shape = CircleShape,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(stringResource(R.string.api_debug_copy_btn))
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1551,4 +1663,21 @@ private fun genderDisplayName(gender: Gender): String = when (gender) {
     Gender.FEMALE -> stringResource(R.string.gender_female)
     Gender.MALE -> stringResource(R.string.gender_male)
     Gender.OTHER -> stringResource(R.string.gender_other)
+}
+
+@Composable
+private fun ApiDebugLine(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
 }

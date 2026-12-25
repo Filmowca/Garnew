@@ -3,17 +3,65 @@ package com.garnew.app.data.source
 import com.garnew.app.R
 import com.garnew.app.data.local.dao.ActivityDao
 import com.garnew.app.data.local.dao.DailyMetricDao
+import com.garnew.app.data.preferences.ApiTokenSanitizer
 import com.garnew.app.data.preferences.UserPreferencesRepository
+import com.garnew.app.data.remote.GarminActivityDto
+import com.garnew.app.data.remote.GarminDailySummaryDto
 import com.garnew.app.data.remote.GarminDtoMapper
+import com.garnew.app.data.remote.GarminHrvSummaryDto
 import com.garnew.app.data.remote.GarminPersonalApiService
+import com.garnew.app.data.remote.GarminSleepSummaryDto
 import com.garnew.app.data.text.AndroidGarnewTextProvider
 import com.garnew.app.domain.model.ConnectionTestResult
 import com.garnew.app.domain.model.SyncResult
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import okhttp3.ResponseBody
+import retrofit2.Response
 import java.io.IOException
 import java.time.Instant
-import java.time.temporal.ChronoUnit
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/**
+ * Token-safe diagnostic report captured on every Garmin Personal API test or sync attempt.
+ * Never stores or displays the raw API key or JWT.
+ */
+data class GarminApiDiagnostics(
+    val timestamp: String,
+    val succeeded: Boolean,
+    val calledUrl: String,
+    val authHeaderDescription: String,
+    val tokenStatusMasked: String,
+    val httpCode: Int?,
+    val wwwAuthenticateHeader: String?,
+    val rawErrorOrBodyPreview: String,
+    val stepSummary: List<String> = emptyList()
+) {
+    fun toCopyableReport(): String = buildString {
+        appendLine("=== Garnew Garmin Personal API Diagnostics ===")
+        appendLine("Time: $timestamp")
+        appendLine("Result: ${if (succeeded) "OK" else "ERROR"}")
+        appendLine("URL: $calledUrl")
+        appendLine("Auth header: $authHeaderDescription")
+        appendLine("Token status: $tokenStatusMasked")
+        appendLine("HTTP status: ${httpCode?.toString() ?: "NO_RESPONSE (network/exception)"}")
+        if (!wwwAuthenticateHeader.isNullOrBlank()) {
+            appendLine("WWW-Authenticate: $wwwAuthenticateHeader")
+        }
+        if (rawErrorOrBodyPreview.isNotBlank()) {
+            appendLine("Response preview: $rawErrorOrBodyPreview")
+        }
+        if (stepSummary.isNotEmpty()) {
+            appendLine("Steps:")
+            stepSummary.forEach { appendLine(" - $it") }
+        }
+    }.trim()
+}
 
 @Singleton
 class GarminPersonalApiDataSource @Inject constructor(
@@ -24,44 +72,236 @@ class GarminPersonalApiDataSource @Inject constructor(
     private val text: AndroidGarnewTextProvider
 ) : GarminDataSource {
 
-    override suspend fun syncDays(days: Int): SyncResult {
-        val token = preferencesRepository.getDecryptedApiToken()
-        if (token.isBlank()) {
-            return SyncResult(
-                success = false,
-                syncedDays = 0,
-                message = text.string(R.string.msg_api_missing_key)
+    private companion object {
+        const val JWT_TTL_MS = 23L * 3600L * 1000L // refresh safely before 24h expiry
+        const val MAX_WINDOW_DAYS = 28L // Garmin caps sleep at 31d & daily summaries at 35d
+    }
+
+    private val _lastDiagnostics = MutableStateFlow<GarminApiDiagnostics?>(null)
+    val lastDiagnostics: StateFlow<GarminApiDiagnostics?> = _lastDiagnostics.asStateFlow()
+
+    @Volatile private var cachedJwt: String? = null
+    @Volatile private var cachedJwtExpiresAtMs: Long = 0L
+    @Volatile private var cachedKeyFingerprint: Int = 0
+
+    private val timeFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+
+    private fun nowStamp(): String =
+        Instant.now().atZone(ZoneId.systemDefault()).format(timeFmt)
+
+    /**
+     * Step A of Garmin Connect Personal API auth:
+     * Exchanges the user's Personal API Key (`GCDC_...`) via
+     * `POST /personalapitoken-service/personal-api/personal-api-key/token`
+     * with `Authorization: ApiKey <key>` for a short-lived 24h JWT.
+     * If the user pasted a direct JWT (`eyJ...`), uses it as-is.
+     */
+    private suspend fun obtainBearerJwt(
+        rawApiKey: String,
+        forceRefresh: Boolean,
+        stepsLog: MutableList<String>
+    ): JwtExchangeOutcome {
+        val cleanKey = ApiTokenSanitizer.sanitize(rawApiKey)
+        val maskedKey = ApiTokenSanitizer.maskForDiagnostics(cleanKey)
+
+        if (ApiTokenSanitizer.looksLikeJwt(cleanKey)) {
+            stepsLog += "Auth: direct JWT detected ($maskedKey)"
+            return JwtExchangeOutcome.Success(
+                jwt = cleanKey,
+                authDesc = "Authorization: Bearer <direct-JWT>",
+                maskedToken = maskedKey
             )
         }
 
-        val bearer = "Bearer $token"
-        val endInstant = Instant.now()
-        val startInstant = endInstant.minus(days.toLong().coerceIn(1, 90), ChronoUnit.DAYS)
+        val now = System.currentTimeMillis()
+        val fp = cleanKey.hashCode()
+        val cached = cachedJwt
+        if (!forceRefresh && cached != null && cachedKeyFingerprint == fp && now < cachedJwtExpiresAtMs) {
+            stepsLog += "Auth: reused cached 24h JWT ($maskedKey)"
+            return JwtExchangeOutcome.Success(
+                jwt = cached,
+                authDesc = "Authorization: Bearer <JWT from ApiKey>",
+                maskedToken = maskedKey
+            )
+        }
 
+        val tokenUrl = GarminPersonalApiService.BASE_URL + GarminPersonalApiService.TOKEN_ENDPOINT_PATH
+        val resp = apiService.exchangePersonalApiKey(apiKeyHeader = "ApiKey $cleanKey")
+        val actualUrl = resp.raw().request.url.toString().ifBlank { tokenUrl }
+        val wwwAuth = resp.headers()["WWW-Authenticate"]
+
+        if (!resp.isSuccessful) {
+            val errPreview = safeErrorPreview(resp, cleanKey)
+            stepsLog += "POST token exchange -> HTTP ${resp.code()}"
+            _lastDiagnostics.value = GarminApiDiagnostics(
+                timestamp = nowStamp(),
+                succeeded = false,
+                calledUrl = actualUrl,
+                authHeaderDescription = "Authorization: ApiKey <masked>",
+                tokenStatusMasked = maskedKey,
+                httpCode = resp.code(),
+                wwwAuthenticateHeader = wwwAuth,
+                rawErrorOrBodyPreview = errPreview,
+                stepSummary = stepsLog.toList()
+            )
+            return JwtExchangeOutcome.HttpFailure(resp.code())
+        }
+
+        val bodyRaw = resp.body()?.string().orEmpty()
+        val jwt = GarminDtoMapper.extractJwtToken(bodyRaw)
+        if (jwt.isBlank()) {
+            stepsLog += "POST token exchange -> HTTP ${resp.code()} (empty JWT body)"
+            _lastDiagnostics.value = GarminApiDiagnostics(
+                timestamp = nowStamp(),
+                succeeded = false,
+                calledUrl = actualUrl,
+                authHeaderDescription = "Authorization: ApiKey <masked>",
+                tokenStatusMasked = maskedKey,
+                httpCode = resp.code(),
+                wwwAuthenticateHeader = wwwAuth,
+                rawErrorOrBodyPreview = "Empty JWT token returned by server",
+                stepSummary = stepsLog.toList()
+            )
+            return JwtExchangeOutcome.HttpFailure(401)
+        }
+
+        cachedJwt = jwt
+        cachedKeyFingerprint = fp
+        cachedJwtExpiresAtMs = now + JWT_TTL_MS
+        stepsLog += "POST token exchange -> HTTP ${resp.code()} (JWT ok)"
+
+        return JwtExchangeOutcome.Success(
+            jwt = jwt,
+            authDesc = "Authorization: ApiKey -> Bearer <JWT>",
+            maskedToken = maskedKey
+        )
+    }
+
+    override suspend fun syncDays(days: Int): SyncResult {
+        val token = preferencesRepository.getDecryptedApiToken()
+        val masked = ApiTokenSanitizer.maskForDiagnostics(token)
+        if (token.isBlank()) {
+            _lastDiagnostics.value = GarminApiDiagnostics(
+                timestamp = nowStamp(),
+                succeeded = false,
+                calledUrl = GarminPersonalApiService.BASE_URL + GarminPersonalApiService.TOKEN_ENDPOINT_PATH,
+                authHeaderDescription = "Authorization: ApiKey <missing>",
+                tokenStatusMasked = masked,
+                httpCode = null,
+                wwwAuthenticateHeader = null,
+                rawErrorOrBodyPreview = "No API key saved in encrypted DataStore."
+            )
+            return SyncResult(false, 0, text.string(R.string.msg_api_missing_key))
+        }
+
+        val stepsLog = mutableListOf<String>()
         return try {
-            val dailyResp = apiService.getDailySummaries(bearer, startInstant.epochSecond, endInstant.epochSecond)
-            if (!dailyResp.isSuccessful) {
-                return SyncResult(
-                    success = false,
-                    syncedDays = 0,
-                    message = mapHttpError(dailyResp.code())
-                )
+            var auth = obtainBearerJwt(token, forceRefresh = false, stepsLog = stepsLog)
+            if (auth is JwtExchangeOutcome.HttpFailure) {
+                return SyncResult(false, 0, mapHttpError(auth.code))
+            }
+            var jwt = (auth as JwtExchangeOutcome.Success).jwt
+            var bearer = "Bearer $jwt"
+
+            val clampedDays = days.coerceIn(1, 90)
+            val endDate = LocalDate.now()
+            val startDate = endDate.minusDays((clampedDays - 1).toLong())
+
+            val allDailies = mutableListOf<GarminDailySummaryDto>()
+            val allSleeps = mutableListOf<GarminSleepSummaryDto>()
+            val allHrvs = mutableListOf<GarminHrvSummaryDto>()
+
+            var lastUrl = ""
+            var lastCode = 200
+            var lastWwwAuth: String? = null
+
+            // Chunk into <= 28-day windows to respect Garmin Personal API range limits (31d sleep / 35d daily)
+            var cursorStart = startDate
+            var retriedAuth = false
+            while (!cursorStart.isAfter(endDate)) {
+                val cursorEnd = minOf(cursorStart.plusDays(MAX_WINDOW_DAYS - 1), endDate)
+                val sStr = cursorStart.toString()
+                val eStr = cursorEnd.toString()
+
+                var dailyResp = apiService.getDailySummariesV2(bearerToken = bearer, startDate = sStr, endDate = eStr)
+                if (dailyResp.code() == 401 && !retriedAuth) {
+                    retriedAuth = true
+                    cachedJwt = null
+                    auth = obtainBearerJwt(token, forceRefresh = true, stepsLog = stepsLog)
+                    if (auth is JwtExchangeOutcome.HttpFailure) {
+                        return SyncResult(false, 0, mapHttpError(auth.code))
+                    }
+                    jwt = (auth as JwtExchangeOutcome.Success).jwt
+                    bearer = "Bearer $jwt"
+                    dailyResp = apiService.getDailySummariesV2(bearerToken = bearer, startDate = sStr, endDate = eStr)
+                }
+
+                lastUrl = dailyResp.raw().request.url.toString()
+                lastCode = dailyResp.code()
+                lastWwwAuth = dailyResp.headers()["WWW-Authenticate"]
+                stepsLog += "GET dailysummaries ($sStr..$eStr) -> HTTP $lastCode"
+
+                if (!dailyResp.isSuccessful) {
+                    _lastDiagnostics.value = GarminApiDiagnostics(
+                        timestamp = nowStamp(),
+                        succeeded = false,
+                        calledUrl = lastUrl,
+                        authHeaderDescription = "Authorization: Bearer <JWT from ApiKey>",
+                        tokenStatusMasked = masked,
+                        httpCode = lastCode,
+                        wwwAuthenticateHeader = lastWwwAuth,
+                        rawErrorOrBodyPreview = safeErrorPreview(dailyResp, token, jwt),
+                        stepSummary = stepsLog.toList()
+                    )
+                    return SyncResult(false, 0, mapHttpError(lastCode))
+                }
+                allDailies += GarminDtoMapper.parseDailySummariesJson(dailyResp.body()?.string().orEmpty())
+
+                val sleepResp = apiService.getSleepSummariesByDate(bearerToken = bearer, startDate = sStr, endDate = eStr)
+                stepsLog += "GET dailySleepSummaries ($sStr..$eStr) -> HTTP ${sleepResp.code()}"
+                if (sleepResp.isSuccessful) {
+                    allSleeps += GarminDtoMapper.parseSleepSummariesJson(sleepResp.body()?.string().orEmpty())
+                }
+
+                val hrvResp = apiService.getHrvSummariesRange(bearerToken = bearer, startDate = sStr, endDate = eStr)
+                stepsLog += "GET hrv/daily ($sStr..$eStr) -> HTTP ${hrvResp.code()}"
+                if (hrvResp.isSuccessful) {
+                    allHrvs += GarminDtoMapper.parseHrvSummariesJson(hrvResp.body()?.string().orEmpty())
+                }
+
+                cursorStart = cursorEnd.plusDays(1)
             }
 
-            val sleepResp = apiService.getSleepSummaries(bearer, startInstant.epochSecond, endInstant.epochSecond)
-            val hrvResp = apiService.getHrvSummaries(bearer, startInstant.epochSecond, endInstant.epochSecond)
-            val actResp = apiService.getActivities(bearer, startInstant.epochSecond, endInstant.epochSecond)
+            val allActivities = mutableListOf<GarminActivityDto>()
+            val actResp = apiService.searchActivities(
+                bearerToken = bearer,
+                start = 0,
+                limit = 50,
+                startDate = startDate.toString(),
+                endDate = endDate.toString()
+            )
+            stepsLog += "GET activities/search -> HTTP ${actResp.code()}"
+            if (actResp.isSuccessful) {
+                allActivities += GarminDtoMapper.parseActivitiesJson(actResp.body()?.string().orEmpty())
+            }
 
-            val dailies = dailyResp.body().orEmpty()
-            val sleeps = if (sleepResp.isSuccessful) sleepResp.body().orEmpty() else emptyList()
-            val hrvs = if (hrvResp.isSuccessful) hrvResp.body().orEmpty() else emptyList()
-            val activities = if (actResp.isSuccessful) actResp.body().orEmpty() else emptyList()
-
-            val mappedDailies = GarminDtoMapper.mergeToDailyEntities(dailies, sleeps, hrvs)
-            val mappedActivities = activities.map(GarminDtoMapper::mapActivity)
+            val mappedDailies = GarminDtoMapper.mergeToDailyEntities(allDailies, allSleeps, allHrvs)
+            val mappedActivities = allActivities.map(GarminDtoMapper::mapActivity)
 
             if (mappedDailies.isNotEmpty()) dailyMetricDao.upsertAll(mappedDailies)
             if (mappedActivities.isNotEmpty()) activityDao.upsertAll(mappedActivities)
+
+            _lastDiagnostics.value = GarminApiDiagnostics(
+                timestamp = nowStamp(),
+                succeeded = true,
+                calledUrl = lastUrl,
+                authHeaderDescription = "Authorization: ApiKey -> Bearer <JWT>",
+                tokenStatusMasked = masked,
+                httpCode = lastCode,
+                wwwAuthenticateHeader = lastWwwAuth,
+                rawErrorOrBodyPreview = "Parsed dailies=${mappedDailies.size}, sleeps=${allSleeps.size}, hrvs=${allHrvs.size}, activities=${mappedActivities.size}",
+                stepSummary = stepsLog.toList()
+            )
 
             SyncResult(
                 success = true,
@@ -73,37 +313,112 @@ class GarminPersonalApiDataSource @Inject constructor(
                 }
             )
         } catch (e: IOException) {
+            recordExceptionDiagnostics(masked, stepsLog, e)
             SyncResult(false, 0, text.string(R.string.msg_api_no_network))
         } catch (e: Exception) {
+            recordExceptionDiagnostics(masked, stepsLog, e)
             SyncResult(false, 0, text.string(R.string.msg_api_unexpected, e.localizedMessage ?: "unknown"))
         }
     }
 
     override suspend fun testConnection(): ConnectionTestResult {
         val token = preferencesRepository.getDecryptedApiToken()
+        val masked = ApiTokenSanitizer.maskForDiagnostics(token)
         if (token.isBlank()) {
+            _lastDiagnostics.value = GarminApiDiagnostics(
+                timestamp = nowStamp(),
+                succeeded = false,
+                calledUrl = GarminPersonalApiService.BASE_URL + GarminPersonalApiService.TOKEN_ENDPOINT_PATH,
+                authHeaderDescription = "Authorization: ApiKey <missing>",
+                tokenStatusMasked = masked,
+                httpCode = null,
+                wwwAuthenticateHeader = null,
+                rawErrorOrBodyPreview = "No API key saved in encrypted DataStore."
+            )
             return ConnectionTestResult(false, text.string(R.string.msg_api_missing_key))
         }
 
-        val endInstant = Instant.now()
-        val startInstant = endInstant.minus(2, ChronoUnit.DAYS)
-
+        val stepsLog = mutableListOf<String>()
         return try {
-            val response = apiService.getDailySummaries(
-                bearerToken = "Bearer $token",
-                startEpochSec = startInstant.epochSecond,
-                endEpochSec = endInstant.epochSecond
+            val auth = obtainBearerJwt(token, forceRefresh = true, stepsLog = stepsLog)
+            if (auth is JwtExchangeOutcome.HttpFailure) {
+                return ConnectionTestResult(false, mapHttpError(auth.code))
+            }
+            val jwt = (auth as JwtExchangeOutcome.Success).jwt
+            val today = LocalDate.now()
+            val start = today.minusDays(2)
+
+            val response = apiService.getDailySummariesV2(
+                bearerToken = "Bearer $jwt",
+                startDate = start.toString(),
+                endDate = today.toString()
             )
+            val actualUrl = response.raw().request.url.toString()
+            val wwwAuth = response.headers()["WWW-Authenticate"]
+            stepsLog += "GET dailysummaries (${start}..${today}) -> HTTP ${response.code()}"
+
             if (response.isSuccessful) {
+                val count = GarminDtoMapper.parseDailySummariesJson(response.body()?.string().orEmpty()).size
+                _lastDiagnostics.value = GarminApiDiagnostics(
+                    timestamp = nowStamp(),
+                    succeeded = true,
+                    calledUrl = actualUrl,
+                    authHeaderDescription = auth.authDesc,
+                    tokenStatusMasked = masked,
+                    httpCode = response.code(),
+                    wwwAuthenticateHeader = wwwAuth,
+                    rawErrorOrBodyPreview = "OK (daily summaries in 3d test window: $count)",
+                    stepSummary = stepsLog.toList()
+                )
                 ConnectionTestResult(true, text.string(R.string.msg_api_test_ok))
             } else {
+                _lastDiagnostics.value = GarminApiDiagnostics(
+                    timestamp = nowStamp(),
+                    succeeded = false,
+                    calledUrl = actualUrl,
+                    authHeaderDescription = "Authorization: Bearer <JWT from ApiKey>",
+                    tokenStatusMasked = masked,
+                    httpCode = response.code(),
+                    wwwAuthenticateHeader = wwwAuth,
+                    rawErrorOrBodyPreview = safeErrorPreview(response, token, jwt),
+                    stepSummary = stepsLog.toList()
+                )
                 ConnectionTestResult(false, mapHttpError(response.code()))
             }
         } catch (e: IOException) {
+            recordExceptionDiagnostics(masked, stepsLog, e)
             ConnectionTestResult(false, text.string(R.string.msg_api_test_no_net))
         } catch (e: Exception) {
+            recordExceptionDiagnostics(masked, stepsLog, e)
             ConnectionTestResult(false, text.string(R.string.msg_api_test_err, e.localizedMessage ?: "unknown"))
         }
+    }
+
+    private fun recordExceptionDiagnostics(masked: String, stepsLog: List<String>, err: Exception) {
+        _lastDiagnostics.value = GarminApiDiagnostics(
+            timestamp = nowStamp(),
+            succeeded = false,
+            calledUrl = GarminPersonalApiService.BASE_URL + GarminPersonalApiService.TOKEN_ENDPOINT_PATH,
+            authHeaderDescription = "Authorization: ApiKey <masked>",
+            tokenStatusMasked = masked,
+            httpCode = null,
+            wwwAuthenticateHeader = null,
+            rawErrorOrBodyPreview = "${err.javaClass.simpleName}: ${err.message ?: "unknown"}".take(400),
+            stepSummary = stepsLog
+        )
+    }
+
+    private fun safeErrorPreview(
+        response: Response<ResponseBody>,
+        rawKey: String,
+        jwt: String? = null
+    ): String {
+        val raw = runCatching { response.errorBody()?.string().orEmpty() }.getOrDefault("")
+            .ifBlank { response.message() }
+        var scrubbed = raw
+        if (rawKey.length >= 6) scrubbed = scrubbed.replace(rawKey, "<REDACTED_KEY>")
+        if (!jwt.isNullOrBlank() && jwt.length >= 10) scrubbed = scrubbed.replace(jwt, "<REDACTED_JWT>")
+        return scrubbed.trim().take(400)
     }
 
     private fun mapHttpError(code: Int): String = when (code) {
@@ -111,5 +426,10 @@ class GarminPersonalApiDataSource @Inject constructor(
         429 -> text.string(R.string.msg_api_http_rate)
         in 500..599 -> text.string(R.string.msg_api_http_server, code)
         else -> text.string(R.string.msg_api_http_other, code)
+    }
+
+    private sealed interface JwtExchangeOutcome {
+        data class Success(val jwt: String, val authDesc: String, val maskedToken: String) : JwtExchangeOutcome
+        data class HttpFailure(val code: Int) : JwtExchangeOutcome
     }
 }
