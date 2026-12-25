@@ -3,37 +3,42 @@ package com.garnew.app.domain.engine
 import com.garnew.app.domain.model.ActivityRecord
 import com.garnew.app.domain.model.AnsBalanceState
 import com.garnew.app.domain.model.BaselineSnapshot
+import com.garnew.app.domain.model.BodyBatteryFactor
 import com.garnew.app.domain.model.BodyBatterySummary
 import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.DailyPulseResult
 import com.garnew.app.domain.model.DailyStrainSummary
 import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.HeartAndAnsSummary
+import com.garnew.app.domain.model.HrvStatusCategory
+import com.garnew.app.domain.model.HrvStatusResult
+import com.garnew.app.domain.model.NapLog
 import com.garnew.app.domain.model.ReadinessResult
+import com.garnew.app.domain.model.SleepCoachResult
 import com.garnew.app.domain.model.SleepQualityGrade
 import com.garnew.app.domain.model.SleepQualityResult
 import com.garnew.app.domain.model.UserProfile
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.ln
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
- * Pure-Kotlin deterministic engine computing high-signal daily wellness telemetry for the
- * compact Today dashboard from existing local Garmin/Health Connect data:
- * 1. Sleep Quality Score (0–100): weighted Duration (35%), Deep+REM Architecture (30%),
- *    Sleep Efficiency/Continuity (20%), and Overnight Stress Calmness (15%).
- * 2. Body Battery & Stress Balance: live energy reserve estimate, overnight charge, daytime drain,
- *    and 7-day sparkline.
- * 3. Heart & Autonomic Nervous System (ANS) Balance: RHR & HRV vs 30-day personal baseline
- *    synthesized into Restorative / Balanced / Strained autonomic state + 7-day sparklines.
- * 4. Daily Strain Score (0.0–21.0 logarithmic scale) vs adaptive Readiness-based target range
- *    + WHO 150 min/week Intensity Minutes tracker.
+ * Pure-Kotlin deterministic engine computing high-signal daily wellness telemetry:
+ * 1. Sleep Quality Score (0–100) + 7d sparkline.
+ * 2. Body Battery & Stress Balance + Factors Breakdown (Sleep, Nap, Workout, Stress, Caffeine).
+ * 3. Heart Rate (RHR + HRV), ANS Balance (-100..+100), and Garmin-style 7d rolling HRV Status.
+ * 4. Daily Strain (0.0–21.0) vs Adaptive Target + WHO 150 min/week Intensity Minutes.
+ * 5. Sleep Coach: dynamic tonight sleep need based on goal, strain, sleep debt, and naps.
  */
 @Singleton
 class DailyPulseEngine @Inject constructor() {
+
+    private val shortFmt = DateTimeFormatter.ofPattern("dd.MM")
 
     fun compute(
         dailyMetrics: List<DailyMetric>,
@@ -42,6 +47,8 @@ class DailyPulseEngine @Inject constructor() {
         readiness: ReadinessResult?,
         profile: UserProfile,
         isRecoveryModeActive: Boolean,
+        napLogs: List<NapLog> = emptyList(),
+        bedtimeCaffeineMg: Int = 0,
         today: LocalDate = LocalDate.now(),
         nowTime: LocalTime = LocalTime.now()
     ): DailyPulseResult? {
@@ -51,18 +58,18 @@ class DailyPulseEngine @Inject constructor() {
         val recent7 = sorted.takeLast(7)
         val goalMin = (profile.sleepGoalHours * 60.0).roundToInt().coerceAtLeast(300)
 
-        // 1. Sleep Quality Score (0–100) + 7d sparkline
+        val todayNaps = napLogs.filter { it.date == today || it.date == latest.date }
+        val todayNapMin = todayNaps.sumOf { it.durationMin }.coerceIn(0, 180)
+        val napBbBoost = ((todayNapMin * 0.45).roundToInt()).coerceIn(0, 22)
+
         val sleepQuality = computeSleepQuality(latest, recent7, goalMin)
 
-        // 2. Body Battery current reserve, overnight charge & daytime stress
         val prevDay = if (sorted.size >= 2) sorted[sorted.size - 2] else null
         val todayActs = activities.filter { it.date == latest.date || it.date == today }
-        val bodyBattery = computeBodyBattery(latest, prevDay, recent7, todayActs, nowTime)
+        val bodyBattery = computeBodyBattery(latest, prevDay, recent7, todayActs, napBbBoost, nowTime)
 
-        // 3. Heart Rate (RHR + HRV) & ANS Balance (-100..+100)
         val heartAns = computeHeartAndAns(latest, recent7, baseline)
 
-        // 4. Daily Strain (0.0..21.0) vs Adaptive Target + WHO Weekly Intensity Minutes
         val strain = computeDailyStrain(
             latest = latest,
             recent7 = recent7,
@@ -71,11 +78,30 @@ class DailyPulseEngine @Inject constructor() {
             isRecoveryModeActive = isRecoveryModeActive
         )
 
+        val hrvStatus = computeHrvStatus(sorted, baseline)
+        val bbFactors = computeBodyBatteryFactors(
+            bb = bodyBattery,
+            todayNapMin = todayNapMin,
+            napBbBoost = napBbBoost,
+            todayActs = todayActs,
+            bedtimeCaffeineMg = bedtimeCaffeineMg
+        )
+        val sleepCoach = computeSleepCoach(
+            baseGoalMin = goalMin,
+            strainScore = strain.score,
+            sleepDebt7dMin = readiness?.sleepDebt?.debtMinutes7d ?: 0,
+            todayNapMin = todayNapMin,
+            recent7 = recent7
+        )
+
         return DailyPulseResult(
             sleepQuality = sleepQuality,
             bodyBattery = bodyBattery,
             heartAns = heartAns,
-            strain = strain
+            strain = strain,
+            hrvStatus = hrvStatus,
+            bodyBatteryFactors = bbFactors,
+            sleepCoach = sleepCoach
         )
     }
 
@@ -92,10 +118,8 @@ class DailyPulseEngine @Inject constructor() {
 
         val totalInBed = (durMin + metric.awakeMin.coerceAtLeast(0)).coerceAtLeast(1)
         val efficiencyPct = ((durMin.toDouble() / totalInBed) * 100.0).roundToInt().coerceIn(50, 100)
-        // 96%+ efficiency = 100 pts, 80% = 40 pts
         val efficiencyScore = (((efficiencyPct - 70.0) / 26.0) * 100.0).roundToInt().coerceIn(15, 100)
 
-        // Night stress <= 14 -> 100 pts; >= 40 -> 25 pts
         val nightRecoveryScore = (100.0 - ((metric.nightStress - 14).coerceAtLeast(0) * 2.9))
             .roundToInt()
             .coerceIn(15, 100)
@@ -128,6 +152,115 @@ class DailyPulseEngine @Inject constructor() {
         )
     }
 
+    /**
+     * Garmin-style HRV Status: compares the 7-day rolling HRV average against
+     * the user's 21–30 day personal balanced band (`mean ± 0.75 * SD`).
+     */
+    internal fun computeHrvStatus(
+        sortedMetrics: List<DailyMetric>,
+        baseline: BaselineSnapshot?
+    ): HrvStatusResult? {
+        if (sortedMetrics.size < 3) return null
+        val hrvWindow = sortedMetrics.takeLast(30).map { it.hrv }
+        val mean = baseline?.hrv?.mean30d ?: hrvWindow.average()
+        val sd = baseline?.hrv?.sd30d?.coerceAtLeast(3.5) ?: run {
+            val variance = hrvWindow.map { (it - mean) * (it - mean) }.average()
+            sqrt(variance).coerceAtLeast(3.5)
+        }
+        val bandLow = ((mean - 0.75 * sd) * 10.0).roundToInt() / 10.0
+        val bandHigh = ((mean + 0.75 * sd) * 10.0).roundToInt() / 10.0
+
+        val recent14 = sortedMetrics.takeLast(14)
+        val rollingSeries = recent14.mapIndexed { idx, _ ->
+            val endPos = sortedMetrics.size - recent14.size + idx
+            val startPos = (endPos - 6).coerceAtLeast(0)
+            val avg = sortedMetrics.subList(startPos, endPos + 1).map { it.hrv }.average()
+            (avg * 10.0).roundToInt() / 10.0
+        }
+        val latestRolling = rollingSeries.last()
+
+        val status = when {
+            latestRolling in bandLow..bandHigh -> HrvStatusCategory.BALANCED
+            latestRolling > bandHigh -> HrvStatusCategory.UNBALANCED
+            latestRolling >= bandLow - 0.7 * sd -> HrvStatusCategory.UNBALANCED
+            latestRolling >= bandLow - 1.4 * sd -> HrvStatusCategory.LOW
+            else -> HrvStatusCategory.POOR
+        }
+
+        return HrvStatusResult(
+            rolling7dAvgMs = latestRolling,
+            baselineLowMs = bandLow,
+            baselineHighMs = bandHigh,
+            status = status,
+            rollingSeries14d = rollingSeries,
+            dateLabels14d = recent14.map { it.date.format(shortFmt) }
+        )
+    }
+
+    private fun computeBodyBatteryFactors(
+        bb: BodyBatterySummary,
+        todayNapMin: Int,
+        napBbBoost: Int,
+        todayActs: List<ActivityRecord>,
+        bedtimeCaffeineMg: Int
+    ): List<BodyBatteryFactor> {
+        val list = mutableListOf<BodyBatteryFactor>()
+        list += BodyBatteryFactor(key = "SLEEP", delta = bb.overnightCharge)
+        if (todayNapMin > 0 && napBbBoost > 0) {
+            list += BodyBatteryFactor(key = "NAP", delta = napBbBoost, detailText = "${todayNapMin}m")
+        }
+        val workoutLoad = todayActs.sumOf { it.trainingLoad }
+        if (workoutLoad > 0) {
+            val workoutDrain = -((workoutLoad * 0.24).roundToInt().coerceIn(4, 38))
+            list += BodyBatteryFactor(key = "WORKOUT", delta = workoutDrain)
+        }
+        val stressDrain = -((bb.todayDrain - (if (workoutLoad > 0) (workoutLoad * 0.24).roundToInt() else 0)).coerceAtLeast(4))
+        list += BodyBatteryFactor(key = "STRESS", delta = stressDrain)
+        if (bedtimeCaffeineMg > 50) {
+            list += BodyBatteryFactor(key = "CAFFEINE", delta = -4, detailText = "${bedtimeCaffeineMg}mg")
+        }
+        return list
+    }
+
+    /**
+     * Garmin Sleep Coach + Bevel Sleep Bank:
+     * Dynamic tonight need = baseGoal + strainBonus (0..45m) + debtPayback (0..45m) - napCredit (0..50m).
+     */
+    internal fun computeSleepCoach(
+        baseGoalMin: Int,
+        strainScore: Double,
+        sleepDebt7dMin: Int,
+        todayNapMin: Int,
+        recent7: List<DailyMetric>
+    ): SleepCoachResult {
+        val strainBonus = when {
+            strainScore >= 15.0 -> 40
+            strainScore >= 11.0 -> 25
+            strainScore >= 7.5 -> 15
+            else -> 0
+        }
+        val debtPayback = (sleepDebt7dMin * 0.35).roundToInt().coerceIn(0, 45)
+        val napCredit = (todayNapMin * 0.6).roundToInt().coerceIn(0, 50)
+        val tonightNeed = (baseGoalMin + strainBonus + debtPayback - napCredit).coerceIn(360, 600)
+
+        val avgWakeMin = if (recent7.isNotEmpty()) {
+            recent7.map { it.wakeTimeMin }.average().roundToInt().coerceIn(300, 600)
+        } else 415
+        val rawBed = (avgWakeMin - (tonightNeed + 15) + 1440) % 1440
+        val roundedBed = (((rawBed + 2) / 5) * 5) % 1440
+        val bedTime = LocalTime.of(roundedBed / 60, roundedBed % 60)
+
+        return SleepCoachResult(
+            baseGoalMin = baseGoalMin,
+            strainBonusMin = strainBonus,
+            debtPaybackMin = debtPayback,
+            napCreditMin = napCredit,
+            tonightNeedMin = tonightNeed,
+            todayNapTotalMin = todayNapMin,
+            recommendedBedtime = bedTime
+        )
+    }
+
     private fun computeSleepQuality(
         latest: DailyMetric,
         recent7: List<DailyMetric>,
@@ -143,6 +276,7 @@ class DailyPulseEngine @Inject constructor() {
         prevDay: DailyMetric?,
         recent7: List<DailyMetric>,
         todayActs: List<ActivityRecord>,
+        napBbBoost: Int,
         nowTime: LocalTime
     ): BodyBatterySummary {
         val peak = latest.bodyBatteryMax.coerceIn(latest.bodyBatteryMorning, 100)
@@ -150,7 +284,6 @@ class DailyPulseEngine @Inject constructor() {
         val prevLow = prevDay?.bodyBatteryMin ?: (latest.bodyBatteryMorning - 38).coerceAtLeast(12)
         val overnightCharge = (peak - prevLow).coerceIn(5, 95)
 
-        // Progressive daytime drain fraction based on hour of day (7:00 -> 22:00) + stress/workout intensity
         val hourDecimal = nowTime.hour + nowTime.minute / 60.0
         val dayProgress = ((hourDecimal - 7.0) / 15.0).coerceIn(0.0, 1.0)
         val workoutLoadToday = todayActs.sumOf { it.trainingLoad }
@@ -158,8 +291,9 @@ class DailyPulseEngine @Inject constructor() {
         val loadFactor = (workoutLoadToday / 140.0).coerceIn(0.0, 0.35)
         val effectiveDrainFrac = (dayProgress * 0.78 * stressFactor + loadFactor).coerceIn(0.0, 1.0)
 
-        val current = (peak - ((peak - low) * effectiveDrainFrac).roundToInt()).coerceIn(low, peak)
-        val todayDrain = (peak - current).coerceAtLeast(0)
+        val baseCurrent = (peak - ((peak - low) * effectiveDrainFrac).roundToInt()).coerceIn(low, peak)
+        val current = (baseCurrent + napBbBoost).coerceIn(low, 100)
+        val todayDrain = (peak - baseCurrent).coerceAtLeast(0)
 
         val stressLevel = when {
             latest.avgStress >= 46 -> HealthRadarLevel.ALERT
@@ -194,7 +328,6 @@ class DailyPulseEngine @Inject constructor() {
             (((latest.hrv - hrvBase) / hrvBase) * 100.0).roundToInt()
         } else 0
 
-        // ANS Balance (-100..+100): positive = parasympathetic recovery, negative = sympathetic load
         val hrvZ = baseline?.hrv?.zScore ?: ((latest.hrv - hrvBase) / 8.0)
         val rhrZ = baseline?.rhr?.zScore ?: ((latest.rhr - rhrBase) / 3.0)
         val stressZ = baseline?.nightStress?.zScore ?: ((latest.nightStress - 16.0) / 5.0)
@@ -228,7 +361,6 @@ class DailyPulseEngine @Inject constructor() {
         readinessScore: Int,
         isRecoveryModeActive: Boolean
     ): DailyStrainSummary {
-        // Cardiovascular load proxy -> logarithmic Whoop/Bevel-like 0.0..21.0 strain curve
         val workoutLoad = todayActivities.sumOf { it.trainingLoad }.toDouble()
         val stepsLoad = (latest.steps / 320.0)
         val intensityLoad = latest.totalIntensityMinutes * 1.15

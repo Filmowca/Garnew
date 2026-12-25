@@ -14,7 +14,9 @@ import com.garnew.app.data.local.entity.GearEntity
 import com.garnew.app.data.local.entity.HydrationLogEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
+import com.garnew.app.data.local.entity.NapLogEntity
 import com.garnew.app.data.local.entity.PainLogEntity
+import com.garnew.app.data.local.entity.StrengthSetEntity
 import com.garnew.app.data.local.entity.SupplementEntity
 import com.garnew.app.data.local.entity.SupplementIntakeEntity
 import kotlinx.coroutines.flow.Flow
@@ -307,5 +309,50 @@ interface PainLogDao {
     suspend fun deleteById(id: Long)
 
     @Query("DELETE FROM pain_logs")
+    suspend fun clearAll()
+}
+
+@Dao
+interface NapDao {
+    @Query("SELECT * FROM nap_logs ORDER BY timestampEpochMs DESC")
+    fun observeAll(): Flow<List<NapLogEntity>>
+
+    @Query("SELECT * FROM nap_logs ORDER BY timestampEpochMs DESC")
+    suspend fun getAll(): List<NapLogEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: NapLogEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<NapLogEntity>)
+
+    @Query("DELETE FROM nap_logs WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM nap_logs")
+    suspend fun clearAll()
+}
+
+@Dao
+interface StrengthDao {
+    @Query("SELECT * FROM strength_sets ORDER BY dateIso DESC, timestampEpochMs DESC")
+    fun observeAll(): Flow<List<StrengthSetEntity>>
+
+    @Query("SELECT * FROM strength_sets ORDER BY dateIso DESC, timestampEpochMs DESC")
+    suspend fun getAll(): List<StrengthSetEntity>
+
+    @Query("SELECT COUNT(*) FROM strength_sets")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: StrengthSetEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<StrengthSetEntity>)
+
+    @Query("DELETE FROM strength_sets WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM strength_sets")
     suspend fun clearAll()
 }

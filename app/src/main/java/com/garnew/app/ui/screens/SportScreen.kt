@@ -52,7 +52,9 @@ import com.garnew.app.domain.engine.TrainingLoadEngine
 import com.garnew.app.domain.model.ActivityRecord
 import com.garnew.app.domain.model.FormComparisonResult
 import com.garnew.app.domain.model.GearStatus
+import com.garnew.app.domain.model.LoadFocusHint
 import com.garnew.app.domain.model.RecurringPainWarning
+import com.garnew.app.domain.model.StrengthSummaryResult
 import com.garnew.app.domain.model.TrainingLoadResult
 import com.garnew.app.domain.model.TrainingStatus
 import com.garnew.app.ui.components.ActivityHeatmapCalendar
@@ -63,10 +65,12 @@ import com.garnew.app.ui.components.GarnewCardHeader
 import com.garnew.app.ui.components.GarnewDetailBottomSheet
 import com.garnew.app.ui.components.GarnewSectionHeader
 import com.garnew.app.ui.components.GarnewTokens
+import com.garnew.app.ui.components.LoadFocusBars
 import com.garnew.app.ui.components.MiniGpsRouteThumbnail
 import com.garnew.app.ui.components.StatusPill
 import com.garnew.app.ui.components.WavyProgressBar
 import com.garnew.app.ui.components.iconForActivityType
+import com.garnew.app.ui.components.muscleGroupLabelRes
 import com.garnew.app.ui.components.privacyBlur
 import com.garnew.app.ui.theme.GarnewThemeExtras
 import com.garnew.app.ui.theme.expressiveEntrance
@@ -86,6 +90,7 @@ fun SportScreen(
     trainingLoad: TrainingLoadResult?,
     activities: List<ActivityRecord>,
     gearStatuses: List<GearStatus>,
+    strengthSummary: StrengthSummaryResult? = null,
     recurringPainWarnings: List<RecurringPainWarning> = emptyList(),
     privacyModeEnabled: Boolean,
     resolveText: (String) -> String,
@@ -93,7 +98,8 @@ fun SportScreen(
     defaultComparisonPair: Pair<ActivityRecord, ActivityRecord>?,
     onOpenActivity: (String) -> Unit,
     onImportActivityFile: (Uri) -> Unit,
-    onOpenGearTracker: () -> Unit
+    onOpenGearTracker: () -> Unit,
+    onOpenStrengthBuilder: () -> Unit = {}
 ) {
     val semantic = GarnewThemeExtras.semantic
     val locale = Locale.getDefault()
@@ -349,8 +355,39 @@ fun SportScreen(
                 }
             }
 
+            // 1B. Garmin-style 4-week Load Focus (Low Aerobic / High Aerobic / Anaerobic)
+            trainingLoad.loadFocus?.let { lf ->
+                item(key = "sport_load_focus") {
+                    val hintRes = when (lf.hint) {
+                        LoadFocusHint.BALANCED -> R.string.load_focus_hint_balanced
+                        LoadFocusHint.NEED_LOW_AEROBIC -> R.string.load_focus_hint_need_low
+                        LoadFocusHint.NEED_HIGH_AEROBIC -> R.string.load_focus_hint_need_high
+                        LoadFocusHint.NEED_ANAEROBIC -> R.string.load_focus_hint_need_anaerobic
+                        LoadFocusHint.OVERLOADED -> R.string.load_focus_hint_overloaded
+                    }
+                    val hintColor = when (lf.hint) {
+                        LoadFocusHint.BALANCED -> semantic.good
+                        LoadFocusHint.OVERLOADED -> semantic.alert
+                        else -> semantic.caution
+                    }
+                    GarnewCard(
+                        entranceIndex = 1,
+                        cornerRadius = GarnewTokens.CardRadius
+                    ) {
+                        GarnewCardHeader(
+                            title = stringResource(R.string.load_focus_title),
+                            subtitle = stringResource(hintRes),
+                            icon = Icons.Rounded.Bolt,
+                            iconTint = hintColor
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LoadFocusBars(loadFocus = lf)
+                    }
+                }
+            }
+
             // =================================================================
-            // SECTION 2: CONSISTENCY & GEAR (HEATMAP + GEAR TRACKER)
+            // SECTION 2: CONSISTENCY, STRENGTH & GEAR
             // =================================================================
             item(key = "section_sport_consistency") {
                 GarnewSectionHeader(
@@ -358,6 +395,76 @@ fun SportScreen(
                     icon = Icons.Rounded.FitnessCenter,
                     modifier = Modifier.expressiveEntrance(2)
                 )
+            }
+
+            // Bevel Strength Builder Lite & Muscle Recovery Summary Card
+            if (strengthSummary != null) {
+                item(key = "sport_strength_summary") {
+                    val fatigued = strengthSummary.muscleRecoveries
+                        .sortedBy { it.freshnessPct }
+                        .take(4)
+                    GarnewCard(
+                        entranceIndex = 2,
+                        cornerRadius = GarnewTokens.CardRadius,
+                        onClick = onOpenStrengthBuilder
+                    ) {
+                        GarnewCardHeader(
+                            title = stringResource(R.string.strength_title),
+                            subtitle = "${stringResource(R.string.strength_volume_7d_format, strengthSummary.totalVolume7dKg)} · ${stringResource(R.string.strength_sessions_7d_format, strengthSummary.sessions7d)}",
+                            icon = Icons.Rounded.FitnessCenter,
+                            trailing = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    StatusPill(
+                                        text = stringResource(R.string.strength_log_btn),
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                    Icon(
+                                        Icons.Rounded.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            fatigued.forEach { m ->
+                                val mTint = when {
+                                    m.freshnessPct >= 80 -> semantic.good
+                                    m.freshnessPct >= 50 -> semantic.caution
+                                    else -> semantic.alert
+                                }
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = mTint.copy(alpha = 0.13f)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            text = stringResource(muscleGroupLabelRes(m.muscleGroup)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${m.freshnessPct}%",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = mTint
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             item(key = "sport_heatmap") {

@@ -13,7 +13,9 @@ import com.garnew.app.data.local.dao.GearDao
 import com.garnew.app.data.local.dao.HydrationDao
 import com.garnew.app.data.local.dao.IllnessEpisodeDao
 import com.garnew.app.data.local.dao.JournalDao
+import com.garnew.app.data.local.dao.NapDao
 import com.garnew.app.data.local.dao.PainLogDao
+import com.garnew.app.data.local.dao.StrengthDao
 import com.garnew.app.data.local.dao.SupplementDao
 import com.garnew.app.data.local.entity.ActivityEntity
 import com.garnew.app.data.local.entity.BodyMetricEntity
@@ -25,7 +27,9 @@ import com.garnew.app.data.local.entity.GearEntity
 import com.garnew.app.data.local.entity.HydrationLogEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
+import com.garnew.app.data.local.entity.NapLogEntity
 import com.garnew.app.data.local.entity.PainLogEntity
+import com.garnew.app.data.local.entity.StrengthSetEntity
 import com.garnew.app.data.local.entity.SupplementEntity
 import com.garnew.app.data.local.entity.SupplementIntakeEntity
 import com.garnew.app.data.preferences.UserPreferencesRepository
@@ -52,7 +56,7 @@ import javax.inject.Singleton
  */
 @Serializable
 data class GarnewBackupPayload(
-    val schemaVersion: Int = 2,
+    val schemaVersion: Int = 3,
     val exportedAtIso: String,
     val profileBirthDateIso: String,
     val profileGender: String,
@@ -84,7 +88,9 @@ data class GarnewBackupPayload(
     val cycleLogs: List<BackupCycleLog> = emptyList(),
     val supplements: List<BackupSupplement> = emptyList(),
     val supplementIntakes: List<BackupSupplementIntake> = emptyList(),
-    val painLogs: List<BackupPainLog> = emptyList()
+    val painLogs: List<BackupPainLog> = emptyList(),
+    val napLogs: List<BackupNapLog> = emptyList(),
+    val strengthSets: List<BackupStrengthSet> = emptyList()
 )
 
 @Serializable
@@ -245,6 +251,27 @@ data class BackupPainLog(
     val note: String = ""
 )
 
+@Serializable
+data class BackupNapLog(
+    val dateIso: String,
+    val timestampEpochMs: Long,
+    val durationMin: Int,
+    val note: String = ""
+)
+
+@Serializable
+data class BackupStrengthSet(
+    val dateIso: String,
+    val timestampEpochMs: Long,
+    val exerciseKey: String,
+    val exerciseName: String,
+    val muscleGroup: String,
+    val setsCount: Int,
+    val reps: Int,
+    val weightKg: Double,
+    val rpe: Int = 7
+)
+
 @Singleton
 class BackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -260,6 +287,8 @@ class BackupManager @Inject constructor(
     private val cycleDao: CycleDao,
     private val supplementDao: SupplementDao,
     private val painLogDao: PainLogDao,
+    private val napDao: NapDao,
+    private val strengthDao: StrengthDao,
     private val preferencesRepository: UserPreferencesRepository,
     private val text: AndroidGarnewTextProvider,
     private val json: Json
@@ -267,7 +296,7 @@ class BackupManager @Inject constructor(
     suspend fun exportToUri(uri: Uri): Result<String> = runCatching {
         val prefs = preferencesRepository.getSnapshot()
         val payload = GarnewBackupPayload(
-            schemaVersion = 2,
+            schemaVersion = 3,
             exportedAtIso = Instant.now().toString(),
             profileBirthDateIso = prefs.profile.birthDate.toString(),
             profileGender = prefs.profile.gender.name,
@@ -399,6 +428,12 @@ class BackupManager @Inject constructor(
             },
             painLogs = painLogDao.getAll().map {
                 BackupPainLog(it.dateIso, it.region, it.severity, it.activityId, it.gearId, it.note)
+            },
+            napLogs = napDao.getAll().map {
+                BackupNapLog(it.dateIso, it.timestampEpochMs, it.durationMin, it.note)
+            },
+            strengthSets = strengthDao.getAll().map {
+                BackupStrengthSet(it.dateIso, it.timestampEpochMs, it.exerciseKey, it.exerciseName, it.muscleGroup, it.setsCount, it.reps, it.weightKg, it.rpe)
             }
         )
 
@@ -467,6 +502,8 @@ class BackupManager @Inject constructor(
         supplementDao.clearAllIntakes()
         supplementDao.clearAll()
         painLogDao.clearAll()
+        napDao.clearAll()
+        strengthDao.clearAll()
 
         dailyMetricDao.upsertAll(payload.dailyMetrics.map {
             DailyMetricEntity(
@@ -581,6 +618,22 @@ class BackupManager @Inject constructor(
         })
         painLogDao.insertAll(payload.painLogs.map {
             PainLogEntity(dateIso = it.dateIso, region = it.region, severity = it.severity, activityId = it.activityId, gearId = it.gearId, note = it.note)
+        })
+        napDao.insertAll(payload.napLogs.map {
+            NapLogEntity(dateIso = it.dateIso, timestampEpochMs = it.timestampEpochMs, durationMin = it.durationMin, note = it.note)
+        })
+        strengthDao.insertAll(payload.strengthSets.map {
+            StrengthSetEntity(
+                dateIso = it.dateIso,
+                timestampEpochMs = it.timestampEpochMs,
+                exerciseKey = it.exerciseKey,
+                exerciseName = it.exerciseName,
+                muscleGroup = it.muscleGroup,
+                setsCount = it.setsCount,
+                reps = it.reps,
+                weightKg = it.weightKg,
+                rpe = it.rpe
+            )
         })
 
         val activeEpisode = payload.illnessEpisodes.any { it.isActive }

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -122,6 +123,8 @@ fun TodayScreen(
     onToggleQuickHabit: (String) -> Unit,
     onAddWater250: () -> Unit,
     onAddCaffeine: (Int, String) -> Unit,
+    onLogNap: (Int) -> Unit = {},
+    onOpenMorningReport: () -> Unit = {},
     onOpenBreathing: () -> Unit,
     onOpenWrapped: () -> Unit,
     onOpenSport: () -> Unit,
@@ -1134,6 +1137,32 @@ fun TodayScreen(
                         }
                     }
                 }
+                item {
+                    Surface(
+                        onClick = onOpenMorningReport,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WbSunny,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.morning_report_pill),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -1381,6 +1410,44 @@ fun TodayScreen(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            if (pulse.bodyBatteryFactors.isNotEmpty()) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                Text(
+                    text = stringResource(R.string.bb_factors_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                pulse.bodyBatteryFactors.forEach { factor ->
+                    val labelRes = when (factor.key) {
+                        "SLEEP" -> R.string.bb_factor_sleep
+                        "NAP" -> R.string.bb_factor_nap
+                        "WORKOUT" -> R.string.bb_factor_workout
+                        "CAFFEINE" -> R.string.bb_factor_caffeine
+                        else -> R.string.bb_factor_stress
+                    }
+                    val positive = factor.delta >= 0
+                    val fColor = if (positive) sem.good else sem.alert
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = buildString {
+                                append(stringResource(labelRes))
+                                if (factor.detailText.isNotBlank()) append(" (${factor.detailText})")
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        StatusPill(
+                            text = "${if (positive) "+" else ""}${factor.delta}",
+                            containerColor = fColor.copy(alpha = 0.16f),
+                            contentColor = fColor
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -1402,12 +1469,61 @@ fun TodayScreen(
             SleepScoreFactorRow(stringResource(R.string.sleep_factor_stages), sq.architectureScore, sem.sleepRem)
             SleepScoreFactorRow(stringResource(R.string.sleep_factor_efficiency), sq.efficiencyScore, sem.good)
             SleepScoreFactorRow(stringResource(R.string.sleep_factor_calm), sq.nightRecoveryScore, MaterialTheme.colorScheme.primary)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            pulse.sleepCoach?.let { coach ->
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.sleep_coach_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.sleep_coach_need_format,
+                                ReadinessEngine.formatDuration(coach.tonightNeedMin),
+                                ReadinessEngine.formatTime(coach.recommendedBedtime)
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.sleep_coach_breakdown_format,
+                                ReadinessEngine.formatDuration(coach.baseGoalMin),
+                                coach.strainBonusMin,
+                                coach.debtPaybackMin,
+                                coach.napCreditMin
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
             Text(
-                text = insights.bedtimeAdvice,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = stringResource(R.string.nap_log_title),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
             )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf(15, 20, 45, 90)) { mins ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { onLogNap(mins) },
+                        label = { Text("+${mins} min") },
+                        shape = CircleShape
+                    )
+                }
+            }
         }
     }
 

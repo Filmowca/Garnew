@@ -10,7 +10,9 @@ import com.garnew.app.data.local.entity.GearEntity
 import com.garnew.app.data.local.entity.HydrationLogEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
+import com.garnew.app.data.local.entity.NapLogEntity
 import com.garnew.app.data.local.entity.PainLogEntity
+import com.garnew.app.data.local.entity.StrengthSetEntity
 import com.garnew.app.data.local.entity.SupplementEntity
 import com.garnew.app.data.local.entity.SupplementIntakeEntity
 import com.garnew.app.domain.model.ActivityRecord
@@ -28,7 +30,10 @@ import com.garnew.app.domain.model.GpsPoint
 import com.garnew.app.domain.model.HydrationLog
 import com.garnew.app.domain.model.IllnessEpisode
 import com.garnew.app.domain.model.JournalEntry
+import com.garnew.app.domain.model.MuscleGroup
+import com.garnew.app.domain.model.NapLog
 import com.garnew.app.domain.model.PainLog
+import com.garnew.app.domain.model.StrengthSetLog
 import com.garnew.app.domain.model.SupplementIntake
 import com.garnew.app.domain.model.SupplementItem
 import com.garnew.app.domain.model.SupplementTimeOfDay
@@ -309,4 +314,25 @@ fun PainLogEntity.toDomain(): PainLog = PainLog(
     activityId = activityId,
     gearId = gearId,
     note = note
+)
+
+fun NapLogEntity.toDomain(): NapLog = NapLog(
+    id = id,
+    date = LocalDate.parse(dateIso),
+    timestampEpochMs = timestampEpochMs,
+    durationMin = durationMin.coerceIn(5, 240),
+    note = note
+)
+
+fun StrengthSetEntity.toDomain(): StrengthSetLog = StrengthSetLog(
+    id = id,
+    date = LocalDate.parse(dateIso),
+    timestampEpochMs = timestampEpochMs,
+    exerciseKey = exerciseKey,
+    exerciseName = exerciseName,
+    muscleGroup = runCatching { MuscleGroup.valueOf(muscleGroup) }.getOrDefault(MuscleGroup.CHEST),
+    setsCount = setsCount.coerceAtLeast(1),
+    reps = reps.coerceAtLeast(1),
+    weightKg = weightKg.coerceAtLeast(0.0),
+    rpe = rpe.coerceIn(1, 10)
 )

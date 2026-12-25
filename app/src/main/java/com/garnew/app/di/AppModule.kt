@@ -14,7 +14,9 @@ import com.garnew.app.data.local.dao.GearDao
 import com.garnew.app.data.local.dao.HydrationDao
 import com.garnew.app.data.local.dao.IllnessEpisodeDao
 import com.garnew.app.data.local.dao.JournalDao
+import com.garnew.app.data.local.dao.NapDao
 import com.garnew.app.data.local.dao.PainLogDao
+import com.garnew.app.data.local.dao.StrengthDao
 import com.garnew.app.data.local.dao.SupplementDao
 import com.garnew.app.data.remote.GarminPersonalApiService
 import com.garnew.app.data.text.AndroidGarnewTextProvider
@@ -58,7 +60,7 @@ object AppModule {
             GarnewDatabase::class.java,
             "garnew_wellness.db"
         )
-            .addMigrations(GarnewDatabase.MIGRATION_2_3)
+            .addMigrations(GarnewDatabase.MIGRATION_2_3, GarnewDatabase.MIGRATION_3_4)
             .fallbackToDestructiveMigration()
             .build()
 
@@ -97,6 +99,12 @@ object AppModule {
 
     @Provides
     fun providePainLogDao(db: GarnewDatabase): PainLogDao = db.painLogDao()
+
+    @Provides
+    fun provideNapDao(db: GarnewDatabase): NapDao = db.napDao()
+
+    @Provides
+    fun provideStrengthDao(db: GarnewDatabase): StrengthDao = db.strengthDao()
 
     @Provides
     @Singleton

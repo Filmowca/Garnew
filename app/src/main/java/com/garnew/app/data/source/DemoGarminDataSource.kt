@@ -10,7 +10,9 @@ import com.garnew.app.data.local.dao.GearDao
 import com.garnew.app.data.local.dao.HydrationDao
 import com.garnew.app.data.local.dao.IllnessEpisodeDao
 import com.garnew.app.data.local.dao.JournalDao
+import com.garnew.app.data.local.dao.NapDao
 import com.garnew.app.data.local.dao.PainLogDao
+import com.garnew.app.data.local.dao.StrengthDao
 import com.garnew.app.data.local.dao.SupplementDao
 import com.garnew.app.data.local.encodeGpsPoints
 import com.garnew.app.data.local.encodeSeries
@@ -25,7 +27,9 @@ import com.garnew.app.data.local.entity.GearEntity
 import com.garnew.app.data.local.entity.HydrationLogEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
+import com.garnew.app.data.local.entity.NapLogEntity
 import com.garnew.app.data.local.entity.PainLogEntity
+import com.garnew.app.data.local.entity.StrengthSetEntity
 import com.garnew.app.data.local.entity.SupplementEntity
 import com.garnew.app.data.local.entity.SupplementIntakeEntity
 import com.garnew.app.data.text.AndroidGarnewTextProvider
@@ -35,6 +39,7 @@ import com.garnew.app.domain.model.BodyRegion
 import com.garnew.app.domain.model.ConnectionTestResult
 import com.garnew.app.domain.model.GearCategory
 import com.garnew.app.domain.model.GpsPoint
+import com.garnew.app.domain.model.MuscleGroup
 import com.garnew.app.domain.model.SupplementTimeOfDay
 import com.garnew.app.domain.model.SyncResult
 import com.garnew.app.domain.model.TagCategory
@@ -67,6 +72,8 @@ class DemoGarminDataSource @Inject constructor(
     private val caffeineDao: CaffeineDao,
     private val supplementDao: SupplementDao,
     private val painLogDao: PainLogDao,
+    private val napDao: NapDao,
+    private val strengthDao: StrengthDao,
     private val text: AndroidGarnewTextProvider
 ) : GarminDataSource {
 
@@ -75,9 +82,14 @@ class DemoGarminDataSource @Inject constructor(
         ensureDefaultGear()
         ensureDefaultSupplements()
         if (dailyMetricDao.count() == 0) {
-            generateAndStore(days = days.coerceAtLeast(45), seed = 2026042L)
-        } else if (bodyMetricDao.getAll().isEmpty()) {
-            seedV11DemoSupplementsAndBody(days = 45, seed = 2026042L)
+            generateAndStore(days = days.coerceAtLeast(90), seed = 2026042L)
+        } else {
+            if (bodyMetricDao.getAll().isEmpty()) {
+                seedV11DemoSupplementsAndBody(days = 45, seed = 2026042L)
+            }
+            if (strengthDao.count() == 0) {
+                seedV13DemoNapsAndStrength()
+            }
         }
         val count = dailyMetricDao.count()
         return SyncResult(
@@ -99,13 +111,15 @@ class DemoGarminDataSource @Inject constructor(
         supplementDao.clearAllIntakes()
         supplementDao.clearAll()
         painLogDao.clearAll()
+        napDao.clearAll()
+        strengthDao.clearAll()
         ensureDefaultTags()
         ensureDefaultGear()
         ensureDefaultSupplements()
-        generateAndStore(days = 45, seed = seed)
+        generateAndStore(days = 90, seed = seed)
         return SyncResult(
             success = true,
-            syncedDays = 45,
+            syncedDays = 90,
             message = text.string(R.string.msg_demo_regenerated)
         )
     }
@@ -622,6 +636,53 @@ class DemoGarminDataSource @Inject constructor(
         caffeineDao.insertAll(cafList)
         supplementDao.upsertIntakes(intakeList)
         painLogDao.insertAll(painLogs)
+        seedV13DemoNapsAndStrength()
+    }
+
+    suspend fun seedV13DemoNapsAndStrength() {
+        val today = LocalDate.now()
+        val zone = ZoneId.systemDefault()
+        if (napDao.getAll().isEmpty()) {
+            val demoNaps = listOf(
+                NapLogEntity(
+                    dateIso = today.minusDays(2).toString(),
+                    timestampEpochMs = today.minusDays(2).atTime(14, 15).atZone(zone).toInstant().toEpochMilli(),
+                    durationMin = 20,
+                    note = "Power nap"
+                ),
+                NapLogEntity(
+                    dateIso = today.minusDays(6).toString(),
+                    timestampEpochMs = today.minusDays(6).atTime(15, 0).atZone(zone).toInstant().toEpochMilli(),
+                    durationMin = 35,
+                    note = "Post-run rest"
+                )
+            )
+            napDao.insertAll(demoNaps)
+        }
+        if (strengthDao.count() == 0) {
+            fun ts(daysAgo: Long, hour: Int): Long =
+                today.minusDays(daysAgo).atTime(hour, 15).atZone(zone).toInstant().toEpochMilli()
+
+            val demoSets = listOf(
+                // 1 day ago: Upper Push + Core (shows realistic Chest/Shoulders/Arms fatigue!)
+                StrengthSetEntity(dateIso = today.minusDays(1).toString(), timestampEpochMs = ts(1, 18), exerciseKey = "bench_press", exerciseName = "Bench Press", muscleGroup = MuscleGroup.CHEST.name, setsCount = 4, reps = 8, weightKg = 72.5, rpe = 8),
+                StrengthSetEntity(dateIso = today.minusDays(1).toString(), timestampEpochMs = ts(1, 18), exerciseKey = "overhead_press", exerciseName = "Overhead Press", muscleGroup = MuscleGroup.SHOULDERS.name, setsCount = 3, reps = 10, weightKg = 42.5, rpe = 8),
+                StrengthSetEntity(dateIso = today.minusDays(1).toString(), timestampEpochMs = ts(1, 18), exerciseKey = "push_ups", exerciseName = "Push-ups", muscleGroup = MuscleGroup.ARMS.name, setsCount = 3, reps = 15, weightKg = 25.0, rpe = 7),
+                // 2 days ago: Legs (Quads / Hamstrings partially recovered)
+                StrengthSetEntity(dateIso = today.minusDays(2).toString(), timestampEpochMs = ts(2, 17), exerciseKey = "squat", exerciseName = "Back Squat", muscleGroup = MuscleGroup.QUADS.name, setsCount = 4, reps = 6, weightKg = 92.5, rpe = 8),
+                StrengthSetEntity(dateIso = today.minusDays(2).toString(), timestampEpochMs = ts(2, 17), exerciseKey = "deadlift", exerciseName = "Romanian Deadlift", muscleGroup = MuscleGroup.HAMSTRINGS_GLUTES.name, setsCount = 3, reps = 8, weightKg = 95.0, rpe = 8),
+                StrengthSetEntity(dateIso = today.minusDays(2).toString(), timestampEpochMs = ts(2, 17), exerciseKey = "calf_raise", exerciseName = "Calf Raise", muscleGroup = MuscleGroup.CALVES.name, setsCount = 3, reps = 15, weightKg = 45.0, rpe = 7),
+                // 4 days ago: Back & Core (mostly fresh now)
+                StrengthSetEntity(dateIso = today.minusDays(4).toString(), timestampEpochMs = ts(4, 18), exerciseKey = "barbell_row", exerciseName = "Barbell Row", muscleGroup = MuscleGroup.BACK.name, setsCount = 4, reps = 8, weightKg = 67.5, rpe = 7),
+                StrengthSetEntity(dateIso = today.minusDays(4).toString(), timestampEpochMs = ts(4, 18), exerciseKey = "pull_ups", exerciseName = "Pull-ups", muscleGroup = MuscleGroup.BACK.name, setsCount = 3, reps = 8, weightKg = 76.0, rpe = 8),
+                StrengthSetEntity(dateIso = today.minusDays(4).toString(), timestampEpochMs = ts(4, 18), exerciseKey = "plank", exerciseName = "Weighted Plank", muscleGroup = MuscleGroup.CORE.name, setsCount = 3, reps = 12, weightKg = 15.0, rpe = 7),
+                // 9 days ago: Previous week baseline for tonnage progression
+                StrengthSetEntity(dateIso = today.minusDays(9).toString(), timestampEpochMs = ts(9, 18), exerciseKey = "bench_press", exerciseName = "Bench Press", muscleGroup = MuscleGroup.CHEST.name, setsCount = 4, reps = 8, weightKg = 70.0, rpe = 8),
+                StrengthSetEntity(dateIso = today.minusDays(10).toString(), timestampEpochMs = ts(10, 17), exerciseKey = "squat", exerciseName = "Back Squat", muscleGroup = MuscleGroup.QUADS.name, setsCount = 4, reps = 6, weightKg = 90.0, rpe = 8),
+                StrengthSetEntity(dateIso = today.minusDays(11).toString(), timestampEpochMs = ts(11, 18), exerciseKey = "barbell_row", exerciseName = "Barbell Row", muscleGroup = MuscleGroup.BACK.name, setsCount = 4, reps = 8, weightKg = 65.0, rpe = 7)
+            )
+            strengthDao.insertAll(demoSets)
+        }
     }
 
     private fun buildRichActivity(

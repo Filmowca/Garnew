@@ -8,6 +8,8 @@ import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.HealthRadarResult
 import com.garnew.app.domain.model.HeatmapDay
 import com.garnew.app.domain.model.HrZoneConfig
+import com.garnew.app.domain.model.LoadFocusHint
+import com.garnew.app.domain.model.LoadFocusResult
 import com.garnew.app.domain.model.PainLog
 import com.garnew.app.domain.model.PersonalRecord
 import com.garnew.app.domain.model.RacePredictions
@@ -190,6 +192,8 @@ class TrainingLoadEngine @Inject constructor(
             HeatmapDay(date = d, load = dayLoad, intensityLevel = intensity)
         }
 
+        val loadFocus = computeLoadFocus(activities, rhr, maxHr, today)
+
         return TrainingLoadResult(
             acuteLoad7d = (acuteAvg * 10.0).roundToInt() / 10.0,
             chronicLoad28d = (chronicAvg * 10.0).roundToInt() / 10.0,
@@ -202,7 +206,81 @@ class TrainingLoadEngine @Inject constructor(
             personalRecords = prs,
             whatToday = whatToday,
             hiddenFatigueDetected = hiddenFatigue,
-            heatmapDays = heatmap
+            heatmapDays = heatmap,
+            loadFocus = loadFocus
+        )
+    }
+
+    /**
+     * Garmin-style 4-week Load Focus: splits 28-day workout load into
+     * Low Aerobic (Z1–Z2), High Aerobic (Z3–Z4), and Anaerobic (Z5) with optimal target bands.
+     */
+    internal fun computeLoadFocus(
+        activities: List<ActivityRecord>,
+        restingHr: Int,
+        maxHr: Int,
+        today: LocalDate
+    ): LoadFocusResult {
+        val recent28 = activities.filter { !it.date.isBefore(today.minusDays(27)) && !it.date.isAfter(today) }
+        var lowAero = 0.0
+        var highAero = 0.0
+        var anaerobic = 0.0
+
+        val hrSpan = (maxHr - restingHr).coerceAtLeast(60).toDouble()
+        for (act in recent28) {
+            val trimp = calculateTrimp(act, restingHr, maxHr)
+            val hrr = ((act.avgHr - restingHr) / hrSpan).coerceIn(0.1, 1.0)
+            val anaWeight = when {
+                act.anaerobicEffect >= 2.2 -> 0.30
+                act.anaerobicEffect >= 1.2 -> 0.16
+                hrr >= 0.86 -> 0.25
+                else -> 0.05
+            }
+            val remaining = (1.0 - anaWeight).coerceAtLeast(0.5)
+            val lowWeight = when {
+                hrr <= 0.66 -> remaining * 0.85
+                hrr <= 0.78 -> remaining * 0.42
+                else -> remaining * 0.18
+            }
+            val highWeight = (remaining - lowWeight).coerceAtLeast(0.0)
+
+            lowAero += trimp * lowWeight
+            highAero += trimp * highWeight
+            anaerobic += trimp * anaWeight
+        }
+
+        val total = (lowAero + highAero + anaerobic).coerceAtLeast(350.0)
+        // Optimal 80/20 polarized-friendly target windows scaled to user's total load
+        val lowMin = (total * 0.38).roundToInt()
+        val lowMax = (total * 0.62).roundToInt()
+        val highMin = (total * 0.25).roundToInt()
+        val highMax = (total * 0.48).roundToInt()
+        val anaMin = (total * 0.08).roundToInt()
+        val anaMax = (total * 0.24).roundToInt()
+
+        val lowInt = lowAero.roundToInt()
+        val highInt = highAero.roundToInt()
+        val anaInt = anaerobic.roundToInt()
+
+        val hint = when {
+            lowInt > lowMax && highInt > highMax -> LoadFocusHint.OVERLOADED
+            lowInt < lowMin -> LoadFocusHint.NEED_LOW_AEROBIC
+            anaInt < anaMin -> LoadFocusHint.NEED_ANAEROBIC
+            highInt < highMin -> LoadFocusHint.NEED_HIGH_AEROBIC
+            else -> LoadFocusHint.BALANCED
+        }
+
+        return LoadFocusResult(
+            lowAerobicLoad28d = lowInt,
+            lowAerobicOptimalMin = lowMin,
+            lowAerobicOptimalMax = lowMax,
+            highAerobicLoad28d = highInt,
+            highAerobicOptimalMin = highMin,
+            highAerobicOptimalMax = highMax,
+            anaerobicLoad28d = anaInt,
+            anaerobicOptimalMin = anaMin,
+            anaerobicOptimalMax = anaMax,
+            hint = hint
         )
     }
 

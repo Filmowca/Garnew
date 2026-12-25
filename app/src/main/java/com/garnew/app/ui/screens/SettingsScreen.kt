@@ -896,6 +896,7 @@ fun TagsSettingsScreen(
 fun NotificationsSettingsScreen(
     state: GarnewUiState,
     onUpdateNotificationSettings: (Boolean, Int, Int, Boolean) -> Unit,
+    onSetMorningReportEnabled: (Boolean) -> Unit = {},
     onSendTestNotification: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -995,6 +996,30 @@ fun NotificationsSettingsScreen(
                             radarAlertsEnabled = it
                             onUpdateNotificationSettings(morningEnabled, morningHour, morningMinute, it)
                         }
+                    )
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.morning_report_setting_title), style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = stringResource(R.string.morning_report_setting_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = prefs.morningReportEnabled,
+                        onCheckedChange = onSetMorningReportEnabled
                     )
                 }
 

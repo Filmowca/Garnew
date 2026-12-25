@@ -32,6 +32,7 @@ import com.garnew.app.domain.engine.HydrationAndCaffeineEngine
 import com.garnew.app.domain.engine.InsightsTranslatorEngine
 import com.garnew.app.domain.engine.ReadinessEngine
 import com.garnew.app.domain.engine.StreakAndBadgeEngine
+import com.garnew.app.domain.engine.StrengthAndMuscleEngine
 import com.garnew.app.domain.engine.TrainingLoadEngine
 import com.garnew.app.domain.engine.WeightTrendEngine
 import com.garnew.app.domain.engine.WrappedSummaryEngine
@@ -65,10 +66,14 @@ import com.garnew.app.domain.model.HydrationCaffeineResult
 import com.garnew.app.domain.model.HydrationLog
 import com.garnew.app.domain.model.IllnessEpisode
 import com.garnew.app.domain.model.JournalEntry
+import com.garnew.app.domain.model.MuscleGroup
+import com.garnew.app.domain.model.NapLog
 import com.garnew.app.domain.model.PainLog
 import com.garnew.app.domain.model.ReadinessResult
 import com.garnew.app.domain.model.RecurringPainWarning
 import com.garnew.app.domain.model.StreakSummary
+import com.garnew.app.domain.model.StrengthSetLog
+import com.garnew.app.domain.model.StrengthSummaryResult
 import com.garnew.app.domain.model.SupplementIntake
 import com.garnew.app.domain.model.SupplementItem
 import com.garnew.app.domain.model.SupplementTimeOfDay
@@ -143,6 +148,10 @@ data class GarnewUiState(
     val todayTakenSupplementIds: Set<String> = emptySet(),
     val painLogs: List<PainLog> = emptyList(),
     val recurringPainWarnings: List<RecurringPainWarning> = emptyList(),
+    val napLogs: List<NapLog> = emptyList(),
+    val hydrationLogs: List<HydrationLog> = emptyList(),
+    val strengthSummary: StrengthSummaryResult? = null,
+    val showMorningReport: Boolean = false,
     val wrappedWeekly: WrappedSummaryResult? = null,
     val wrappedMonthly: WrappedSummaryResult? = null,
     val healthConnectAvailability: HealthConnectAvailability = HealthConnectAvailability.UNAVAILABLE,
@@ -166,6 +175,7 @@ class GarnewViewModel @Inject constructor(
     private val trainingLoadEngine: TrainingLoadEngine,
     private val formComparatorEngine: FormComparatorEngine,
     private val streakAndBadgeEngine: StreakAndBadgeEngine,
+    private val strengthAndMuscleEngine: StrengthAndMuscleEngine,
     private val hrZoneCalculator: HeartRateZoneCalculator,
     private val weightTrendEngine: WeightTrendEngine,
     private val hydrationAndCaffeineEngine: HydrationAndCaffeineEngine,
@@ -190,6 +200,8 @@ class GarnewViewModel @Inject constructor(
     private val trendPeriodDaysFlow = MutableStateFlow(7)
     private val updaterStateFlow = MutableStateFlow(UpdaterUiState())
     private val supportPromptDismissedThisSession = MutableStateFlow(false)
+    private val morningReportForceOpenFlow = MutableStateFlow(false)
+    private val morningReportDismissedThisSession = MutableStateFlow(false)
     private val localeRefreshCounter = MutableStateFlow(0)
     private val healthConnectConnectedFlow = MutableStateFlow(false)
 
@@ -223,7 +235,9 @@ class GarnewViewModel @Inject constructor(
         val cycleLogs: List<CycleLog>,
         val supplements: List<SupplementItem>,
         val supplementIntakes: List<SupplementIntake>,
-        val painLogs: List<PainLog>
+        val painLogs: List<PainLog>,
+        val napLogs: List<NapLog>,
+        val strengthSets: List<StrengthSetLog>
     )
 
     private val wellnessPart1Flow = combine(
@@ -244,8 +258,15 @@ class GarnewViewModel @Inject constructor(
         arrayOf(cycle, supps, intakes, pain)
     }
 
+    private val wellnessPart3Flow = combine(
+        repository.napLogsFlow,
+        repository.strengthSetsFlow
+    ) { naps, strength ->
+        naps to strength
+    }
+
     @Suppress("UNCHECKED_CAST")
-    private val wellnessBundleFlow = combine(wellnessPart1Flow, wellnessPart2Flow) { p1, p2 ->
+    private val wellnessBundleFlow = combine(wellnessPart1Flow, wellnessPart2Flow, wellnessPart3Flow) { p1, p2, p3 ->
         WellnessSuiteBundle(
             gear = p1[0] as List<GearItem>,
             bodyMetrics = p1[1] as List<BodyMetric>,
@@ -254,7 +275,9 @@ class GarnewViewModel @Inject constructor(
             cycleLogs = p2[0] as List<CycleLog>,
             supplements = p2[1] as List<SupplementItem>,
             supplementIntakes = p2[2] as List<SupplementIntake>,
-            painLogs = p2[3] as List<PainLog>
+            painLogs = p2[3] as List<PainLog>,
+            napLogs = p3.first,
+            strengthSets = p3.second
         )
     }
 
@@ -272,7 +295,9 @@ class GarnewViewModel @Inject constructor(
         val updater: UpdaterUiState,
         val dismissedSupportSession: Boolean,
         val localeTick: Int,
-        val apiDiagnostics: GarminApiDiagnostics?
+        val apiDiagnostics: GarminApiDiagnostics?,
+        val morningForceOpen: Boolean,
+        val morningDismissedSession: Boolean
     )
 
     private val coreDataFlow = combine(
@@ -285,14 +310,33 @@ class GarnewViewModel @Inject constructor(
         CoreDataBundle(metrics, activities, journals, tags, episodes)
     }
 
+    private val morningControlFlow = combine(
+        localeRefreshCounter,
+        repository.apiDiagnosticsFlow,
+        morningReportForceOpenFlow,
+        morningReportDismissedThisSession
+    ) { tick, diag, forceOpen, dismissed ->
+        arrayOf(tick, diag, forceOpen, dismissed)
+    }
+
+    @Suppress("UNCHECKED_CAST")
     private val controlFlow = combine(
         isSyncingFlow,
         trendPeriodDaysFlow,
         updaterStateFlow,
         supportPromptDismissedThisSession,
-        combine(localeRefreshCounter, repository.apiDiagnosticsFlow) { tick, diag -> tick to diag }
-    ) { syncing, periodDays, updaterState, dismissedSession, tickAndDiag ->
-        ControlBundle(syncing, periodDays, updaterState, dismissedSession, tickAndDiag.first, tickAndDiag.second)
+        morningControlFlow
+    ) { syncing, periodDays, updaterState, dismissedSession, extra ->
+        ControlBundle(
+            syncing = syncing,
+            periodDays = periodDays,
+            updater = updaterState,
+            dismissedSupportSession = dismissedSession,
+            localeTick = extra[0] as Int,
+            apiDiagnostics = extra[1] as GarminApiDiagnostics?,
+            morningForceOpen = extra[2] as Boolean,
+            morningDismissedSession = extra[3] as Boolean
+        )
     }
 
     val uiState: StateFlow<GarnewUiState> = combine(
@@ -440,7 +484,7 @@ class GarnewViewModel @Inject constructor(
             )
         } else null
 
-        val periodSlice = sortedMetrics.takeLast(ctrl.periodDays)
+        val periodSlice = aggregateTrendMetrics(sortedMetrics.takeLast(ctrl.periodDays), ctrl.periodDays)
         val trendInsights = if (baseline != null && readiness != null) {
             insightsTranslatorEngine.buildTrendInsights(
                 periodMetrics = periodSlice,
@@ -507,8 +551,21 @@ class GarnewViewModel @Inject constructor(
             readiness = readiness,
             profile = prefs.profile,
             isRecoveryModeActive = prefs.isRecoveryModeActive,
+            napLogs = suite.napLogs,
+            bedtimeCaffeineMg = hydroCaf.caffeineAtBedtimeMg,
             today = today
         )
+        val strengthSummary = strengthAndMuscleEngine.analyze(
+            logs = suite.strengthSets,
+            today = today
+        )
+        val nowHour = java.time.LocalTime.now().hour
+        val autoMorningEligible = prefs.onboardingCompleted &&
+            prefs.morningReportEnabled &&
+            !ctrl.morningDismissedSession &&
+            prefs.lastMorningReportDateIso != today.toString() &&
+            nowHour in 5..13
+        val showMorningReport = ctrl.morningForceOpen || autoMorningEligible
 
         GarnewUiState(
             isLoading = false,
@@ -544,6 +601,10 @@ class GarnewViewModel @Inject constructor(
             todayTakenSupplementIds = todayTakenSuppIds,
             painLogs = suite.painLogs,
             recurringPainWarnings = recurringPain,
+            napLogs = suite.napLogs,
+            hydrationLogs = suite.hydrationLogs,
+            strengthSummary = strengthSummary,
+            showMorningReport = showMorningReport,
             wrappedWeekly = wrappedWeekly,
             wrappedMonthly = wrappedMonthly,
             healthConnectAvailability = hcAvail,
@@ -1249,6 +1310,85 @@ class GarnewViewModel @Inject constructor(
         )
         pdfReportGenerator.sharePdf(input).onFailure {
             viewModelScope.launch { _messages.emit(text.string(R.string.pdf_error_msg)) }
+        }
+    }
+
+    // --- v1.3.0: Naps, Strength Builder, Morning Report & 90D/1Y Downsampling ---
+    private fun aggregateTrendMetrics(slice: List<DailyMetric>, periodDays: Int): List<DailyMetric> {
+        if (periodDays <= 30 || slice.size <= 30) return slice
+        val bucketSize = if (periodDays >= 365) 14 else 7
+        return slice.chunked(bucketSize).map { chunk ->
+            val anchor = chunk.last()
+            anchor.copy(
+                steps = chunk.map { it.steps }.average().toInt(),
+                rhr = chunk.map { it.rhr }.average().toInt(),
+                hrv = chunk.map { it.hrv }.average(),
+                sleepDurationMin = chunk.map { it.sleepDurationMin }.average().toInt(),
+                deepSleepMin = chunk.map { it.deepSleepMin }.average().toInt(),
+                remSleepMin = chunk.map { it.remSleepMin }.average().toInt(),
+                lightSleepMin = chunk.map { it.lightSleepMin }.average().toInt(),
+                awakeMin = chunk.map { it.awakeMin }.average().toInt(),
+                bodyBatteryMorning = chunk.map { it.bodyBatteryMorning }.average().toInt(),
+                bodyBatteryMin = chunk.map { it.bodyBatteryMin }.average().toInt(),
+                bodyBatteryMax = chunk.map { it.bodyBatteryMax }.average().toInt(),
+                avgStress = chunk.map { it.avgStress }.average().toInt(),
+                nightStress = chunk.map { it.nightStress }.average().toInt()
+            )
+        }
+    }
+
+    fun logNap(durationMin: Int) {
+        viewModelScope.launch {
+            repository.logNap(durationMin)
+            _messages.emit(text.string(R.string.nap_logged_msg, durationMin))
+            GarnewGlanceWidget.refreshAll(appContext)
+        }
+    }
+
+    fun logStrengthSet(
+        exerciseKey: String,
+        exerciseName: String,
+        muscleGroup: MuscleGroup,
+        setsCount: Int,
+        reps: Int,
+        weightKg: Double,
+        rpe: Int = 7
+    ) {
+        viewModelScope.launch {
+            repository.logStrengthSet(
+                exerciseKey = exerciseKey,
+                exerciseName = exerciseName,
+                muscleGroup = muscleGroup,
+                setsCount = setsCount,
+                reps = reps,
+                weightKg = weightKg,
+                rpe = rpe
+            )
+            _messages.emit(text.string(R.string.strength_logged_msg, exerciseName))
+        }
+    }
+
+    fun deleteStrengthSet(id: Long) {
+        viewModelScope.launch {
+            repository.deleteStrengthSet(id)
+        }
+    }
+
+    fun setMorningReportEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setMorningReportEnabled(enabled)
+        }
+    }
+
+    fun openMorningReportNow() {
+        morningReportForceOpenFlow.value = true
+    }
+
+    fun dismissMorningReport() {
+        morningReportForceOpenFlow.value = false
+        morningReportDismissedThisSession.value = true
+        viewModelScope.launch {
+            repository.markMorningReportSeen(LocalDate.now())
         }
     }
 }

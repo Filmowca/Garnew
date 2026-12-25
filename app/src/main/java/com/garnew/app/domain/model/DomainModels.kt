@@ -247,7 +247,8 @@ data class TrainingLoadResult(
     val personalRecords: List<PersonalRecord>,
     val whatToday: WhatTodaySuggestion,
     val hiddenFatigueDetected: Boolean,
-    val heatmapDays: List<HeatmapDay>
+    val heatmapDays: List<HeatmapDay>,
+    val loadFocus: LoadFocusResult? = null
 )
 
 data class FormComparisonResult(
@@ -740,5 +741,128 @@ data class DailyPulseResult(
     val sleepQuality: SleepQualityResult,
     val bodyBattery: BodyBatterySummary,
     val heartAns: HeartAndAnsSummary,
-    val strain: DailyStrainSummary
+    val strain: DailyStrainSummary,
+    val hrvStatus: HrvStatusResult? = null,
+    val bodyBatteryFactors: List<BodyBatteryFactor> = emptyList(),
+    val sleepCoach: SleepCoachResult? = null
+)
+
+// =============================================================================
+// v1.3.0: Group A (HRV Status, Load Focus, BB Factors, Sleep Coach/Naps,
+//         Morning Report) & Bevel Strength Builder Lite (Strength + Muscles)
+// =============================================================================
+
+enum class HrvStatusCategory {
+    BALANCED,
+    UNBALANCED,
+    LOW,
+    POOR
+}
+
+data class HrvStatusResult(
+    val rolling7dAvgMs: Double,
+    val baselineLowMs: Double,
+    val baselineHighMs: Double,
+    val status: HrvStatusCategory,
+    val rollingSeries14d: List<Double>,
+    val dateLabels14d: List<String>
+)
+
+data class BodyBatteryFactor(
+    val key: String, // SLEEP, NAP, WORKOUT, STRESS, CAFFEINE
+    val delta: Int, // positive = charge, negative = drain
+    val detailText: String = ""
+)
+
+data class NapLog(
+    val id: Long = 0L,
+    val date: LocalDate,
+    val timestampEpochMs: Long,
+    val durationMin: Int,
+    val note: String = ""
+)
+
+data class SleepCoachResult(
+    val baseGoalMin: Int,
+    val strainBonusMin: Int,
+    val debtPaybackMin: Int,
+    val napCreditMin: Int,
+    val tonightNeedMin: Int,
+    val todayNapTotalMin: Int,
+    val recommendedBedtime: LocalTime
+)
+
+enum class LoadFocusHint {
+    BALANCED,
+    NEED_LOW_AEROBIC,
+    NEED_HIGH_AEROBIC,
+    NEED_ANAEROBIC,
+    OVERLOADED
+}
+
+data class LoadFocusResult(
+    val lowAerobicLoad28d: Int,
+    val lowAerobicOptimalMin: Int,
+    val lowAerobicOptimalMax: Int,
+    val highAerobicLoad28d: Int,
+    val highAerobicOptimalMin: Int,
+    val highAerobicOptimalMax: Int,
+    val anaerobicLoad28d: Int,
+    val anaerobicOptimalMin: Int,
+    val anaerobicOptimalMax: Int,
+    val hint: LoadFocusHint
+)
+
+enum class MuscleGroup {
+    CHEST,
+    BACK,
+    SHOULDERS,
+    QUADS,
+    HAMSTRINGS_GLUTES,
+    ARMS,
+    CORE,
+    CALVES
+}
+
+data class StrengthSetLog(
+    val id: Long = 0L,
+    val date: LocalDate,
+    val timestampEpochMs: Long,
+    val exerciseKey: String,
+    val exerciseName: String,
+    val muscleGroup: MuscleGroup,
+    val setsCount: Int,
+    val reps: Int,
+    val weightKg: Double,
+    val rpe: Int = 7
+) {
+    val volumeKg: Double get() = setsCount * reps * weightKg
+    val estimated1RmKg: Double get() = if (weightKg <= 0.0) 0.0 else weightKg * (1.0 + reps / 30.0)
+}
+
+data class MuscleRecoveryStatus(
+    val muscleGroup: MuscleGroup,
+    val freshnessPct: Int, // 0..100 (100 = fully recovered)
+    val volume7dKg: Double,
+    val hoursSinceLastTrained: Int?
+)
+
+data class ExerciseProgressSummary(
+    val exerciseKey: String,
+    val exerciseName: String,
+    val muscleGroup: MuscleGroup,
+    val bestEstimated1RmKg: Double,
+    val latestWeightKg: Double,
+    val latestReps: Int,
+    val totalSets7d: Int
+)
+
+data class StrengthSummaryResult(
+    val totalVolume7dKg: Double,
+    val totalVolumePrev7dKg: Double,
+    val volumeDeltaPct: Int,
+    val sessions7d: Int,
+    val muscleRecoveries: List<MuscleRecoveryStatus>,
+    val topExercises: List<ExerciseProgressSummary>,
+    val recentLogs: List<StrengthSetLog>
 )

@@ -2,6 +2,18 @@
 
 All notable changes to **Garnew** are documented in this file.
 
+## [1.3.0] - 2026-12-25
+
+### Added
+- **HRV Status (7-Day Rolling vs 21–30d Personal Baseline):** Dedicated Garmin-style `HrvStatusBandChart` in *Health* showing your 7-day rolling HRV curve over your green personal balanced band (`Balanced / Unbalanced / Low / Poor`).
+- **Load Focus (28-Day Aerobic & Anaerobic Balance):** Garmin-style 3-bar chart in *Sport* tracking 4-week Low Aerobic (Z1–Z2), High Aerobic (Z3–Z4), and Anaerobic (Z5) load against optimal target ranges with actionable guidance.
+- **Body Battery Factors Breakdown:** Detailed charge/drain factor list inside the Body Battery sheet (*Overnight Sleep, Nap Recharge, Workout Strain, Daytime Stress, Late Caffeine*).
+- **Sleep Coach & 1-Tap Nap Logger:** Dynamic tonight sleep need combining base goal, daily strain, sleep debt payback, and logged naps (`+15 / +20 / +45 / +90 min`), immediately updating Sleep Coach and Body Battery.
+- **In-App Morning Report:** Optional 3-second daily briefing modal shown once per morning (toggleable in *Settings → Notifications* and replayable anytime from *Today*).
+- **90D & 1Y Health Trends + Monthly Calendar History:** Expanded *Health* Trends to `7D | 30D | 90D | 1Y` (with automatic weekly/biweekly aggregation) and added a Monthly Calendar sheet to inspect any historical day's complete wellness & workout snapshot.
+- **Strength Builder Lite & 8-Muscle Recovery Map (`Bevel`-inspired):** Full local strength logger (`StrengthBuilderScreen` + `StrengthAndMuscleEngine`) tracking weekly tonnage, estimated 1RM (Epley) PRs, and exponential recovery freshness (0–100%) across 8 muscle groups.
+- **Room v4 (`MIGRATION_3_4`) & Backup `schemaVersion = 3`:** Preserves all existing data cleanly while adding `nap_logs` and `strength_sets` (backward compatible with v1/v2 JSON backups).
+
 ## [1.2.1] - 2026-12-25
 
 ### Fixed

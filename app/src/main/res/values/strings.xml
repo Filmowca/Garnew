@@ -414,6 +414,7 @@
     <string name="tags_manage_sub">Hide tags you don\'t use or add your own custom habits.</string>
     <string name="tags_hidden_suffix"> • hidden</string>
     <string name="cd_delete_tag">Delete tag</string>
+    <string name="cd_delete">Delete</string>
 
     <!-- Backup & In-App Updater -->
     <string name="backup_title">JSON Backup (SAF)</string>
@@ -940,4 +941,83 @@
     <string name="api_debug_steps_label">Request log</string>
     <string name="api_debug_copy_btn">Copy report</string>
     <string name="api_debug_copied">Diagnostic report copied (token masked).</string>
+
+    <!-- v1.3.0: Group A (HRV Status, Load Focus, BB Factors, Sleep Coach/Naps, Morning Report, 90D/1Y & Calendar) -->
+    <string name="hrv_status_title">HRV Status (7d vs norm)</string>
+    <string name="hrv_status_balanced">Balanced</string>
+    <string name="hrv_status_unbalanced">Unbalanced</string>
+    <string name="hrv_status_low">Low</string>
+    <string name="hrv_status_poor">Poor</string>
+    <string name="hrv_status_band_format">7d avg %1$.0f ms · Baseline %2$.0f–%3$.0f ms</string>
+
+    <string name="load_focus_title">Load Focus (28d)</string>
+    <string name="load_focus_low_aerobic">Low aerobic (Z1–Z2)</string>
+    <string name="load_focus_high_aerobic">High aerobic (Z3–Z4)</string>
+    <string name="load_focus_anaerobic">Anaerobic (Z5)</string>
+    <string name="load_focus_opt_format">Opt: %1$d–%2$d</string>
+    <string name="load_focus_hint_balanced">Well-balanced aerobic &amp; anaerobic load</string>
+    <string name="load_focus_hint_need_low">Short on easy Zone 2 base volume</string>
+    <string name="load_focus_hint_need_high">Room for tempo / threshold aerobic work</string>
+    <string name="load_focus_hint_need_anaerobic">Short on high-intensity anaerobic intervals</string>
+    <string name="load_focus_hint_overloaded">High overall load — prioritize recovery</string>
+
+    <string name="bb_factors_title">Today’s energy factors</string>
+    <string name="bb_factor_sleep">Overnight sleep</string>
+    <string name="bb_factor_nap">Nap recharge</string>
+    <string name="bb_factor_workout">Workout strain</string>
+    <string name="bb_factor_stress">Daytime stress</string>
+    <string name="bb_factor_caffeine">Late caffeine</string>
+
+    <string name="sleep_coach_title">Sleep Coach (tonight)</string>
+    <string name="sleep_coach_need_format">Tonight’s need: %1$s · Bed %2$s</string>
+    <string name="sleep_coach_breakdown_format">Base %1$s · Strain +%2$dm · Debt +%3$dm · Nap −%4$dm</string>
+    <string name="nap_log_title">Log a nap</string>
+    <string name="nap_logged_msg">Nap logged (%1$d min) — Sleep Coach &amp; Body Battery updated.</string>
+
+    <string name="morning_report_title">Morning Report</string>
+    <string name="morning_report_pill">Morning brief</string>
+    <string name="morning_report_cta">Start my day</string>
+    <string name="morning_report_setting_title">In-app Morning Report</string>
+    <string name="morning_report_setting_sub">Show a 3-second briefing once per morning on first launch.</string>
+
+    <string name="period_90d_short">90D</string>
+    <string name="period_1y_short">1Y</string>
+    <string name="calendar_history_btn">Calendar</string>
+    <string name="calendar_history_title">Monthly history</string>
+    <string name="calendar_no_data">No metrics recorded for this date.</string>
+
+    <!-- v1.3.0: Bevel Strength Builder Lite & Muscle Recovery Map -->
+    <string name="strength_title">Strength &amp; Muscles</string>
+    <string name="strength_log_btn">Log strength</string>
+    <string name="strength_volume_7d_format">%1$,.0f kg (7d)</string>
+    <string name="strength_sessions_7d_format">%1$d sessions · 7d</string>
+    <string name="strength_muscle_recovery_title">Muscle recovery map</string>
+    <string name="strength_prs_title">Estimated 1RM &amp; progress</string>
+    <string name="strength_recent_title">Recent sets</string>
+    <string name="strength_add_set_title">Log exercise</string>
+    <string name="strength_exercise_label">Exercise</string>
+    <string name="strength_sets_label">Sets</string>
+    <string name="strength_reps_label">Reps</string>
+    <string name="strength_weight_label">Weight (kg)</string>
+    <string name="strength_est_1rm_format">Est. 1RM: %1$.1f kg</string>
+    <string name="strength_logged_msg">Logged strength set: %1$s.</string>
+    <string name="strength_empty_hint">Tap + to log your first strength sets and track muscle freshness &amp; 1RM.</string>
+    <string name="muscle_chest">Chest</string>
+    <string name="muscle_back">Back</string>
+    <string name="muscle_shoulders">Shoulders</string>
+    <string name="muscle_quads">Quads</string>
+    <string name="muscle_hamstrings">Glutes / Hams</string>
+    <string name="muscle_arms">Arms</string>
+    <string name="muscle_core">Core</string>
+    <string name="muscle_calves">Calves</string>
+    <string name="ex_bench_press">Bench Press</string>
+    <string name="ex_squat">Back Squat</string>
+    <string name="ex_deadlift">Deadlift</string>
+    <string name="ex_pull_ups">Pull-ups</string>
+    <string name="ex_barbell_row">Barbell Row</string>
+    <string name="ex_overhead_press">Overhead Press</string>
+    <string name="ex_push_ups">Push-ups</string>
+    <string name="ex_lunges">Lunges</string>
+    <string name="ex_plank">Weighted Plank</string>
+    <string name="ex_calf_raise">Calf Raise</string>
 </resources>

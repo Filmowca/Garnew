@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
@@ -82,6 +83,7 @@ import com.garnew.app.domain.model.Chronotype
 import com.garnew.app.domain.model.CyclePhase
 import com.garnew.app.domain.model.FitnessPillar
 import com.garnew.app.domain.model.HealthRadarLevel
+import com.garnew.app.domain.model.HrvStatusCategory
 import com.garnew.app.domain.model.RadarParameterCheck
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.text.CanonicalTags
@@ -97,6 +99,7 @@ import com.garnew.app.ui.components.GarnewCardHeader
 import com.garnew.app.ui.components.GarnewDetailBottomSheet
 import com.garnew.app.ui.components.GarnewSectionHeader
 import com.garnew.app.ui.components.GarnewTokens
+import com.garnew.app.ui.components.HrvStatusBandChart
 import com.garnew.app.ui.components.InteractiveSleepStagesChart
 import com.garnew.app.ui.components.InteractiveStressBatteryAreaChart
 import com.garnew.app.ui.components.InteractiveTrendLineChart
@@ -173,6 +176,7 @@ fun HealthScreen(
     var showPainSheet by remember { mutableStateOf(false) }
     var showPdfSheet by remember { mutableStateOf(false) }
     var showCircadianSheet by remember { mutableStateOf(false) }
+    var showCalendarSheet by remember { mutableStateOf(false) }
 
     var pdfPeriodDays by remember { mutableIntStateOf(30) }
     var pdfExcludeWeight by remember { mutableStateOf(false) }
@@ -199,12 +203,13 @@ fun HealthScreen(
 
     // Exact section start indices for smooth 1-tap jump chips
     val hasRadar = radar != null
+    val hasHrvStatus = state.dailyPulse?.hrvStatus != null
     val hasEpisodes = state.illnessEpisodes.isNotEmpty()
     val hasAge = fitnessAge != null
     val hasCircadian = state.circadian != null
     val hasCycle = state.preferences.cycleTrackingEnabled
     val radarSectionIdx = 1
-    val ageSectionIdx = radarSectionIdx + (if (hasRadar) 3 else 0) + (if (hasEpisodes) 1 else 0)
+    val ageSectionIdx = radarSectionIdx + (if (hasRadar) 3 else 0) + (if (hasHrvStatus) 1 else 0) + (if (hasEpisodes) 1 else 0)
     val bodySectionIdx = ageSectionIdx + (if (hasAge) 3 else 0)
     val trendsSectionIdx = bodySectionIdx + 2 + (if (hasCircadian) 1 else 0) + (if (hasCycle) 1 else 0)
 
@@ -232,10 +237,11 @@ fun HealthScreen(
                     FilledTonalButton(
                         onClick = onOpenWrapped,
                         shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = stringResource(R.string.wrapped_short_title),
                             maxLines = 1,
@@ -243,16 +249,30 @@ fun HealthScreen(
                         )
                     }
                     FilledTonalButton(
-                        onClick = { showPdfSheet = true },
+                        onClick = { showCalendarSheet = true },
                         shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = stringResource(R.string.pdf_export_btn),
+                            text = stringResource(R.string.calendar_history_btn),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = { showPdfSheet = true },
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(0.85f)
+                    ) {
+                        Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "PDF",
+                            maxLines = 1
                         )
                     }
                 }
@@ -367,6 +387,51 @@ fun HealthScreen(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                             )
                         }
+                    }
+                }
+            }
+
+            // Garmin-style 7-day rolling HRV Status vs 21–30d balanced norm band
+            state.dailyPulse?.hrvStatus?.let { hrvStat ->
+                item(key = "health_hrv_status") {
+                    val statLabelRes = when (hrvStat.status) {
+                        HrvStatusCategory.BALANCED -> R.string.hrv_status_balanced
+                        HrvStatusCategory.UNBALANCED -> R.string.hrv_status_unbalanced
+                        HrvStatusCategory.LOW -> R.string.hrv_status_low
+                        HrvStatusCategory.POOR -> R.string.hrv_status_poor
+                    }
+                    val statBg = when (hrvStat.status) {
+                        HrvStatusCategory.BALANCED -> sem.goodContainer
+                        HrvStatusCategory.UNBALANCED -> sem.cautionContainer
+                        else -> sem.alertContainer
+                    }
+                    val statFg = when (hrvStat.status) {
+                        HrvStatusCategory.BALANCED -> sem.onGoodContainer
+                        HrvStatusCategory.UNBALANCED -> sem.onCautionContainer
+                        else -> sem.onAlertContainer
+                    }
+                    GarnewCard(cornerRadius = GarnewTokens.CardRadius) {
+                        GarnewCardHeader(
+                            title = stringResource(R.string.hrv_status_title),
+                            subtitle = stringResource(
+                                R.string.hrv_status_band_format,
+                                hrvStat.rolling7dAvgMs,
+                                hrvStat.baselineLowMs,
+                                hrvStat.baselineHighMs
+                            ),
+                            icon = Icons.Rounded.MonitorHeart,
+                            iconTint = if (hrvStat.status == HrvStatusCategory.BALANCED) sem.good else sem.caution,
+                            modifier = Modifier.privacyBlur(privacy),
+                            trailing = {
+                                StatusPill(
+                                    text = stringResource(statLabelRes),
+                                    containerColor = statBg,
+                                    contentColor = statFg
+                                )
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        HrvStatusBandChart(hrvStatus = hrvStat, privacyModeEnabled = privacy)
                     }
                 }
             }
@@ -842,25 +907,29 @@ fun HealthScreen(
         }
 
         // =====================================================================
-        // SECTION 4: VISUAL HEALTH TRENDS (7D | 30D)
+        // SECTION 4: VISUAL HEALTH TRENDS (7D | 30D | 90D | 1Y)
         // =====================================================================
         if (state.trendMetrics.isNotEmpty()) {
             item(key = "section_health_trends") {
-                GarnewSectionHeader(
-                    title = stringResource(R.string.trends_title),
-                    icon = Icons.AutoMirrored.Rounded.ShowChart,
-                    trailing = {
-                        ExpressiveConnectedSegmentedPill(
-                            options = listOf(
-                                stringResource(R.string.period_7d_short),
-                                stringResource(R.string.period_30d_short)
-                            ),
-                            selectedIndex = if (state.trendPeriodDays == 7) 0 else 1,
-                            onSelect = { idx -> onSelectPeriodDays(if (idx == 0) 7 else 30) },
-                            modifier = Modifier.width(124.dp)
-                        )
-                    }
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GarnewSectionHeader(
+                        title = stringResource(R.string.trends_title),
+                        icon = Icons.AutoMirrored.Rounded.ShowChart
+                    )
+                    val periods = listOf(7, 30, 90, 365)
+                    val selectedIdx = periods.indexOf(state.trendPeriodDays).coerceAtLeast(0)
+                    ExpressiveConnectedSegmentedPill(
+                        options = listOf(
+                            stringResource(R.string.period_7d_short),
+                            stringResource(R.string.period_30d_short),
+                            stringResource(R.string.period_90d_short),
+                            stringResource(R.string.period_1y_short)
+                        ),
+                        selectedIndex = selectedIdx,
+                        onSelect = { idx -> onSelectPeriodDays(periods[idx]) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
             state.readiness?.let { readiness ->
@@ -1221,6 +1290,13 @@ fun HealthScreen(
                 style = MaterialTheme.typography.bodyLarge
             )
         }
+    }
+
+    if (showCalendarSheet) {
+        DayHistoryCalendarSheet(
+            state = state,
+            onDismiss = { showCalendarSheet = false }
+        )
     }
 
     if (showPdfSheet) {

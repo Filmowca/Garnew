@@ -55,7 +55,9 @@ data class UserPreferences(
     val waterBaseGoalMl: Int = 2200,
     val caffeineHalfLifeHours: Double = 5.0,
     val cycleTrackingEnabled: Boolean = false,
-    val cycleTypicalLengthDays: Int = 28
+    val cycleTypicalLengthDays: Int = 28,
+    val morningReportEnabled: Boolean = true,
+    val lastMorningReportDateIso: String = ""
 )
 
 @Singleton
@@ -96,6 +98,8 @@ class UserPreferencesRepository @Inject constructor(
         val CAFFEINE_HALF_LIFE_HOURS = doublePreferencesKey("caffeine_half_life_hours")
         val CYCLE_TRACKING_ENABLED = booleanPreferencesKey("cycle_tracking_enabled")
         val CYCLE_TYPICAL_LENGTH_DAYS = intPreferencesKey("cycle_typical_length_days")
+        val MORNING_REPORT_ENABLED = booleanPreferencesKey("morning_report_enabled")
+        val LAST_MORNING_REPORT_DATE_ISO = stringPreferencesKey("last_morning_report_date_iso")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.garnewDataStore.data.map { prefs ->
@@ -157,7 +161,9 @@ class UserPreferencesRepository @Inject constructor(
             waterBaseGoalMl = (prefs[Keys.WATER_BASE_GOAL_ML] ?: 2200).coerceIn(1200, 5000),
             caffeineHalfLifeHours = (prefs[Keys.CAFFEINE_HALF_LIFE_HOURS] ?: 5.0).coerceIn(4.0, 6.0),
             cycleTrackingEnabled = prefs[Keys.CYCLE_TRACKING_ENABLED] ?: false,
-            cycleTypicalLengthDays = (prefs[Keys.CYCLE_TYPICAL_LENGTH_DAYS] ?: 28).coerceIn(21, 40)
+            cycleTypicalLengthDays = (prefs[Keys.CYCLE_TYPICAL_LENGTH_DAYS] ?: 28).coerceIn(21, 40),
+            morningReportEnabled = prefs[Keys.MORNING_REPORT_ENABLED] ?: true,
+            lastMorningReportDateIso = prefs[Keys.LAST_MORNING_REPORT_DATE_ISO].orEmpty()
         )
     }
 
@@ -308,6 +314,18 @@ class UserPreferencesRepository @Inject constructor(
             caffeineHalfLifeHours?.let { prefs[Keys.CAFFEINE_HALF_LIFE_HOURS] = it.coerceIn(4.0, 6.0) }
             cycleTrackingEnabled?.let { prefs[Keys.CYCLE_TRACKING_ENABLED] = it }
             cycleTypicalLengthDays?.let { prefs[Keys.CYCLE_TYPICAL_LENGTH_DAYS] = it.coerceIn(21, 40) }
+        }
+    }
+
+    suspend fun setMorningReportEnabled(enabled: Boolean) {
+        context.garnewDataStore.edit { prefs ->
+            prefs[Keys.MORNING_REPORT_ENABLED] = enabled
+        }
+    }
+
+    suspend fun markMorningReportSeen(dateIso: String) {
+        context.garnewDataStore.edit { prefs ->
+            prefs[Keys.LAST_MORNING_REPORT_DATE_ISO] = dateIso
         }
     }
 }

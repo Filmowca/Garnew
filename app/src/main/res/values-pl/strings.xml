@@ -414,6 +414,7 @@
     <string name="tags_manage_sub">Ukryj tagi, których nie używasz, lub dodaj własne nawyki.</string>
     <string name="tags_hidden_suffix"> • ukryty</string>
     <string name="cd_delete_tag">Usuń tag</string>
+    <string name="cd_delete">Usuń</string>
 
     <!-- Kopia zapasowa i aktualizacje -->
     <string name="backup_title">Kopia zapasowa JSON (SAF)</string>
@@ -940,4 +941,83 @@
     <string name="api_debug_steps_label">Przebieg zapytań</string>
     <string name="api_debug_copy_btn">Kopiuj raport</string>
     <string name="api_debug_copied">Skopiowano raport diagnostyczny (token zamaskowany).</string>
+
+    <!-- v1.3.0: Grupa A (Status HRV, Load Focus, Czynniki BB, Sleep Coach/Drzemki, Poranny Raport, 90D/1R i Kalendarz) -->
+    <string name="hrv_status_title">Status HRV (7d vs norma)</string>
+    <string name="hrv_status_balanced">Zrównoważony</string>
+    <string name="hrv_status_unbalanced">Niezrównoważony</string>
+    <string name="hrv_status_low">Niski</string>
+    <string name="hrv_status_poor">Słaby</string>
+    <string name="hrv_status_band_format">Śr. 7d: %1$.0f ms · Norma: %2$.0f–%3$.0f ms</string>
+
+    <string name="load_focus_title">Balans obciążenia (28d)</string>
+    <string name="load_focus_low_aerobic">Niski aerob (Z1–Z2)</string>
+    <string name="load_focus_high_aerobic">Wysoki aerob (Z3–Z4)</string>
+    <string name="load_focus_anaerobic">Beztlenowy (Z5)</string>
+    <string name="load_focus_opt_format">Cel: %1$d–%2$d</string>
+    <string name="load_focus_hint_balanced">Dobrze zbalansowane obciążenie tlenowe i beztlenowe</string>
+    <string name="load_focus_hint_need_low">Brakuje spokojnej bazy tlenowej (Strefa 2)</string>
+    <string name="load_focus_hint_need_high">Miejsce na mocniejszy trening progowy / tempo</string>
+    <string name="load_focus_hint_need_anaerobic">Brakuje krótkich interwałów beztlenowych</string>
+    <string name="load_focus_hint_overloaded">Wysokie obciążenie — postaw na regenerację</string>
+
+    <string name="bb_factors_title">Co dziś wpłynęło na energię</string>
+    <string name="bb_factor_sleep">Sen w nocy</string>
+    <string name="bb_factor_nap">Ładowanie drzemką</string>
+    <string name="bb_factor_workout">Obciążenie treningiem</string>
+    <string name="bb_factor_stress">Stres w ciągu dnia</string>
+    <string name="bb_factor_caffeine">Późna kofeina</string>
+
+    <string name="sleep_coach_title">Sleep Coach (na dziś)</string>
+    <string name="sleep_coach_need_format">Potrzeba dziś: %1$s · Sen %2$s</string>
+    <string name="sleep_coach_breakdown_format">Baza %1$s · Wysiłek +%2$dm · Dług +%3$dm · Drzemka −%4$dm</string>
+    <string name="nap_log_title">Zapisz drzemkę</string>
+    <string name="nap_logged_msg">Dodano drzemkę (%1$d min) — zaktualizowano Sleep Coach i Body Battery.</string>
+
+    <string name="morning_report_title">Poranny Raport</string>
+    <string name="morning_report_pill">Raport ranny</string>
+    <string name="morning_report_cta">Zaczynam dzień</string>
+    <string name="morning_report_setting_title">Poranny Raport w aplikacji</string>
+    <string name="morning_report_setting_sub">Pokazuj zwięzłe podsumowanie raz dziennie przy pierwszym porannym otwarciu.</string>
+
+    <string name="period_90d_short">90D</string>
+    <string name="period_1y_short">1R</string>
+    <string name="calendar_history_btn">Kalendarz</string>
+    <string name="calendar_history_title">Historia miesięczna</string>
+    <string name="calendar_no_data">Brak zapisanych danych dla tego dnia.</string>
+
+    <!-- v1.3.0: Trening Siłowy i Zmęczenie Mięśni (Bevel Strength Builder Lite) -->
+    <string name="strength_title">Siła i Mięśnie</string>
+    <string name="strength_log_btn">Trening siłowy</string>
+    <string name="strength_volume_7d_format">%1$,.0f kg (7d)</string>
+    <string name="strength_sessions_7d_format">Sesje: %1$d · 7d</string>
+    <string name="strength_muscle_recovery_title">Mapa regeneracji mięśni</string>
+    <string name="strength_prs_title">Szacowane 1RM i progres</string>
+    <string name="strength_recent_title">Ostatnie serie</string>
+    <string name="strength_add_set_title">Zapisz ćwiczenie</string>
+    <string name="strength_exercise_label">Ćwiczenie</string>
+    <string name="strength_sets_label">Serie</string>
+    <string name="strength_reps_label">Powt.</string>
+    <string name="strength_weight_label">Ciężar (kg)</string>
+    <string name="strength_est_1rm_format">Szac. 1RM: %1$.1f kg</string>
+    <string name="strength_logged_msg">Zapisano ćwiczenie: %1$s.</string>
+    <string name="strength_empty_hint">Kliknij +, aby zapisać serie siłowe i śledzić regenerację mięśni oraz 1RM.</string>
+    <string name="muscle_chest">Klatka</string>
+    <string name="muscle_back">Plecy</string>
+    <string name="muscle_shoulders">Barki</string>
+    <string name="muscle_quads">Czworogłowe</string>
+    <string name="muscle_hamstrings">Dwugłowe / Pośl.</string>
+    <string name="muscle_arms">Ramiona</string>
+    <string name="muscle_core">Brzuch / Core</string>
+    <string name="muscle_calves">Łydki</string>
+    <string name="ex_bench_press">Wyciskanie leżąc</string>
+    <string name="ex_squat">Przysiad ze sztangą</string>
+    <string name="ex_deadlift">Martwy ciąg</string>
+    <string name="ex_pull_ups">Podciąganie</string>
+    <string name="ex_barbell_row">Wiosłowanie sztangą</string>
+    <string name="ex_overhead_press">Wyciskanie nad głowę</string>
+    <string name="ex_push_ups">Pompki</string>
+    <string name="ex_lunges">Wykroki</string>
+    <string name="ex_plank">Plank z obciążeniem</string>
+    <string name="ex_calf_raise">Wspięcia na palce</string>
 </resources>

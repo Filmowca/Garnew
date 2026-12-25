@@ -99,7 +99,12 @@ import com.garnew.app.domain.model.BaselineMetric
 import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.FitnessPillar
 import com.garnew.app.domain.model.HealthRadarLevel
+import com.garnew.app.domain.model.HrvStatusCategory
+import com.garnew.app.domain.model.HrvStatusResult
+import com.garnew.app.domain.model.LoadFocusResult
 import com.garnew.app.domain.model.MetricStatus
+import com.garnew.app.domain.model.MuscleGroup
+import com.garnew.app.domain.model.MuscleRecoveryStatus
 import com.garnew.app.domain.text.CanonicalTags
 import com.garnew.app.ui.theme.AnimatedIntCounter
 import com.garnew.app.ui.theme.GarnewMotion
@@ -1731,5 +1736,261 @@ fun StrainTargetBar(
         )
         drawCircle(Color.White, 4.5.dp.toPx(), Offset(dotX, size.height / 2f))
         drawCircle(accentColor, 3.dp.toPx(), Offset(dotX, size.height / 2f))
+    }
+}
+
+// =============================================================================
+// v1.3.0: HRV Status (7d vs 30d Band), Load Focus (28d) & Muscle Recovery Bars
+// =============================================================================
+
+/**
+ * Garmin-style HRV Status chart: plots the 7-day rolling HRV curve over the user's
+ * personal shaded green balanced band (baselineLow..baselineHigh).
+ */
+@Composable
+fun HrvStatusBandChart(
+    hrvStatus: HrvStatusResult,
+    privacyModeEnabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val sem = GarnewThemeExtras.semantic
+    val series = hrvStatus.rollingSeries14d
+    if (series.size < 2) return
+
+    val statusColor = when (hrvStatus.status) {
+        HrvStatusCategory.BALANCED -> sem.good
+        HrvStatusCategory.UNBALANCED -> sem.caution
+        HrvStatusCategory.LOW, HrvStatusCategory.POOR -> sem.alert
+    }
+    val bandFill = sem.good.copy(alpha = 0.16f)
+    val bandBorder = sem.good.copy(alpha = 0.45f)
+
+    val allVals = series + listOf(hrvStatus.baselineLowMs, hrvStatus.baselineHighMs)
+    val minV = (allVals.minOrNull() ?: 25.0) - 5.0
+    val maxV = max((allVals.maxOrNull() ?: 80.0) + 5.0, minV + 10.0)
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(92.dp)
+            .privacyBlur(privacyModeEnabled)
+    ) {
+        val h = size.height
+        val w = size.width
+        fun yFor(v: Double): Float {
+            val norm = ((v - minV) / (maxV - minV)).toFloat().coerceIn(0f, 1f)
+            return h - (0.10f + norm * 0.80f) * h
+        }
+
+        // Personal green balanced band
+        val yHigh = yFor(hrvStatus.baselineHighMs)
+        val yLow = yFor(hrvStatus.baselineLowMs)
+        drawRoundRect(
+            color = bandFill,
+            topLeft = Offset(0f, yHigh),
+            size = Size(w, (yLow - yHigh).coerceAtLeast(4f)),
+            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+        )
+        drawLine(bandBorder, Offset(0f, yHigh), Offset(w, yHigh), 1.dp.toPx())
+        drawLine(bandBorder, Offset(0f, yLow), Offset(w, yLow), 1.dp.toPx())
+
+        val stepX = w / (series.size - 1).coerceAtLeast(1)
+        val pts = series.mapIndexed { idx, v -> Offset(idx * stepX, yFor(v)) }
+        val line = Path()
+        pts.forEachIndexed { idx, pt ->
+            if (idx == 0) line.moveTo(pt.x, pt.y)
+            else {
+                val prev = pts[idx - 1]
+                val midX = (prev.x + pt.x) / 2f
+                line.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+            }
+        }
+        drawPath(line, statusColor, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+        pts.forEachIndexed { idx, pt ->
+            if (idx == pts.lastIndex) {
+                drawCircle(Color.White, 6.dp.toPx(), pt)
+                drawCircle(statusColor, 4.dp.toPx(), pt)
+            } else if (idx % 3 == 0) {
+                drawCircle(statusColor.copy(alpha = 0.7f), 2.5.dp.toPx(), pt)
+            }
+        }
+    }
+}
+
+/**
+ * Garmin-style 3-bar Load Focus visualization (Low Aerobic, High Aerobic, Anaerobic)
+ * with shaded optimal target windows.
+ */
+@Composable
+fun LoadFocusBars(
+    loadFocus: LoadFocusResult,
+    modifier: Modifier = Modifier
+) {
+    val sem = GarnewThemeExtras.semantic
+    val maxScale = listOf(
+        loadFocus.lowAerobicLoad28d,
+        loadFocus.lowAerobicOptimalMax,
+        loadFocus.highAerobicLoad28d,
+        loadFocus.highAerobicOptimalMax,
+        loadFocus.anaerobicLoad28d,
+        loadFocus.anaerobicOptimalMax
+    ).maxOrNull()?.coerceAtLeast(100) ?: 300
+
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LoadFocusSingleBar(
+            label = stringResource(R.string.load_focus_low_aerobic),
+            value = loadFocus.lowAerobicLoad28d,
+            optMin = loadFocus.lowAerobicOptimalMin,
+            optMax = loadFocus.lowAerobicOptimalMax,
+            maxScale = maxScale,
+            color = sem.sleepLight
+        )
+        LoadFocusSingleBar(
+            label = stringResource(R.string.load_focus_high_aerobic),
+            value = loadFocus.highAerobicLoad28d,
+            optMin = loadFocus.highAerobicOptimalMin,
+            optMax = loadFocus.highAerobicOptimalMax,
+            maxScale = maxScale,
+            color = sem.caution
+        )
+        LoadFocusSingleBar(
+            label = stringResource(R.string.load_focus_anaerobic),
+            value = loadFocus.anaerobicLoad28d,
+            optMin = loadFocus.anaerobicOptimalMin,
+            optMax = loadFocus.anaerobicOptimalMax,
+            maxScale = maxScale,
+            color = sem.sleepRem
+        )
+    }
+}
+
+@Composable
+private fun LoadFocusSingleBar(
+    label: String,
+    value: Int,
+    optMin: Int,
+    optMax: Int,
+    maxScale: Int,
+    color: Color
+) {
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val animFrac by animateFloatAsState(
+        targetValue = (value.toFloat() / maxScale.toFloat()).coerceIn(0.02f, 1f),
+        animationSpec = GarnewMotion.spatialLarge(),
+        label = "lf_bar"
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "$value · ${stringResource(R.string.load_focus_opt_format, optMin, optMax)}",
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Canvas(modifier = Modifier.fillMaxWidth().height(12.dp)) {
+            val barH = 8.dp.toPx()
+            val top = (size.height - barH) / 2f
+            val r = CornerRadius(barH / 2f, barH / 2f)
+            drawRoundRect(trackColor, Offset(0f, top), Size(size.width, barH), r)
+
+            // Optimal dashed/outlined target band
+            val xMin = (optMin.toFloat() / maxScale).coerceIn(0f, 1f) * size.width
+            val xMax = (optMax.toFloat() / maxScale).coerceIn(0f, 1f) * size.width
+            if (xMax > xMin) {
+                drawRoundRect(
+                    color = color.copy(alpha = 0.22f),
+                    topLeft = Offset(xMin, 0f),
+                    size = Size(xMax - xMin, size.height),
+                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                )
+            }
+
+            val fillW = (size.width * animFrac).coerceAtLeast(barH)
+            drawRoundRect(color, Offset(0f, top), Size(fillW, barH), r)
+        }
+    }
+}
+
+fun muscleGroupLabelRes(group: MuscleGroup): Int = when (group) {
+    MuscleGroup.CHEST -> R.string.muscle_chest
+    MuscleGroup.BACK -> R.string.muscle_back
+    MuscleGroup.SHOULDERS -> R.string.muscle_shoulders
+    MuscleGroup.QUADS -> R.string.muscle_quads
+    MuscleGroup.HAMSTRINGS_GLUTES -> R.string.muscle_hamstrings
+    MuscleGroup.ARMS -> R.string.muscle_arms
+    MuscleGroup.CORE -> R.string.muscle_core
+    MuscleGroup.CALVES -> R.string.muscle_calves
+}
+
+/**
+ * Compact 2-column Muscle Recovery Freshness Grid (0–100% per muscle group).
+ */
+@Composable
+fun MuscleRecoveryGrid(
+    recoveries: List<MuscleRecoveryStatus>,
+    modifier: Modifier = Modifier
+) {
+    val sem = GarnewThemeExtras.semantic
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        recoveries.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                pair.forEach { status ->
+                    val tint = when {
+                        status.freshnessPct >= 80 -> sem.good
+                        status.freshnessPct >= 50 -> sem.caution
+                        else -> sem.alert
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(muscleGroupLabelRes(status.muscleGroup)),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "${status.freshnessPct}%",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = tint
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            WavyProgressBar(
+                                progress = (status.freshnessPct / 100f).coerceIn(0.05f, 1f),
+                                activeColor = tint,
+                                height = 8.dp,
+                                amplitudeDp = 1.8.dp
+                            )
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
     }
 }

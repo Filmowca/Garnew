@@ -164,3 +164,26 @@ data class PainLogEntity(
     val gearId: String? = null,
     val note: String = ""
 )
+
+@Entity(tableName = "nap_logs")
+data class NapLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val dateIso: String,
+    val timestampEpochMs: Long,
+    val durationMin: Int,
+    val note: String = ""
+)
+
+@Entity(tableName = "strength_sets")
+data class StrengthSetEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val dateIso: String,
+    val timestampEpochMs: Long,
+    val exerciseKey: String,
+    val exerciseName: String,
+    val muscleGroup: String, // MuscleGroup.name
+    val setsCount: Int,
+    val reps: Int,
+    val weightKg: Double,
+    val rpe: Int = 7
+)

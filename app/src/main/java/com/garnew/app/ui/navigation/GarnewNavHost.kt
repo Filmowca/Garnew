@@ -72,6 +72,8 @@ import com.garnew.app.ui.screens.ProfileSettingsScreen
 import com.garnew.app.ui.screens.SettingsHubScreen
 import com.garnew.app.ui.screens.SettingsSection
 import com.garnew.app.ui.screens.SportScreen
+import com.garnew.app.ui.screens.StrengthBuilderScreen
+import com.garnew.app.ui.screens.MorningReportSheet
 import com.garnew.app.ui.screens.TagsSettingsScreen
 import com.garnew.app.ui.screens.TodayScreen
 import com.garnew.app.ui.screens.WrappedScreen
@@ -91,6 +93,7 @@ enum class GarnewTab(
 private const val SETTINGS_HUB_ROUTE = "settings"
 private const val ACTIVITY_DETAIL_ROUTE = "activity/{activityId}"
 private const val GEAR_TRACKER_ROUTE = "settings/gear"
+private const val STRENGTH_BUILDER_ROUTE = "sport/strength"
 const val BREATHING_ROUTE = "breathing"
 const val WRAPPED_ROUTE = "wrapped"
 
@@ -138,6 +141,7 @@ fun GarnewAppRoot(
     val isMainTab = GarnewTab.entries.any { it.route == currentRoute }
     val hasOwnScaffold = currentRoute == ACTIVITY_DETAIL_ROUTE ||
         currentRoute == GEAR_TRACKER_ROUTE ||
+        currentRoute == STRENGTH_BUILDER_ROUTE ||
         currentRoute == BREATHING_ROUTE ||
         currentRoute == WRAPPED_ROUTE
 
@@ -292,6 +296,8 @@ fun GarnewAppRoot(
                     onToggleQuickHabit = viewModel::toggleTodayHabitQuick,
                     onAddWater250 = viewModel::addWater250ml,
                     onAddCaffeine = viewModel::addCaffeine,
+                    onLogNap = viewModel::logNap,
+                    onOpenMorningReport = viewModel::openMorningReportNow,
                     onOpenBreathing = { navController.navigate(BREATHING_ROUTE) },
                     onOpenWrapped = { navController.navigate(WRAPPED_ROUTE) },
                     onOpenSport = { navigateToTab(GarnewTab.SPORT) },
@@ -305,6 +311,7 @@ fun GarnewAppRoot(
                     trainingLoad = state.trainingLoad,
                     activities = state.activities,
                     gearStatuses = state.gearStatuses,
+                    strengthSummary = state.strengthSummary,
                     recurringPainWarnings = state.recurringPainWarnings,
                     privacyModeEnabled = privacyEnabled,
                     resolveText = viewModel::resolveDynamicText,
@@ -312,7 +319,16 @@ fun GarnewAppRoot(
                     defaultComparisonPair = state.defaultComparisonPair,
                     onOpenActivity = { id -> navController.navigate("activity/$id") },
                     onImportActivityFile = viewModel::importActivityFile,
-                    onOpenGearTracker = { navController.navigate(GEAR_TRACKER_ROUTE) }
+                    onOpenGearTracker = { navController.navigate(GEAR_TRACKER_ROUTE) },
+                    onOpenStrengthBuilder = { navController.navigate(STRENGTH_BUILDER_ROUTE) }
+                )
+            }
+            composable(STRENGTH_BUILDER_ROUTE) {
+                StrengthBuilderScreen(
+                    summary = state.strengthSummary,
+                    onLogSet = viewModel::logStrengthSet,
+                    onDeleteSet = viewModel::deleteStrengthSet,
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(GarnewTab.HEALTH.route) {
@@ -430,6 +446,7 @@ fun GarnewAppRoot(
                 NotificationsSettingsScreen(
                     state = state,
                     onUpdateNotificationSettings = viewModel::updateNotificationSettings,
+                    onSetMorningReportEnabled = viewModel::setMorningReportEnabled,
                     onSendTestNotification = viewModel::sendTestWatchNotification
                 )
             }
@@ -468,7 +485,12 @@ fun GarnewAppRoot(
         }
     }
 
-    if (state.showSupportPrompt && isMainTab && !isChildDialogOpen) {
+    if (state.showMorningReport && isMainTab && !isChildDialogOpen) {
+        MorningReportSheet(
+            state = state,
+            onDismiss = viewModel::dismissMorningReport
+        )
+    } else if (state.showSupportPrompt && isMainTab && !isChildDialogOpen) {
         VoluntarySupportDialog(
             showDontShowAgainCheckbox = state.showSupportDontShowCheckbox,
             onDismiss = viewModel::dismissSupportPrompt

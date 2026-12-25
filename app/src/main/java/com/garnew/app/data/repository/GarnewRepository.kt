@@ -13,7 +13,9 @@ import com.garnew.app.data.local.dao.GearDao
 import com.garnew.app.data.local.dao.HydrationDao
 import com.garnew.app.data.local.dao.IllnessEpisodeDao
 import com.garnew.app.data.local.dao.JournalDao
+import com.garnew.app.data.local.dao.NapDao
 import com.garnew.app.data.local.dao.PainLogDao
+import com.garnew.app.data.local.dao.StrengthDao
 import com.garnew.app.data.local.dao.SupplementDao
 import com.garnew.app.data.local.encodeTags
 import com.garnew.app.data.local.entity.BodyMetricEntity
@@ -24,7 +26,9 @@ import com.garnew.app.data.local.entity.GearEntity
 import com.garnew.app.data.local.entity.HydrationLogEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
+import com.garnew.app.data.local.entity.NapLogEntity
 import com.garnew.app.data.local.entity.PainLogEntity
+import com.garnew.app.data.local.entity.StrengthSetEntity
 import com.garnew.app.data.local.entity.SupplementEntity
 import com.garnew.app.data.local.entity.SupplementIntakeEntity
 import com.garnew.app.data.local.toDomain
@@ -55,7 +59,10 @@ import com.garnew.app.domain.model.HrZoneConfig
 import com.garnew.app.domain.model.HydrationLog
 import com.garnew.app.domain.model.IllnessEpisode
 import com.garnew.app.domain.model.JournalEntry
+import com.garnew.app.domain.model.MuscleGroup
+import com.garnew.app.domain.model.NapLog
 import com.garnew.app.domain.model.PainLog
+import com.garnew.app.domain.model.StrengthSetLog
 import com.garnew.app.domain.model.SupplementIntake
 import com.garnew.app.domain.model.SupplementItem
 import com.garnew.app.domain.model.SupplementTimeOfDay
@@ -84,6 +91,8 @@ class GarnewRepository @Inject constructor(
     private val cycleDao: CycleDao,
     private val supplementDao: SupplementDao,
     private val painLogDao: PainLogDao,
+    private val napDao: NapDao,
+    private val strengthDao: StrengthDao,
     private val preferencesRepository: UserPreferencesRepository,
     private val demoDataSource: DemoGarminDataSource,
     private val apiDataSource: GarminPersonalApiDataSource,
@@ -130,6 +139,12 @@ class GarnewRepository @Inject constructor(
     val painLogsFlow: Flow<List<PainLog>> =
         painLogDao.observeAll().map { list -> list.map { it.toDomain() } }
 
+    val napLogsFlow: Flow<List<NapLog>> =
+        napDao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    val strengthSetsFlow: Flow<List<StrengthSetLog>> =
+        strengthDao.observeAll().map { list -> list.map { it.toDomain() } }
+
     val preferencesFlow: Flow<UserPreferences> = preferencesRepository.preferencesFlow
 
     val apiDiagnosticsFlow: Flow<GarminApiDiagnostics?> = apiDataSource.lastDiagnostics
@@ -161,8 +176,10 @@ class GarnewRepository @Inject constructor(
         demoDataSource.ensureDefaultGear()
         demoDataSource.ensureDefaultSupplements()
         val prefs = preferencesRepository.getSnapshot()
-        if (prefs.dataSourceMode == DataSourceMode.DEMO && (dailyMetricDao.count() == 0 || bodyMetricDao.getAll().isEmpty())) {
-            val result = demoDataSource.syncDays(45)
+        if (prefs.dataSourceMode == DataSourceMode.DEMO &&
+            (dailyMetricDao.count() == 0 || bodyMetricDao.getAll().isEmpty() || strengthDao.count() == 0)
+        ) {
+            val result = demoDataSource.syncDays(90)
             preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.message)
         }
     }
@@ -567,5 +584,60 @@ class GarnewRepository @Inject constructor(
             cycleTrackingEnabled = cycleTrackingEnabled,
             cycleTypicalLengthDays = cycleTypicalLengthDays
         )
+    }
+
+    // --- v1.3.0: Naps, Strength Builder & Morning Report ---
+    suspend fun logNap(durationMin: Int, date: LocalDate = LocalDate.now(), note: String = "") {
+        napDao.insert(
+            NapLogEntity(
+                dateIso = date.toString(),
+                timestampEpochMs = System.currentTimeMillis(),
+                durationMin = durationMin.coerceIn(5, 240),
+                note = note.trim()
+            )
+        )
+    }
+
+    suspend fun deleteNap(id: Long) {
+        napDao.deleteById(id)
+    }
+
+    suspend fun logStrengthSet(
+        exerciseKey: String,
+        exerciseName: String,
+        muscleGroup: MuscleGroup,
+        setsCount: Int,
+        reps: Int,
+        weightKg: Double,
+        rpe: Int = 7,
+        date: LocalDate = LocalDate.now()
+    ) {
+        val cleanName = exerciseName.trim()
+        if (cleanName.isEmpty()) return
+        strengthDao.insert(
+            StrengthSetEntity(
+                dateIso = date.toString(),
+                timestampEpochMs = System.currentTimeMillis(),
+                exerciseKey = exerciseKey.ifBlank { cleanName.lowercase().replace(' ', '_') },
+                exerciseName = cleanName,
+                muscleGroup = muscleGroup.name,
+                setsCount = setsCount.coerceIn(1, 20),
+                reps = reps.coerceIn(1, 100),
+                weightKg = weightKg.coerceIn(0.0, 500.0),
+                rpe = rpe.coerceIn(1, 10)
+            )
+        )
+    }
+
+    suspend fun deleteStrengthSet(id: Long) {
+        strengthDao.deleteById(id)
+    }
+
+    suspend fun setMorningReportEnabled(enabled: Boolean) {
+        preferencesRepository.setMorningReportEnabled(enabled)
+    }
+
+    suspend fun markMorningReportSeen(date: LocalDate = LocalDate.now()) {
+        preferencesRepository.markMorningReportSeen(date.toString())
     }
 }

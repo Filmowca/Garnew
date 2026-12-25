@@ -14,7 +14,9 @@ import com.garnew.app.data.local.dao.GearDao
 import com.garnew.app.data.local.dao.HydrationDao
 import com.garnew.app.data.local.dao.IllnessEpisodeDao
 import com.garnew.app.data.local.dao.JournalDao
+import com.garnew.app.data.local.dao.NapDao
 import com.garnew.app.data.local.dao.PainLogDao
+import com.garnew.app.data.local.dao.StrengthDao
 import com.garnew.app.data.local.dao.SupplementDao
 import com.garnew.app.data.local.entity.ActivityEntity
 import com.garnew.app.data.local.entity.BodyMetricEntity
@@ -26,7 +28,9 @@ import com.garnew.app.data.local.entity.GearEntity
 import com.garnew.app.data.local.entity.HydrationLogEntity
 import com.garnew.app.data.local.entity.IllnessEpisodeEntity
 import com.garnew.app.data.local.entity.JournalEntryEntity
+import com.garnew.app.data.local.entity.NapLogEntity
 import com.garnew.app.data.local.entity.PainLogEntity
+import com.garnew.app.data.local.entity.StrengthSetEntity
 import com.garnew.app.data.local.entity.SupplementEntity
 import com.garnew.app.data.local.entity.SupplementIntakeEntity
 
@@ -44,9 +48,11 @@ import com.garnew.app.data.local.entity.SupplementIntakeEntity
         CycleLogEntity::class,
         SupplementEntity::class,
         SupplementIntakeEntity::class,
-        PainLogEntity::class
+        PainLogEntity::class,
+        NapLogEntity::class,
+        StrengthSetEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class GarnewDatabase : RoomDatabase() {
@@ -62,6 +68,8 @@ abstract class GarnewDatabase : RoomDatabase() {
     abstract fun cycleDao(): CycleDao
     abstract fun supplementDao(): SupplementDao
     abstract fun painLogDao(): PainLogDao
+    abstract fun napDao(): NapDao
+    abstract fun strengthDao(): StrengthDao
 
     companion object {
         val MIGRATION_2_3 = object : Migration(2, 3) {
@@ -150,6 +158,38 @@ abstract class GarnewDatabase : RoomDatabase() {
                         `activityId` TEXT,
                         `gearId` TEXT,
                         `note` TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nap_logs` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `dateIso` TEXT NOT NULL,
+                        `timestampEpochMs` INTEGER NOT NULL,
+                        `durationMin` INTEGER NOT NULL,
+                        `note` TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `strength_sets` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `dateIso` TEXT NOT NULL,
+                        `timestampEpochMs` INTEGER NOT NULL,
+                        `exerciseKey` TEXT NOT NULL,
+                        `exerciseName` TEXT NOT NULL,
+                        `muscleGroup` TEXT NOT NULL,
+                        `setsCount` INTEGER NOT NULL,
+                        `reps` INTEGER NOT NULL,
+                        `weightKg` REAL NOT NULL,
+                        `rpe` INTEGER NOT NULL
                     )
                     """.trimIndent()
                 )
