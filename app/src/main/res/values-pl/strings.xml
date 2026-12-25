@@ -860,4 +860,41 @@
     <string name="settings_coffee_sub">Garnew jest w 100% darmowy, lokalny i bez reklam. Dobrowolne wsparcie pomaga w rozwoju.</string>
     <string name="support_suppi_short">Suppi.pl</string>
     <string name="support_kofi_short">Ko-fi</string>
+
+    <!-- v1.1.3: Spójna hierarchia wizualna i nagłówki sekcji -->
+    <string name="privacy_badge_short">Prywatny</string>
+    <string name="wrapped_short_title">Podsumowanie</string>
+    <string name="section_today_fuel">Energia i nawyki dnia</string>
+    <string name="section_today_long_term">Forma długoterminowa</string>
+    <string name="section_sport_readiness">Gotowość treningowa</string>
+    <string name="section_sport_consistency">Regularność i sprzęt</string>
+    <string name="section_sport_workouts">Ostatnie treningi</string>
+    <string name="sport_heatmap_12w">12 tyg.</string>
+    <string name="sport_load_short_format">Obciąż. %1$d</string>
+    <string name="sport_acwr_detail_title">Stosunek obciążeń (ACWR)</string>
+    <string name="sport_acwr_detail_body">Porównuje Twoje obciążenie z ostatnich 7 dni z 28-dniową bazą przewlekłą. Zakres 0,8–1,3 pozwala bezpiecznie budować formę i ogranicza ryzyko przeciążenia.</string>
+    <string name="stat_distance_short">Dystans</string>
+    <string name="stat_calories_short">Energia</string>
+    <string name="stat_duration_short">Czas</string>
+    <string name="stat_avg_hr_short">Śr. tętno</string>
+    <string name="stat_load_short">Obciążenie</string>
+    <string name="section_detail_performance">Trasa i telemetria</string>
+    <string name="section_detail_impact">Wpływ na organizm</string>
+    <string name="section_detail_feedback">Ocena wysiłku i ciało</string>
+    <string name="section_health_radar">Sygnały nocne i regeneracja</string>
+    <string name="section_health_longevity">Wiek Sprawnościowy i filary</string>
+    <string name="section_health_body">Rytm dobowy i ciało</string>
+    <string name="jump_radar">Radar</string>
+    <string name="jump_age">Wiek</string>
+    <string name="jump_body">Ciało i rytm</string>
+    <string name="jump_trends">Trendy</string>
+    <string name="health_log_symptoms_toggle">Zaznacz objawy</string>
+    <string name="health_hide_symptoms_toggle">Ukryj objawy</string>
+    <string name="caffeine_chip_espresso">+ Espresso · 75 mg</string>
+    <string name="caffeine_chip_coffee">+ Kawa · 120 mg</string>
+    <string name="caffeine_chip_tea">+ Herbata · 45 mg</string>
+    <string name="section_journal_today">Zapis dnia</string>
+    <string name="journal_selected_today">Dziś</string>
+    <string name="journal_tags_selected_format">Wybrano: %1$d</string>
+    <string name="journal_correlations_count_format">Odkrycia: %1$d</string>
 </resources>

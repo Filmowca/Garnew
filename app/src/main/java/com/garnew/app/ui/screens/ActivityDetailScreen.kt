@@ -16,7 +16,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,13 +28,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -44,16 +45,21 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.garnew.app.R
 import com.garnew.app.domain.model.ActivityRecord
 import com.garnew.app.domain.model.BodyRegion
 import com.garnew.app.domain.model.HrZoneDistribution
 import com.garnew.app.ui.components.GarnewCard
+import com.garnew.app.ui.components.GarnewDetailBottomSheet
+import com.garnew.app.ui.components.GarnewSectionHeader
+import com.garnew.app.ui.components.GarnewTokens
 import com.garnew.app.ui.components.GpsRouteCanvas
 import com.garnew.app.ui.components.HrZoneBars
 import com.garnew.app.ui.components.InteractiveTelemetryChart
 import com.garnew.app.ui.components.SplitsBarChart
+import com.garnew.app.ui.components.StatusPill
 import com.garnew.app.ui.components.WavyProgressBar
 import com.garnew.app.ui.components.privacyBlur
 import com.garnew.app.ui.theme.ExpressiveConnectedSegmentedPill
@@ -62,6 +68,13 @@ import com.garnew.app.ui.theme.expressiveEntrance
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/**
+ * Workout Detail Screen organized into 4 clean groups:
+ * 1. Top 2×2 Summary Stats Bento (100% localized EN/PL)
+ * 2. Route & Telemetry (GPS Canvas, km Splits, Overlaid Telemetry)
+ * 3. Physiological Impact (HR Zones Z1–Z5 & Aerobic/Anaerobic Training Effect)
+ * 4. Post-Workout Feedback (RPE 1–10, Feeling & Body Pain Map) + Share Card CTA
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActivityDetailScreen(
@@ -77,6 +90,7 @@ fun ActivityDetailScreen(
     val semantic = GarnewThemeExtras.semantic
     val view = LocalView.current
     val scheme = MaterialTheme.colorScheme
+    val locale = Locale.getDefault()
     var showShareSheet by remember { mutableStateOf(false) }
     var showPainSheet by remember { mutableStateOf(false) }
 
@@ -86,12 +100,14 @@ fun ActivityDetailScreen(
                 title = {
                     Text(
                         text = activity?.let { resolveText(it.name) } ?: stringResource(R.string.activity_detail_title),
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
                     }
                 },
                 actions = {
@@ -115,34 +131,68 @@ fun ActivityDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. Key Bento Stats Row
+            // 1. Balanced 2×2 Summary Bento (100% localized EN/PL, zero cramped truncation)
             item(key = "detail_stats") {
-                Row(
+                val hasDistance = activity.distanceMeters > 0
+                val primaryLabel = stringResource(if (hasDistance) R.string.stat_distance_short else R.string.stat_calories_short)
+                val primaryVal = if (hasDistance) String.format(locale, "%.2f km", activity.distanceKm) else "${activity.calories} kcal"
+
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .expressiveEntrance(0),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    val distVal = if (activity.distanceMeters > 0) String.format(Locale.US, "%.2f km", activity.distanceKm) else "${activity.calories} kcal"
-                    DetailStatTile("Dist", distVal, Modifier.weight(1f))
-                    DetailStatTile("Time", "${activity.durationMin} min", Modifier.weight(1f))
-                    DetailStatTile(
-                        "HR",
-                        "${activity.avgHr} bpm",
-                        Modifier
-                            .weight(1f)
-                            .privacyBlur(privacyModeEnabled)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        DetailStatTile(primaryLabel, primaryVal, Modifier.weight(1f))
+                        DetailStatTile(
+                            stringResource(R.string.stat_duration_short),
+                            "${activity.durationMin} min",
+                            Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        DetailStatTile(
+                            stringResource(R.string.stat_avg_hr_short),
+                            "${activity.avgHr} bpm",
+                            Modifier
+                                .weight(1f)
+                                .privacyBlur(privacyModeEnabled)
+                        )
+                        DetailStatTile(
+                            stringResource(R.string.stat_load_short),
+                            "${activity.trainingLoad}",
+                            Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // =================================================================
+            // SECTION 1: ROUTE & TELEMETRY
+            // =================================================================
+            if (activity.gpsPoints.size >= 4 || activity.splits.isNotEmpty() || activity.series.size >= 2) {
+                item(key = "section_detail_perf") {
+                    GarnewSectionHeader(
+                        title = stringResource(R.string.section_detail_performance),
+                        icon = Icons.Rounded.Route,
+                        modifier = Modifier.expressiveEntrance(1)
                     )
                 }
             }
 
-            // 2. GPS Route Canvas with Pace / HR toggle + Privacy Trim badge
             if (activity.gpsPoints.size >= 4) {
                 item(key = "detail_gps") {
-                    GarnewCard(modifier = Modifier.expressiveEntrance(1)) {
+                    GarnewCard(entranceIndex = 1, cornerRadius = GarnewTokens.CardRadius) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -154,21 +204,12 @@ fun ActivityDetailScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             if (privacyModeEnabled) {
-                                Surface(shape = CircleShape, color = semantic.caution.copy(alpha = 0.16f)) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(Icons.Rounded.Lock, contentDescription = null, tint = semantic.caution, modifier = Modifier.size(13.dp))
-                                        Text(
-                                            text = stringResource(R.string.activity_privacy_trimmed),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = semantic.caution,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
+                                StatusPill(
+                                    text = stringResource(R.string.activity_privacy_trimmed),
+                                    icon = Icons.Rounded.Lock,
+                                    containerColor = semantic.cautionContainer,
+                                    contentColor = semantic.onCautionContainer
+                                )
                             }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
@@ -194,9 +235,157 @@ fun ActivityDetailScreen(
                 }
             }
 
-            // 3. Quick RPE 1..10 & Feeling Slider
+            if (activity.splits.isNotEmpty()) {
+                item(key = "detail_splits") {
+                    GarnewCard(entranceIndex = 2, cornerRadius = GarnewTokens.CardRadius) {
+                        Text(
+                            text = stringResource(R.string.activity_splits_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        SplitsBarChart(splits = activity.splits)
+                    }
+                }
+            }
+
+            if (activity.series.size >= 2) {
+                item(key = "detail_series") {
+                    GarnewCard(entranceIndex = 2, cornerRadius = GarnewTokens.CardRadius) {
+                        Text(
+                            text = stringResource(R.string.activity_series_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        ExpressiveConnectedSegmentedPill(
+                            options = listOf(
+                                stringResource(R.string.series_hr),
+                                stringResource(R.string.series_pace),
+                                stringResource(R.string.series_elev),
+                                stringResource(R.string.series_cadence)
+                            ),
+                            selectedIndex = seriesLayerIdx,
+                            onSelect = { seriesLayerIdx = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        InteractiveTelemetryChart(
+                            series = activity.series,
+                            layerIndex = seriesLayerIdx
+                        )
+                    }
+                }
+            }
+
+            // =================================================================
+            // SECTION 2: PHYSIOLOGICAL IMPACT (ZONES & TRAINING EFFECT)
+            // =================================================================
+            item(key = "section_detail_impact") {
+                GarnewSectionHeader(
+                    title = stringResource(R.string.section_detail_impact),
+                    icon = Icons.Rounded.MonitorHeart,
+                    modifier = Modifier.expressiveEntrance(3)
+                )
+            }
+
+            if (hrZones.isNotEmpty()) {
+                item(key = "detail_zones") {
+                    GarnewCard(entranceIndex = 3, cornerRadius = GarnewTokens.CardRadius) {
+                        Text(
+                            text = stringResource(R.string.activity_zones_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        HrZoneBars(distribution = hrZones)
+                    }
+                }
+            }
+
+            item(key = "detail_te") {
+                GarnewCard(entranceIndex = 4, cornerRadius = GarnewTokens.CardRadius) {
+                    Text(
+                        text = stringResource(R.string.activity_te_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.activity_te_aerobic),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = String.format(locale, "%.1f", activity.aerobicEffect),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = semantic.good
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            WavyProgressBar(
+                                progress = (activity.aerobicEffect / 5.0).toFloat().coerceIn(0.05f, 1f),
+                                activeColor = semantic.good,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.activity_te_anaerobic),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = String.format(locale, "%.1f", activity.anaerobicEffect),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = semantic.caution
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            WavyProgressBar(
+                                progress = (activity.anaerobicEffect / 5.0).toFloat().coerceIn(0.05f, 1f),
+                                activeColor = semantic.caution,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+
+            // =================================================================
+            // SECTION 3: EFFORT & BODY CHECK (RPE + PAIN MAP + SHARE)
+            // =================================================================
+            item(key = "section_detail_feedback") {
+                GarnewSectionHeader(
+                    title = stringResource(R.string.section_detail_feedback),
+                    icon = Icons.Rounded.SelfImprovement,
+                    modifier = Modifier.expressiveEntrance(5)
+                )
+            }
+
             item(key = "detail_rpe") {
-                GarnewCard(modifier = Modifier.expressiveEntrance(2)) {
+                GarnewCard(entranceIndex = 5, cornerRadius = GarnewTokens.CardRadius) {
+                    val rpeInt = rpeSlider.roundToInt()
+                    val rpeTint = when {
+                        rpeInt >= 8 -> semantic.alert
+                        rpeInt >= 5 -> semantic.caution
+                        else -> semantic.good
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -207,21 +396,11 @@ fun ActivityDetailScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        val rpeInt = rpeSlider.roundToInt()
-                        val rpeTint = when {
-                            rpeInt >= 8 -> semantic.alert
-                            rpeInt >= 5 -> semantic.caution
-                            else -> semantic.good
-                        }
-                        Surface(shape = CircleShape, color = rpeTint.copy(alpha = 0.16f)) {
-                            Text(
-                                text = "$rpeInt / 10",
-                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                fontWeight = FontWeight.ExtraBold,
-                                color = rpeTint,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                            )
-                        }
+                        StatusPill(
+                            text = "$rpeInt / 10",
+                            containerColor = rpeTint.copy(alpha = 0.16f),
+                            contentColor = rpeTint
+                        )
                     }
                     Slider(
                         value = rpeSlider,
@@ -265,132 +444,6 @@ fun ActivityDetailScreen(
                 }
             }
 
-            // 4. Heart Rate Zones Z1–Z5
-            if (hrZones.isNotEmpty()) {
-                item(key = "detail_zones") {
-                    GarnewCard(modifier = Modifier.expressiveEntrance(3)) {
-                        Text(
-                            text = stringResource(R.string.activity_zones_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        HrZoneBars(distribution = hrZones)
-                    }
-                }
-            }
-
-            // 5. Aerobic / Anaerobic Training Effect (0.0 .. 5.0)
-            item(key = "detail_te") {
-                GarnewCard(modifier = Modifier.expressiveEntrance(4)) {
-                    Text(
-                        text = stringResource(R.string.activity_te_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.activity_te_aerobic),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = String.format(Locale.US, "%.1f", activity.aerobicEffect),
-                                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = semantic.good
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            WavyProgressBar(
-                                progress = (activity.aerobicEffect / 5.0).toFloat().coerceIn(0.05f, 1f),
-                                activeColor = semantic.good,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.activity_te_anaerobic),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = String.format(Locale.US, "%.1f", activity.anaerobicEffect),
-                                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = semantic.caution
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            WavyProgressBar(
-                                progress = (activity.anaerobicEffect / 5.0).toFloat().coerceIn(0.05f, 1f),
-                                activeColor = semantic.caution,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 6. Splits (km laps)
-            if (activity.splits.isNotEmpty()) {
-                item(key = "detail_splits") {
-                    GarnewCard(modifier = Modifier.expressiveEntrance(5)) {
-                        Text(
-                            text = stringResource(R.string.activity_splits_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        SplitsBarChart(splits = activity.splits)
-                    }
-                }
-            }
-
-            // 7. Interactive Overlaid Telemetry Chart
-            if (activity.series.size >= 2) {
-                item(key = "detail_series") {
-                    GarnewCard(modifier = Modifier.expressiveEntrance(6)) {
-                        Text(
-                            text = stringResource(R.string.activity_series_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        ExpressiveConnectedSegmentedPill(
-                            options = listOf(
-                                stringResource(R.string.series_hr),
-                                stringResource(R.string.series_pace),
-                                stringResource(R.string.series_elev),
-                                stringResource(R.string.series_cadence)
-                            ),
-                            selectedIndex = seriesLayerIdx,
-                            onSelect = { seriesLayerIdx = it },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        InteractiveTelemetryChart(
-                            series = activity.series,
-                            layerIndex = seriesLayerIdx
-                        )
-                    }
-                }
-            }
-
-            // 8. Share Card CTA
             item(key = "detail_share_btn") {
                 Button(
                     onClick = { showShareSheet = true },
@@ -406,49 +459,38 @@ fun ActivityDetailScreen(
         }
 
         if (showShareSheet) {
-            var styleIndex by remember { mutableIntStateOf(0) } // 0 = Material You, 1 = Transparent PNG
-            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-            ModalBottomSheet(onDismissRequest = { showShareSheet = false }, sheetState = sheetState) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+            var styleIndex by remember { mutableIntStateOf(0) }
+            GarnewDetailBottomSheet(
+                title = stringResource(R.string.share_card_title),
+                onDismiss = { showShareSheet = false }
+            ) {
+                ExpressiveConnectedSegmentedPill(
+                    options = listOf(
+                        stringResource(R.string.share_style_material),
+                        stringResource(R.string.share_style_transparent)
+                    ),
+                    selectedIndex = styleIndex,
+                    onSelect = { styleIndex = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        onShareCard(
+                            activity,
+                            resolveText(activity.name),
+                            styleIndex == 1,
+                            scheme.primary.toArgb(),
+                            scheme.surfaceContainerLow.toArgb(),
+                            scheme.onSurface.toArgb()
+                        )
+                        showShareSheet = false
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = stringResource(R.string.share_card_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    ExpressiveConnectedSegmentedPill(
-                        options = listOf(
-                            stringResource(R.string.share_style_material),
-                            stringResource(R.string.share_style_transparent)
-                        ),
-                        selectedIndex = styleIndex,
-                        onSelect = { styleIndex = it },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Button(
-                        onClick = {
-                            onShareCard(
-                                activity,
-                                resolveText(activity.name),
-                                styleIndex == 1,
-                                scheme.primary.toArgb(),
-                                scheme.surfaceContainerLow.toArgb(),
-                                scheme.onSurface.toArgb()
-                            )
-                            showShareSheet = false
-                        },
-                        shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Rounded.Share, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.share_now_btn))
-                    }
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Icon(Icons.Rounded.Share, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.share_now_btn))
                 }
             }
         }
@@ -464,17 +506,24 @@ fun ActivityDetailScreen(
 
 @Composable
 private fun DetailStatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    GarnewCard(modifier = modifier, cornerRadius = 20.dp) {
+    GarnewCard(
+        modifier = modifier,
+        cornerRadius = GarnewTokens.TileRadius,
+        contentPadding = GarnewTokens.CompactTilePadding
+    ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-            fontWeight = FontWeight.ExtraBold
+            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1
         )
     }
 }

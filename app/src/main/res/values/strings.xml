@@ -860,4 +860,41 @@
     <string name="settings_coffee_sub">Garnew is 100% free, local-first &amp; ad-free. Voluntary support keeps updates coming.</string>
     <string name="support_suppi_short">Suppi.pl</string>
     <string name="support_kofi_short">Ko-fi</string>
+
+    <!-- v1.1.3: Unified Visual Hierarchy & Section Headers -->
+    <string name="privacy_badge_short">Private</string>
+    <string name="wrapped_short_title">Wrapped</string>
+    <string name="section_today_fuel">Energy &amp; daily habits</string>
+    <string name="section_today_long_term">Long-term form</string>
+    <string name="section_sport_readiness">Training readiness</string>
+    <string name="section_sport_consistency">Consistency &amp; gear</string>
+    <string name="section_sport_workouts">Recent workouts</string>
+    <string name="sport_heatmap_12w">12 weeks</string>
+    <string name="sport_load_short_format">Load %1$d</string>
+    <string name="sport_acwr_detail_title">Workload ratio (ACWR)</string>
+    <string name="sport_acwr_detail_body">Compares your 7-day acute training load against your 28-day chronic baseline. Staying between 0.8 and 1.3 builds fitness safely while minimizing overtraining risk.</string>
+    <string name="stat_distance_short">Distance</string>
+    <string name="stat_calories_short">Energy</string>
+    <string name="stat_duration_short">Duration</string>
+    <string name="stat_avg_hr_short">Avg HR</string>
+    <string name="stat_load_short">Load</string>
+    <string name="section_detail_performance">Route &amp; telemetry</string>
+    <string name="section_detail_impact">Physiological impact</string>
+    <string name="section_detail_feedback">Effort &amp; body check</string>
+    <string name="section_health_radar">Overnight vitals &amp; recovery</string>
+    <string name="section_health_longevity">Fitness Age &amp; pillars</string>
+    <string name="section_health_body">Circadian rhythm &amp; body</string>
+    <string name="jump_radar">Vitals</string>
+    <string name="jump_age">Fitness Age</string>
+    <string name="jump_body">Body &amp; Rhythm</string>
+    <string name="jump_trends">Trends</string>
+    <string name="health_log_symptoms_toggle">Log symptoms</string>
+    <string name="health_hide_symptoms_toggle">Hide symptoms</string>
+    <string name="caffeine_chip_espresso">+ Espresso · 75 mg</string>
+    <string name="caffeine_chip_coffee">+ Coffee · 120 mg</string>
+    <string name="caffeine_chip_tea">+ Tea · 45 mg</string>
+    <string name="section_journal_today">Daily log</string>
+    <string name="journal_selected_today">Today</string>
+    <string name="journal_tags_selected_format">%1$d selected</string>
+    <string name="journal_correlations_count_format">%1$d insights</string>
 </resources>
