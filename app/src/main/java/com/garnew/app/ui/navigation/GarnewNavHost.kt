@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Settings
@@ -59,6 +60,7 @@ import com.garnew.app.R
 import com.garnew.app.ui.components.VoluntarySupportDialog
 import com.garnew.app.ui.screens.AboutSettingsScreen
 import com.garnew.app.ui.screens.ActivityDetailScreen
+import com.garnew.app.ui.screens.AiCoachScreen
 import com.garnew.app.ui.screens.AlgorithmLabScreen
 import com.garnew.app.ui.screens.AppearanceSettingsScreen
 import com.garnew.app.ui.screens.BackupAndUpdatesSettingsScreen
@@ -95,6 +97,7 @@ private const val SETTINGS_HUB_ROUTE = "settings"
 private const val ACTIVITY_DETAIL_ROUTE = "activity/{activityId}"
 private const val GEAR_TRACKER_ROUTE = "settings/gear"
 private const val STRENGTH_BUILDER_ROUTE = "sport/strength"
+private const val AI_COACH_ROUTE = "ai_coach/{tab}"
 const val BREATHING_ROUTE = "breathing"
 const val WRAPPED_ROUTE = "wrapped"
 
@@ -142,6 +145,7 @@ fun GarnewAppRoot(
     val hasOwnScaffold = currentRoute == ACTIVITY_DETAIL_ROUTE ||
         currentRoute == GEAR_TRACKER_ROUTE ||
         currentRoute == STRENGTH_BUILDER_ROUTE ||
+        currentRoute == AI_COACH_ROUTE ||
         currentRoute == BREATHING_ROUTE ||
         currentRoute == WRAPPED_ROUTE
 
@@ -197,6 +201,13 @@ fun GarnewAppRoot(
                     },
                     actions = {
                         if (isMainTab) {
+                            IconButton(onClick = { navController.navigate("ai_coach/0") }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = stringResource(R.string.ai_coach_title),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                             if (privacyEnabled) {
                                 Surface(
                                     onClick = viewModel::togglePrivacyMode,
@@ -305,6 +316,7 @@ fun GarnewAppRoot(
                     onOpenSport = { navigateToTab(GarnewTab.SPORT) },
                     onOpenHealth = { navigateToTab(GarnewTab.HEALTH) },
                     onOpenJournal = { navigateToTab(GarnewTab.JOURNAL) },
+                    onOpenAiCoach = { navController.navigate("ai_coach/0") },
                     onDialogOpenChange = { isChildDialogOpen = it }
                 )
             }
@@ -412,11 +424,37 @@ fun GarnewAppRoot(
                 )
             }
 
+            composable(
+                route = AI_COACH_ROUTE,
+                arguments = listOf(navArgument("tab") { type = NavType.IntType })
+            ) { entry ->
+                val initialTab = entry.arguments?.getInt("tab") ?: 0
+                AiCoachScreen(
+                    state = state,
+                    initialTab = initialTab,
+                    onGenerateReview = { kind -> viewModel.generateAiReview(kind) },
+                    onSendChat = viewModel::sendAiChatMessage,
+                    onStopGeneration = viewModel::stopAiGeneration,
+                    onDeleteReview = viewModel::deleteAiReview,
+                    onClearReviews = viewModel::clearAiReviews,
+                    onClearChat = viewModel::clearAiChat,
+                    onApplyMlWeights = viewModel::applyMlSuggestedWeights,
+                    onDownloadPreset = viewModel::downloadModelPreset,
+                    onCancelDownload = viewModel::cancelModelDownload,
+                    onImportCustomGguf = viewModel::importCustomGguf,
+                    onSelectModel = viewModel::selectInstalledModel,
+                    onDeleteModel = viewModel::deleteInstalledModel,
+                    onUnloadModel = viewModel::unloadAiModel,
+                    onUpdateAiConfig = viewModel::updateLocalAiConfig,
+                    onBack = { navController.popBackStack() }
+                )
+            }
             composable(SETTINGS_HUB_ROUTE) {
                 SettingsHubScreen(
                     state = state,
                     onOpenSection = { section -> navController.navigate(section.route) },
-                    onOpenGearTracker = { navController.navigate(GEAR_TRACKER_ROUTE) }
+                    onOpenGearTracker = { navController.navigate(GEAR_TRACKER_ROUTE) },
+                    onOpenLocalAi = { navController.navigate("ai_coach/2") }
                 )
             }
             composable(SettingsSection.APPEARANCE.route) {

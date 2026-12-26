@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.garnew.app.R
 import com.garnew.app.data.local.dao.ActivityDao
+import com.garnew.app.data.local.dao.AiReviewDao
 import com.garnew.app.data.local.dao.BodyMetricDao
 import com.garnew.app.data.local.dao.CaffeineDao
 import com.garnew.app.data.local.dao.CustomTagDao
@@ -18,6 +19,7 @@ import com.garnew.app.data.local.dao.PainLogDao
 import com.garnew.app.data.local.dao.StrengthDao
 import com.garnew.app.data.local.dao.SupplementDao
 import com.garnew.app.data.local.entity.ActivityEntity
+import com.garnew.app.data.local.entity.AiReviewEntity
 import com.garnew.app.data.local.entity.BodyMetricEntity
 import com.garnew.app.data.local.entity.CaffeineLogEntity
 import com.garnew.app.data.local.entity.CustomTagEntity
@@ -40,6 +42,7 @@ import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.Gender
 import com.garnew.app.domain.model.HrZoneConfig
 import com.garnew.app.domain.model.HrZoneMethod
+import com.garnew.app.domain.model.LocalAiConfig
 import com.garnew.app.domain.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.Serializable
@@ -92,7 +95,9 @@ data class GarnewBackupPayload(
     val painLogs: List<BackupPainLog> = emptyList(),
     val napLogs: List<BackupNapLog> = emptyList(),
     val strengthSets: List<BackupStrengthSet> = emptyList(),
-    val algorithmConfig: AlgorithmConfig? = null
+    val algorithmConfig: AlgorithmConfig? = null,
+    val aiReviews: List<BackupAiReview> = emptyList(),
+    val localAiConfig: LocalAiConfig? = null
 )
 
 @Serializable
@@ -274,6 +279,22 @@ data class BackupStrengthSet(
     val rpe: Int = 7
 )
 
+@Serializable
+data class BackupAiReview(
+    val dateIso: String,
+    val timestampEpochMs: Long,
+    val kind: String,
+    val title: String,
+    val body: String,
+    val modelName: String,
+    val readinessAtTime: Int = 0,
+    val hrvAtTime: Double = 0.0,
+    val rhrAtTime: Int = 0,
+    val sleepMinAtTime: Int = 0,
+    val anomalyRiskPct: Int = 0,
+    val sentAsNotification: Boolean = false
+)
+
 @Singleton
 class BackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -291,6 +312,7 @@ class BackupManager @Inject constructor(
     private val painLogDao: PainLogDao,
     private val napDao: NapDao,
     private val strengthDao: StrengthDao,
+    private val aiReviewDao: AiReviewDao,
     private val preferencesRepository: UserPreferencesRepository,
     private val text: AndroidGarnewTextProvider,
     private val json: Json
@@ -437,7 +459,24 @@ class BackupManager @Inject constructor(
             strengthSets = strengthDao.getAll().map {
                 BackupStrengthSet(it.dateIso, it.timestampEpochMs, it.exerciseKey, it.exerciseName, it.muscleGroup, it.setsCount, it.reps, it.weightKg, it.rpe)
             },
-            algorithmConfig = prefs.algorithmConfig
+            algorithmConfig = prefs.algorithmConfig,
+            aiReviews = aiReviewDao.getAll().map {
+                BackupAiReview(
+                    dateIso = it.dateIso,
+                    timestampEpochMs = it.timestampEpochMs,
+                    kind = it.kind,
+                    title = it.title,
+                    body = it.body,
+                    modelName = it.modelName,
+                    readinessAtTime = it.readinessAtTime,
+                    hrvAtTime = it.hrvAtTime,
+                    rhrAtTime = it.rhrAtTime,
+                    sleepMinAtTime = it.sleepMinAtTime,
+                    anomalyRiskPct = it.anomalyRiskPct,
+                    sentAsNotification = it.sentAsNotification
+                )
+            },
+            localAiConfig = prefs.localAiConfig.copy(activeModelPath = "", activeModelName = "")
         )
 
         val serialized = json.encodeToString(payload)
@@ -481,6 +520,15 @@ class BackupManager @Inject constructor(
             )
         )
         payload.algorithmConfig?.let { preferencesRepository.updateAlgorithmConfig(it) }
+        payload.localAiConfig?.let { restored ->
+            val current = preferencesRepository.getSnapshot().localAiConfig
+            preferencesRepository.updateLocalAiConfig(
+                restored.copy(
+                    activeModelPath = current.activeModelPath,
+                    activeModelName = current.activeModelName
+                )
+            )
+        }
         preferencesRepository.restoreSupportPromptPreference(
             dismissedForever = payload.supportPromptDismissedForever,
             shownCount = payload.supportPromptShownCount,
@@ -508,6 +556,7 @@ class BackupManager @Inject constructor(
         painLogDao.clearAll()
         napDao.clearAll()
         strengthDao.clearAll()
+        aiReviewDao.clearAll()
 
         dailyMetricDao.upsertAll(payload.dailyMetrics.map {
             DailyMetricEntity(
@@ -637,6 +686,22 @@ class BackupManager @Inject constructor(
                 reps = it.reps,
                 weightKg = it.weightKg,
                 rpe = it.rpe
+            )
+        })
+        aiReviewDao.insertAll(payload.aiReviews.map {
+            AiReviewEntity(
+                dateIso = it.dateIso,
+                timestampEpochMs = it.timestampEpochMs,
+                kind = it.kind,
+                title = it.title,
+                body = it.body,
+                modelName = it.modelName,
+                readinessAtTime = it.readinessAtTime,
+                hrvAtTime = it.hrvAtTime,
+                rhrAtTime = it.rhrAtTime,
+                sleepMinAtTime = it.sleepMinAtTime,
+                anomalyRiskPct = it.anomalyRiskPct,
+                sentAsNotification = it.sentAsNotification
             )
         })
 

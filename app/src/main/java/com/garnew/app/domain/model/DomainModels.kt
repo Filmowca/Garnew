@@ -1031,3 +1031,104 @@ data class AlgorithmConfig(
         }
     }
 }
+
+// =============================================================================
+// v1.5.0: On-Device ML Engine + Local GGUF AI Coach & Longitudinal Review History
+// =============================================================================
+
+enum class TrendDirection {
+    RISING,
+    STABLE,
+    DECLINING
+}
+
+data class MetricForecast(
+    val metricKey: String,
+    val currentValue: Double,
+    val projected5dValue: Double,
+    val dailySlope: Double,
+    val direction: TrendDirection
+)
+
+data class PersonalizedWeightSuggestion(
+    val hrvWeightPct: Int,
+    val rhrWeightPct: Int,
+    val sleepWeightPct: Int,
+    val bodyBatteryWeightPct: Int,
+    val sampleDays: Int,
+    val confidenceR2: Double
+)
+
+data class LocalMlAnalysisResult(
+    val sampleDays: Int,
+    val mahalanobisDistance: Double,        // 0..6+ (normal < 2.2, watch 2.2..3.2, high > 3.2)
+    val multivariateAnomalyRiskPct: Int,    // 0..100%
+    val anomalyLevel: HealthRadarLevel,
+    val topAnomalyDrivers: List<String>,    // e.g. ["HRV (-1.1 SD)", "RHR (+0.9 SD)"]
+    val hrvForecast: MetricForecast?,
+    val rhrForecast: MetricForecast?,
+    val sleepForecast: MetricForecast?,
+    val suggestedWeights: PersonalizedWeightSuggestion?
+)
+
+enum class AiReviewKind {
+    MORNING_NIGHT_REVIEW,
+    DAY_SUMMARY,
+    TREND_CHECK
+}
+
+data class AiReviewRecord(
+    val id: Long = 0L,
+    val date: LocalDate,
+    val createdAtEpochMs: Long,
+    val kind: AiReviewKind,
+    val title: String,
+    val content: String,
+    val modelName: String,
+    val mlAnomalyRiskPct: Int,
+    val readinessScore: Int,
+    val hrvMs: Double,
+    val rhrBpm: Int,
+    val sleepMin: Int,
+    val sentAsNotification: Boolean = false
+)
+
+data class AiChatMessage(
+    val id: Long = 0L,
+    val timestampEpochMs: Long,
+    val role: String, // "user" or "assistant"
+    val content: String,
+    val modelName: String = ""
+)
+
+data class LocalModelPreset(
+    val id: String,
+    val displayName: String,
+    val fileName: String,
+    val downloadUrl: String,
+    val approxSizeGb: Double,
+    val recommendedRamGb: Int,
+    val tierTag: String, // FLAGSHIP, POLISH, ULTRA, LIGHT
+    val isRecommended: Boolean = false
+)
+
+@Serializable
+data class LocalAiConfig(
+    val activeModelPath: String = "",
+    val activeModelName: String = "",
+    val contextLength: Int = 4096,
+    val numThreads: Int = 4,
+    val temperature: Float = 0.45f,
+    val maxTokens: Int = 512,
+    val enableThinkingMode: Boolean = false,
+    val autoReviewNotificationsEnabled: Boolean = true
+) {
+    val hasModelConfigured: Boolean get() = activeModelPath.isNotBlank()
+
+    fun clamped(): LocalAiConfig = copy(
+        contextLength = contextLength.coerceIn(1024, 8192),
+        numThreads = numThreads.coerceIn(1, 8),
+        temperature = temperature.coerceIn(0.05f, 1.2f),
+        maxTokens = maxTokens.coerceIn(128, 1024)
+    )
+}

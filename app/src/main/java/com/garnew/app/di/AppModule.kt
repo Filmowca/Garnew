@@ -5,6 +5,8 @@ import androidx.room.Room
 import com.garnew.app.BuildConfig
 import com.garnew.app.data.local.GarnewDatabase
 import com.garnew.app.data.local.dao.ActivityDao
+import com.garnew.app.data.local.dao.AiChatDao
+import com.garnew.app.data.local.dao.AiReviewDao
 import com.garnew.app.data.local.dao.BodyMetricDao
 import com.garnew.app.data.local.dao.CaffeineDao
 import com.garnew.app.data.local.dao.CustomTagDao
@@ -65,7 +67,8 @@ object AppModule {
                 GarnewDatabase.MIGRATION_3_4,
                 GarnewDatabase.MIGRATION_4_5,
                 GarnewDatabase.MIGRATION_5_6,
-                GarnewDatabase.MIGRATION_6_7
+                GarnewDatabase.MIGRATION_6_7,
+                GarnewDatabase.MIGRATION_7_8
             )
             .fallbackToDestructiveMigration()
             .build()
@@ -111,6 +114,12 @@ object AppModule {
 
     @Provides
     fun provideStrengthDao(db: GarnewDatabase): StrengthDao = db.strengthDao()
+
+    @Provides
+    fun provideAiReviewDao(db: GarnewDatabase): AiReviewDao = db.aiReviewDao()
+
+    @Provides
+    fun provideAiChatDao(db: GarnewDatabase): AiChatDao = db.aiChatDao()
 
     @Provides
     @Singleton

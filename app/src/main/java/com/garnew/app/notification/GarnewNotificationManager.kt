@@ -33,6 +33,7 @@ class GarnewNotificationManager @Inject constructor(
         const val CHANNEL_RADAR = "garnew_health_radar"
         const val CHANNEL_SPORT = "garnew_sport_gear"
         const val CHANNEL_SUPPLEMENTS = "garnew_supplements"
+        const val CHANNEL_AI_REVIEWS = "garnew_ai_reviews"
 
         const val NOTIF_ID_MORNING = 1001
         const val NOTIF_ID_RADAR = 1002
@@ -40,6 +41,7 @@ class GarnewNotificationManager @Inject constructor(
         const val NOTIF_ID_POST_WORKOUT_RPE = 1004
         const val NOTIF_ID_GEAR_ALERT = 1005
         const val NOTIF_ID_SUPPLEMENT = 1006
+        const val NOTIF_ID_AI_REVIEW = 1007
 
         const val ACTION_RADAR_FEEL_OK = "com.garnew.app.action.RADAR_FEEL_OK"
         const val ACTION_RADAR_STRESS_FATIGUE = "com.garnew.app.action.RADAR_STRESS_FATIGUE"
@@ -87,10 +89,19 @@ class GarnewNotificationManager @Inject constructor(
             description = text.string(R.string.notif_channel_supp_desc)
         }
 
+        val aiChannel = NotificationChannel(
+            CHANNEL_AI_REVIEWS,
+            text.string(R.string.notif_channel_ai_name),
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = text.string(R.string.notif_channel_ai_desc)
+        }
+
         manager.createNotificationChannel(morningChannel)
         manager.createNotificationChannel(radarChannel)
         manager.createNotificationChannel(sportChannel)
         manager.createNotificationChannel(suppChannel)
+        manager.createNotificationChannel(aiChannel)
     }
 
     fun showMorningSummaryNotification(title: String, body: String) {
@@ -239,6 +250,22 @@ class GarnewNotificationManager @Inject constructor(
             .build()
 
         NotificationManagerCompat.from(context).notify(NOTIF_ID_SUPPLEMENT, notification)
+    }
+
+    fun showAiReviewNotification(title: String, body: String): Boolean {
+        if (!canPostNotifications()) return false
+        val notification = NotificationCompat.Builder(context, CHANNEL_AI_REVIEWS)
+            .setSmallIcon(R.drawable.ic_notification_garnew)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(openAppPendingIntent(17))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+
+        NotificationManagerCompat.from(context).notify(NOTIF_ID_AI_REVIEW, notification)
+        return true
     }
 
     fun cancelSupplementNotification() {

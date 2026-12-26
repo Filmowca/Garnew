@@ -4,6 +4,8 @@ import android.net.Uri
 import com.garnew.app.data.backup.BackupManager
 import com.garnew.app.data.importer.LocalActivityImporter
 import com.garnew.app.data.local.dao.ActivityDao
+import com.garnew.app.data.local.dao.AiChatDao
+import com.garnew.app.data.local.dao.AiReviewDao
 import com.garnew.app.data.local.dao.BodyMetricDao
 import com.garnew.app.data.local.dao.CaffeineDao
 import com.garnew.app.data.local.dao.CustomTagDao
@@ -18,6 +20,8 @@ import com.garnew.app.data.local.dao.PainLogDao
 import com.garnew.app.data.local.dao.StrengthDao
 import com.garnew.app.data.local.dao.SupplementDao
 import com.garnew.app.data.local.encodeTags
+import com.garnew.app.data.local.entity.AiChatMessageEntity
+import com.garnew.app.data.local.entity.AiReviewEntity
 import com.garnew.app.data.local.entity.BodyMetricEntity
 import com.garnew.app.data.local.entity.CaffeineLogEntity
 import com.garnew.app.data.local.entity.CustomTagEntity
@@ -41,6 +45,9 @@ import com.garnew.app.data.source.HealthConnectAvailability
 import com.garnew.app.data.source.HealthConnectDataSource
 import com.garnew.app.data.source.HealthConnectSyncSummary
 import com.garnew.app.domain.model.ActivityRecord
+import com.garnew.app.domain.model.AiChatMessage
+import com.garnew.app.domain.model.AiReviewKind
+import com.garnew.app.domain.model.AiReviewRecord
 import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.BodyMetric
@@ -58,6 +65,7 @@ import com.garnew.app.domain.model.HrZoneConfig
 import com.garnew.app.domain.model.HydrationLog
 import com.garnew.app.domain.model.IllnessEpisode
 import com.garnew.app.domain.model.JournalEntry
+import com.garnew.app.domain.model.LocalAiConfig
 import com.garnew.app.domain.model.MuscleGroup
 import com.garnew.app.domain.model.NapLog
 import com.garnew.app.domain.model.PainLog
@@ -92,6 +100,8 @@ class GarnewRepository @Inject constructor(
     private val painLogDao: PainLogDao,
     private val napDao: NapDao,
     private val strengthDao: StrengthDao,
+    private val aiReviewDao: AiReviewDao,
+    private val aiChatDao: AiChatDao,
     private val preferencesRepository: UserPreferencesRepository,
     private val apiDataSource: GarminPersonalApiDataSource,
     private val healthConnectDataSource: HealthConnectDataSource,
@@ -142,6 +152,12 @@ class GarnewRepository @Inject constructor(
 
     val strengthSetsFlow: Flow<List<StrengthSetLog>> =
         strengthDao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    val aiReviewsFlow: Flow<List<AiReviewRecord>> =
+        aiReviewDao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    val aiChatMessagesFlow: Flow<List<AiChatMessage>> =
+        aiChatDao.observeAll().map { list -> list.map { it.toDomain() } }
 
     val preferencesFlow: Flow<UserPreferences> = preferencesRepository.preferencesFlow
 
@@ -199,6 +215,8 @@ class GarnewRepository @Inject constructor(
         painLogDao.clearAll()
         napDao.clearAll()
         strengthDao.clearAll()
+        aiReviewDao.clearAll()
+        aiChatDao.clearAll()
         preferencesRepository.setRecoveryMode(false)
         preferencesRepository.updateSyncStatus(0L, "")
     }
@@ -647,5 +665,64 @@ class GarnewRepository @Inject constructor(
 
     suspend fun markMorningReportSeen(date: LocalDate = LocalDate.now()) {
         preferencesRepository.markMorningReportSeen(date.toString())
+    }
+
+    // --- v1.5.0: Local AI reviews, chat & config ---
+    suspend fun saveAiReview(
+        kind: AiReviewKind,
+        title: String,
+        body: String,
+        modelName: String,
+        readinessAtTime: Int = 0,
+        hrvAtTime: Double = 0.0,
+        rhrAtTime: Int = 0,
+        sleepMinAtTime: Int = 0,
+        anomalyRiskPct: Int = 0,
+        sentAsNotification: Boolean = false,
+        date: LocalDate = LocalDate.now()
+    ): Long {
+        return aiReviewDao.insert(
+            AiReviewEntity(
+                dateIso = date.toString(),
+                timestampEpochMs = System.currentTimeMillis(),
+                kind = kind.name,
+                title = title.trim(),
+                body = body.trim(),
+                modelName = modelName.trim(),
+                readinessAtTime = readinessAtTime,
+                hrvAtTime = hrvAtTime,
+                rhrAtTime = rhrAtTime,
+                sleepMinAtTime = sleepMinAtTime,
+                anomalyRiskPct = anomalyRiskPct,
+                sentAsNotification = sentAsNotification
+            )
+        )
+    }
+
+    suspend fun deleteAiReview(id: Long) {
+        aiReviewDao.deleteById(id)
+    }
+
+    suspend fun clearAiReviews() {
+        aiReviewDao.clearAll()
+    }
+
+    suspend fun saveAiChatMessage(isUser: Boolean, text: String, modelName: String = ""): Long {
+        return aiChatDao.insert(
+            AiChatMessageEntity(
+                timestampEpochMs = System.currentTimeMillis(),
+                isUser = isUser,
+                text = text.trim(),
+                modelName = modelName.trim()
+            )
+        )
+    }
+
+    suspend fun clearAiChat() {
+        aiChatDao.clearAll()
+    }
+
+    suspend fun updateLocalAiConfig(config: LocalAiConfig) {
+        preferencesRepository.updateLocalAiConfig(config)
     }
 }

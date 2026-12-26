@@ -5,6 +5,8 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.garnew.app.data.local.dao.ActivityDao
+import com.garnew.app.data.local.dao.AiChatDao
+import com.garnew.app.data.local.dao.AiReviewDao
 import com.garnew.app.data.local.dao.BodyMetricDao
 import com.garnew.app.data.local.dao.CaffeineDao
 import com.garnew.app.data.local.dao.CustomTagDao
@@ -19,6 +21,8 @@ import com.garnew.app.data.local.dao.PainLogDao
 import com.garnew.app.data.local.dao.StrengthDao
 import com.garnew.app.data.local.dao.SupplementDao
 import com.garnew.app.data.local.entity.ActivityEntity
+import com.garnew.app.data.local.entity.AiChatMessageEntity
+import com.garnew.app.data.local.entity.AiReviewEntity
 import com.garnew.app.data.local.entity.BodyMetricEntity
 import com.garnew.app.data.local.entity.CaffeineLogEntity
 import com.garnew.app.data.local.entity.CustomTagEntity
@@ -50,9 +54,11 @@ import com.garnew.app.data.local.entity.SupplementIntakeEntity
         SupplementIntakeEntity::class,
         PainLogEntity::class,
         NapLogEntity::class,
-        StrengthSetEntity::class
+        StrengthSetEntity::class,
+        AiReviewEntity::class,
+        AiChatMessageEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class GarnewDatabase : RoomDatabase() {
@@ -70,6 +76,8 @@ abstract class GarnewDatabase : RoomDatabase() {
     abstract fun painLogDao(): PainLogDao
     abstract fun napDao(): NapDao
     abstract fun strengthDao(): StrengthDao
+    abstract fun aiReviewDao(): AiReviewDao
+    abstract fun aiChatDao(): AiChatDao
 
     companion object {
         val MIGRATION_2_3 = object : Migration(2, 3) {
@@ -235,6 +243,44 @@ abstract class GarnewDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `garminHrvStatus` TEXT")
                 db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `garminHrvBalancedLow` REAL")
                 db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `garminHrvBalancedHigh` REAL")
+            }
+        }
+
+        /**
+         * Adds local on-device AI review history and local AI chat tables (v1.5.0).
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_reviews` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `dateIso` TEXT NOT NULL,
+                        `timestampEpochMs` INTEGER NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `body` TEXT NOT NULL,
+                        `modelName` TEXT NOT NULL,
+                        `readinessAtTime` INTEGER NOT NULL,
+                        `hrvAtTime` REAL NOT NULL,
+                        `rhrAtTime` INTEGER NOT NULL,
+                        `sleepMinAtTime` INTEGER NOT NULL,
+                        `anomalyRiskPct` INTEGER NOT NULL,
+                        `sentAsNotification` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ai_chat_messages` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `timestampEpochMs` INTEGER NOT NULL,
+                        `isUser` INTEGER NOT NULL,
+                        `text` TEXT NOT NULL,
+                        `modelName` TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
             }
         }
     }

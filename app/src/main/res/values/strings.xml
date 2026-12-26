@@ -1054,4 +1054,92 @@
     <string name="origin_garmin_api">Garmin API</string>
     <string name="origin_calculated">Calculated</string>
     <string name="fitness_age_achievable_format">Achievable: %1$s yrs</string>
+
+    <!-- v1.5.0: On-Device Local AI & ML Suite -->
+    <string name="btn_delete">Delete</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="notif_channel_ai_name">AI Data Reviews</string>
+    <string name="notif_channel_ai_desc">Local on-device AI morning, evening, and trend review summaries.</string>
+    <string name="settings_local_ai_title">Local AI &amp; Models (GGUF)</string>
+    <string name="settings_summary_local_ai_ml_only">On-Device ML active · tap to download local LLM</string>
+    <string name="today_ai_card_title">Local AI Review &amp; Trends</string>
+    <string name="today_ai_card_sub">Generate a 100% offline day/night briefing, track longitudinal trends, or chat with your Garmin data.</string>
+
+    <string name="ai_coach_title">Local AI Coach</string>
+    <string name="ai_tab_reviews">Reviews</string>
+    <string name="ai_tab_chat">AI Chat</string>
+    <string name="ai_tab_models">Models</string>
+    <string name="ai_model_local_ml_only">On-Device ML (no GGUF loaded)</string>
+    <string name="ai_review_title_morning">Morning / Night Review</string>
+    <string name="ai_review_title_day">Day Summary</string>
+    <string name="ai_review_title_trend">7–30d Trend Analysis</string>
+    <string name="ai_review_card_title">Generate AI Review</string>
+    <string name="ai_active_engine_llm">Active model: %1$s</string>
+    <string name="ai_active_engine_ml_hint">Using On-Device ML · add a GGUF model for full narrative</string>
+    <string name="ai_get_model_btn">Models</string>
+    <string name="ai_btn_morning_review">Night review</string>
+    <string name="ai_btn_day_review">Day summary</string>
+    <string name="ai_btn_trend_review">Analyze 7–30d trends</string>
+    <string name="ai_send_as_notification_toggle">Deliver summary as phone &amp; Garmin watch notification</string>
+    <string name="ai_generating_label">Generating locally on-device…</string>
+    <string name="ai_stop_btn">Stop</string>
+    <string name="ai_send_btn">Send</string>
+    <string name="ai_review_saved_and_notified">AI review saved to local history &amp; sent as notification.</string>
+    <string name="ai_review_saved_only">AI review saved to local history.</string>
+    <string name="ai_generation_error">Local AI generation failed.</string>
+
+    <string name="ai_ml_card_title">On-Device ML Analytics</string>
+    <string name="ai_ml_risk_pill">ML Risk %1$d%%</string>
+    <string name="ai_ml_sleep_5d">Sleep 5d</string>
+    <string name="ai_ml_ridge_summary">Ridge ML personalized Readiness weights (%5$d days): HRV %1$d%% · RHR %2$d%% · Sleep %3$d%% · BB %4$d%%</string>
+    <string name="ai_ml_apply_weights_btn">Apply ML weights to Algorithm Lab</string>
+    <string name="ai_ml_weights_applied">Personalized ML Readiness weights applied!</string>
+
+    <string name="ai_history_title">Saved AI Review History (%1$d)</string>
+    <string name="ai_clear_history_btn">Clear</string>
+    <string name="ai_history_empty">No saved AI reviews yet. Generate a Night or Day review above — Garnew stores it locally and compares future trends against your history.</string>
+    <string name="ai_history_cleared">Local AI review history cleared.</string>
+
+    <string name="ai_chat_no_model_banner">No GGUF model downloaded yet — chat replies will use On-Device ML until you add a model.</string>
+    <string name="ai_chat_no_model_reply">No GGUF LLM model is loaded yet (download Qwen3 4B or Bielik 4.5B in the Models tab for full conversational Q&amp;A). Here is your verified On-Device ML snapshot:</string>
+    <string name="ai_clear_chat_btn">Clear chat</string>
+    <string name="ai_chat_cleared">Local AI chat history cleared.</string>
+    <string name="ai_chat_empty_hint">Ask anything about your real Garmin API metrics, sleep, HRV, workouts, or trends. 100% offline on your phone — zero cloud servers.</string>
+    <string name="ai_chat_input_hint">Ask about your data…</string>
+    <string name="ai_prompt_q1">How was my night &amp; recovery?</string>
+    <string name="ai_prompt_q2">Can I train hard today?</string>
+    <string name="ai_prompt_q3">What is my 7-day HRV &amp; sleep trend?</string>
+    <string name="ai_prompt_q4">How do my habits affect sleep?</string>
+
+    <string name="ai_offline_badge_title">100% Local On-Device AI (llama.cpp)</string>
+    <string name="ai_offline_badge_sub">Models run completely offline in private app storage. Informational wellness tool only — not medical advice.</string>
+    <string name="ai_unload_ram_btn">Free RAM</string>
+    <string name="ai_downloading_fmt">Downloading %1$s (%2$d / %3$d MB)…</string>
+    <string name="ai_presets_section_title">Verified Open-Weights Models (1-Tap)</string>
+    <string name="ai_tier_flagship">Flagship · Recommended</string>
+    <string name="ai_tier_polish">Polish Specialist</string>
+    <string name="ai_tier_ultra">Ultra · 12–16 GB RAM</string>
+    <string name="ai_tier_light">Light · Fast</string>
+    <string name="ai_download_model_btn">Download GGUF</string>
+    <string name="ai_activate_model_btn">Activate</string>
+    <string name="ai_active_model_badge">Active</string>
+    <string name="ai_model_downloaded_msg">Model downloaded &amp; activated: %1$s</string>
+    <string name="ai_model_download_error">Model download failed.</string>
+    <string name="ai_model_imported_msg">Custom GGUF imported &amp; activated: %1$s</string>
+    <string name="ai_model_import_error">Invalid or unreadable GGUF file.</string>
+    <string name="ai_model_activated_msg">Active local model: %1$s</string>
+    <string name="ai_model_deleted_msg">Deleted model: %1$s</string>
+    <string name="ai_model_unloaded_msg">Local LLM unloaded from RAM.</string>
+
+    <string name="ai_byom_title">Bring Your Own Model (.gguf)</string>
+    <string name="ai_byom_sub">Import any custom quantized .gguf file from phone storage (Llama, Gemma, Qwen, Bielik, Mistral). Header is verified locally.</string>
+    <string name="ai_byom_pick_btn">Import .gguf file</string>
+
+    <string name="ai_geek_params_title">Runtime Tuning (Geek)</string>
+    <string name="ai_param_threads">CPU threads: %1$d</string>
+    <string name="ai_param_context">Context window: %1$d tokens</string>
+    <string name="ai_param_temp">Temperature: %1$s</string>
+    <string name="ai_param_max_tokens">Max response tokens: %1$d</string>
+    <string name="ai_param_thinking_title">Show reasoning (&lt;think&gt;)</string>
+    <string name="ai_param_thinking_sub">Enable Qwen3 deep step-by-step thinking (slower, more thorough).</string>
 </resources>

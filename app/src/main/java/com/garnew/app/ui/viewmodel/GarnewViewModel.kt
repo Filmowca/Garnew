@@ -9,6 +9,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.garnew.app.BuildConfig
 import com.garnew.app.R
+import com.garnew.app.data.ai.InstalledLocalModel
+import com.garnew.app.data.ai.LocalLlmManager
+import com.garnew.app.data.ai.ModelDownloadState
 import com.garnew.app.data.preferences.UserPreferences
 import com.garnew.app.data.report.HealthPdfReportGenerator
 import com.garnew.app.data.repository.GarnewRepository
@@ -19,6 +22,7 @@ import com.garnew.app.data.updater.ApkInstallResult
 import com.garnew.app.data.updater.AvailableUpdate
 import com.garnew.app.data.updater.GitHubReleaseUpdater
 import com.garnew.app.data.updater.UpdateCheckResult
+import com.garnew.app.domain.engine.AiContextBuilder
 import com.garnew.app.domain.engine.BaselineEngine
 import com.garnew.app.domain.engine.CircadianEngine
 import com.garnew.app.domain.engine.CycleEngine
@@ -30,6 +34,7 @@ import com.garnew.app.domain.engine.HealthRadarEngine
 import com.garnew.app.domain.engine.HeartRateZoneCalculator
 import com.garnew.app.domain.engine.HydrationAndCaffeineEngine
 import com.garnew.app.domain.engine.InsightsTranslatorEngine
+import com.garnew.app.domain.engine.LocalMlAnalyticsEngine
 import com.garnew.app.domain.engine.ReadinessEngine
 import com.garnew.app.domain.engine.StreakAndBadgeEngine
 import com.garnew.app.domain.engine.StrengthAndMuscleEngine
@@ -37,6 +42,9 @@ import com.garnew.app.domain.engine.TrainingLoadEngine
 import com.garnew.app.domain.engine.WeightTrendEngine
 import com.garnew.app.domain.engine.WrappedSummaryEngine
 import com.garnew.app.domain.model.ActivityRecord
+import com.garnew.app.domain.model.AiChatMessage
+import com.garnew.app.domain.model.AiReviewKind
+import com.garnew.app.domain.model.AiReviewRecord
 import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.BaselineSnapshot
@@ -66,6 +74,9 @@ import com.garnew.app.domain.model.HydrationCaffeineResult
 import com.garnew.app.domain.model.HydrationLog
 import com.garnew.app.domain.model.IllnessEpisode
 import com.garnew.app.domain.model.JournalEntry
+import com.garnew.app.domain.model.LocalAiConfig
+import com.garnew.app.domain.model.LocalMlAnalysisResult
+import com.garnew.app.domain.model.LocalModelPreset
 import com.garnew.app.domain.model.MuscleGroup
 import com.garnew.app.domain.model.NapLog
 import com.garnew.app.domain.model.PainLog
@@ -91,6 +102,7 @@ import com.garnew.app.widget.GarnewGlanceWidget
 import com.garnew.app.worker.WorkScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -159,7 +171,16 @@ data class GarnewUiState(
     val apiDiagnostics: GarminApiDiagnostics? = null,
     val updater: UpdaterUiState = UpdaterUiState(),
     val showSupportPrompt: Boolean = false,
-    val showSupportDontShowCheckbox: Boolean = false
+    val showSupportDontShowCheckbox: Boolean = false,
+    // v1.5.0: On-Device ML + Local GGUF AI Coach & Longitudinal Reviews
+    val localMl: LocalMlAnalysisResult? = null,
+    val aiReviews: List<AiReviewRecord> = emptyList(),
+    val aiChatMessages: List<AiChatMessage> = emptyList(),
+    val aiStreamingText: String = "",
+    val isAiGenerating: Boolean = false,
+    val installedModels: List<InstalledLocalModel> = emptyList(),
+    val loadedModelPath: String? = null,
+    val modelDownloadState: ModelDownloadState = ModelDownloadState()
 )
 
 @HiltViewModel
@@ -183,6 +204,9 @@ class GarnewViewModel @Inject constructor(
     private val cycleEngine: CycleEngine,
     private val dailyPulseEngine: DailyPulseEngine,
     private val wrappedSummaryEngine: WrappedSummaryEngine,
+    private val localMlAnalyticsEngine: LocalMlAnalyticsEngine,
+    private val aiContextBuilder: AiContextBuilder,
+    private val localLlmManager: LocalLlmManager,
     private val pdfReportGenerator: HealthPdfReportGenerator,
     private val shareCardGenerator: ShareCardGenerator,
     private val notificationManager: GarnewNotificationManager,
@@ -204,6 +228,9 @@ class GarnewViewModel @Inject constructor(
     private val morningReportDismissedThisSession = MutableStateFlow(false)
     private val localeRefreshCounter = MutableStateFlow(0)
     private val healthConnectConnectedFlow = MutableStateFlow(false)
+    private val aiStreamingTextFlow = MutableStateFlow("")
+    private val isAiGeneratingFlow = MutableStateFlow(false)
+    private var aiGenerationJob: Job? = null
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -297,8 +324,49 @@ class GarnewViewModel @Inject constructor(
         val localeTick: Int,
         val apiDiagnostics: GarminApiDiagnostics?,
         val morningForceOpen: Boolean,
-        val morningDismissedSession: Boolean
+        val morningDismissedSession: Boolean,
+        val aiBundle: AiRuntimeBundle
     )
+
+    private data class AiRuntimeBundle(
+        val reviews: List<AiReviewRecord>,
+        val chatMessages: List<AiChatMessage>,
+        val streamingText: String,
+        val isGenerating: Boolean,
+        val installedModels: List<InstalledLocalModel>,
+        val loadedModelPath: String?,
+        val downloadState: ModelDownloadState
+    )
+
+    private val aiDataFlow = combine(
+        repository.aiReviewsFlow,
+        repository.aiChatMessagesFlow,
+        aiStreamingTextFlow,
+        isAiGeneratingFlow
+    ) { reviews, chat, stream, generating ->
+        arrayOf(reviews, chat, stream, generating)
+    }
+
+    private val aiModelFlow = combine(
+        localLlmManager.installedModels,
+        localLlmManager.loadedPathFlow,
+        localLlmManager.downloadState
+    ) { installed, loaded, dl ->
+        Triple(installed, loaded, dl)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private val aiRuntimeFlow = combine(aiDataFlow, aiModelFlow) { data, model ->
+        AiRuntimeBundle(
+            reviews = data[0] as List<AiReviewRecord>,
+            chatMessages = data[1] as List<AiChatMessage>,
+            streamingText = data[2] as String,
+            isGenerating = data[3] as Boolean,
+            installedModels = model.first,
+            loadedModelPath = model.second,
+            downloadState = model.third
+        )
+    }
 
     private val coreDataFlow = combine(
         repository.dailyMetricsFlow,
@@ -314,9 +382,10 @@ class GarnewViewModel @Inject constructor(
         localeRefreshCounter,
         repository.apiDiagnosticsFlow,
         morningReportForceOpenFlow,
-        morningReportDismissedThisSession
-    ) { tick, diag, forceOpen, dismissed ->
-        arrayOf(tick, diag, forceOpen, dismissed)
+        morningReportDismissedThisSession,
+        aiRuntimeFlow
+    ) { tick, diag, forceOpen, dismissed, ai ->
+        arrayOf(tick, diag, forceOpen, dismissed, ai)
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -335,7 +404,8 @@ class GarnewViewModel @Inject constructor(
             localeTick = extra[0] as Int,
             apiDiagnostics = extra[1] as GarminApiDiagnostics?,
             morningForceOpen = extra[2] as Boolean,
-            morningDismissedSession = extra[3] as Boolean
+            morningDismissedSession = extra[3] as Boolean,
+            aiBundle = extra[4] as AiRuntimeBundle
         )
     }
 
@@ -412,7 +482,14 @@ class GarnewViewModel @Inject constructor(
                 trendPeriodDays = ctrl.periodDays,
                 updater = ctrl.updater,
                 showSupportPrompt = eligibleForSupport,
-                showSupportDontShowCheckbox = prefs.supportPromptShownCount >= 1
+                showSupportDontShowCheckbox = prefs.supportPromptShownCount >= 1,
+                aiReviews = ctrl.aiBundle.reviews,
+                aiChatMessages = ctrl.aiBundle.chatMessages,
+                aiStreamingText = ctrl.aiBundle.streamingText,
+                isAiGenerating = ctrl.aiBundle.isGenerating,
+                installedModels = ctrl.aiBundle.installedModels,
+                loadedModelPath = ctrl.aiBundle.loadedModelPath,
+                modelDownloadState = ctrl.aiBundle.downloadState
             )
         }
 
@@ -566,6 +643,7 @@ class GarnewViewModel @Inject constructor(
             today = today,
             config = algoCfg
         )
+        val localMl = localMlAnalyticsEngine.analyze(sortedMetrics, sickDates)
         val nowHour = java.time.LocalTime.now().hour
         val autoMorningEligible = prefs.onboardingCompleted &&
             prefs.morningReportEnabled &&
@@ -619,7 +697,15 @@ class GarnewViewModel @Inject constructor(
             apiDiagnostics = ctrl.apiDiagnostics,
             updater = ctrl.updater,
             showSupportPrompt = eligibleForSupport,
-            showSupportDontShowCheckbox = prefs.supportPromptShownCount >= 1
+            showSupportDontShowCheckbox = prefs.supportPromptShownCount >= 1,
+            localMl = localMl,
+            aiReviews = ctrl.aiBundle.reviews,
+            aiChatMessages = ctrl.aiBundle.chatMessages,
+            aiStreamingText = ctrl.aiBundle.streamingText,
+            isAiGenerating = ctrl.aiBundle.isGenerating,
+            installedModels = ctrl.aiBundle.installedModels,
+            loadedModelPath = ctrl.aiBundle.loadedModelPath,
+            modelDownloadState = ctrl.aiBundle.downloadState
         )
     }.stateIn(
         scope = viewModelScope,
@@ -1392,6 +1478,379 @@ class GarnewViewModel @Inject constructor(
         morningReportDismissedThisSession.value = true
         viewModelScope.launch {
             repository.markMorningReportSeen(LocalDate.now())
+        }
+    }
+
+    // =========================================================================
+    // v1.5.0: On-Device ML + Local GGUF AI Coach, Reviews & Model Manager
+    // =========================================================================
+
+    private fun isPolishLocale(): Boolean =
+        text.currentLocale().language.equals("pl", ignoreCase = true)
+
+    private fun resolveActiveModel(state: GarnewUiState): InstalledLocalModel? {
+        val cfg = state.preferences.localAiConfig
+        if (cfg.activeModelPath.isNotBlank()) {
+            state.installedModels.firstOrNull { it.absolutePath == cfg.activeModelPath }?.let { return it }
+        }
+        return state.installedModels.firstOrNull()
+    }
+
+    private fun buildAiContext(state: GarnewUiState): String = aiContextBuilder.buildContextBlock(
+        dailyMetrics = state.dailyMetrics,
+        baseline = state.baseline,
+        readiness = state.readiness,
+        pulse = state.dailyPulse,
+        radar = state.radar,
+        fitnessAge = state.fitnessAge,
+        trainingLoad = state.trainingLoad,
+        ml = state.localMl,
+        habits = state.habitAnalysis,
+        hydroCaf = state.hydrationCaffeine,
+        recentActivities = state.activities,
+        recentJournals = state.journalEntries,
+        recentReviews = state.aiReviews
+    )
+
+    private fun buildDeterministicReviewText(state: GarnewUiState, kind: AiReviewKind, isPolish: Boolean): String {
+        val m = state.todayMetric
+        val readiness = state.readiness?.score ?: 0
+        val ml = state.localMl
+        val sleepScore = state.dailyPulse?.sleepQuality?.score ?: 0
+        val bb = state.dailyPulse?.bodyBattery?.currentLevel ?: 0
+        val strain = state.dailyPulse?.strain?.score ?: 0.0
+        val acwr = state.trainingLoad?.acwr ?: 0.0
+        val prev = state.aiReviews.firstOrNull()
+
+        if (m == null) {
+            return if (isPolish) {
+                "Brak zsynchronizowanych danych z Garmin API — zsynchronizuj dane, aby wygenerować przegląd."
+            } else {
+                "No Garmin API data synced yet — sync your data first to generate a review."
+            }
+        }
+
+        val sleepH = m.sleepDurationMin / 60
+        val sleepM = m.sleepDurationMin % 60
+        val hrvText = if (m.hrv > 0) "${m.hrv.toInt()} ms" else "—"
+        val rhrText = if (m.rhr > 0) "${m.rhr} bpm" else "—"
+        val anomalyNote = ml?.let {
+            if (isPolish) {
+                "Lokalny ML (Mahalanobis): ryzyko anomalii ${it.multivariateAnomalyRiskPct}%" +
+                    (if (it.topAnomalyDrivers.isNotEmpty()) " (${it.topAnomalyDrivers.joinToString()})" else "") + "."
+            } else {
+                "On-device ML (Mahalanobis): anomaly risk ${it.multivariateAnomalyRiskPct}%" +
+                    (if (it.topAnomalyDrivers.isNotEmpty()) " (${it.topAnomalyDrivers.joinToString()})" else "") + "."
+            }
+        }.orEmpty()
+
+        val prevDelta = if (prev != null && prev.readinessScore > 0 && readiness > 0) {
+            val d = readiness - prev.readinessScore
+            val sign = if (d >= 0) "+" else ""
+            if (isPolish) " Zmiana vs poprzedni raport (${prev.date}): gotowość ${sign}${d}%."
+            else " Change vs previous review (${prev.date}): readiness ${sign}${d}%."
+        } else ""
+
+        return when (kind) {
+            AiReviewKind.MORNING_NIGHT_REVIEW -> if (isPolish) {
+                "Sen: ${sleepH}h ${sleepM}m (ocena ${if (sleepScore > 0) "$sleepScore/100" else "—"}), " +
+                    "HRV: $hrvText, RHR: $rhrText, Body Battery: ${if (bb > 0) "$bb%" else "—"}, Gotowość: ${if (readiness > 0) "$readiness%" else "—"}. " +
+                    "$anomalyNote$prevDelta " +
+                    (state.trainingLoad?.whatToday?.shortTitle?.let { "Plan na dziś: $it." } ?: "")
+            } else {
+                "Sleep: ${sleepH}h ${sleepM}m (score ${if (sleepScore > 0) "$sleepScore/100" else "—"}), " +
+                    "HRV: $hrvText, RHR: $rhrText, Body Battery: ${if (bb > 0) "$bb%" else "—"}, Readiness: ${if (readiness > 0) "$readiness%" else "—"}. " +
+                    "$anomalyNote$prevDelta " +
+                    (state.trainingLoad?.whatToday?.shortTitle?.let { "Plan today: $it." } ?: "")
+            }
+
+            AiReviewKind.DAY_SUMMARY -> if (isPolish) {
+                "Podsumowanie dnia: ${m.steps} kroków, wysiłek ${String.format(java.util.Locale.getDefault(), "%.1f", strain)}/21, " +
+                    "Body Battery: ${if (bb > 0) "$bb%" else "—"}, stres średni: ${if (m.avgStress > 0) m.avgStress else "—"}. " +
+                    "Woda: ${state.hydrationCaffeine?.waterTodayMl ?: 0}/${state.hydrationCaffeine?.waterTargetMl ?: 2200} ml, " +
+                    "kofeina o porze snu: ${state.hydrationCaffeine?.caffeineAtBedtimeMg ?: 0} mg. $anomalyNote"
+            } else {
+                "Day summary: ${m.steps} steps, strain ${String.format(java.util.Locale.getDefault(), "%.1f", strain)}/21, " +
+                    "Body Battery: ${if (bb > 0) "$bb%" else "—"}, avg stress: ${if (m.avgStress > 0) m.avgStress else "—"}. " +
+                    "Water: ${state.hydrationCaffeine?.waterTodayMl ?: 0}/${state.hydrationCaffeine?.waterTargetMl ?: 2200} ml, " +
+                    "caffeine at bedtime: ${state.hydrationCaffeine?.caffeineAtBedtimeMg ?: 0} mg. $anomalyNote"
+            }
+
+            AiReviewKind.TREND_CHECK -> {
+                val hrvF = ml?.hrvForecast?.let {
+                    if (isPolish) "Prognoza HRV 5d: ${it.currentValue.toInt()}→${it.projected5dValue.toInt()} ms"
+                    else "HRV 5d forecast: ${it.currentValue.toInt()}→${it.projected5dValue.toInt()} ms"
+                }
+                val rhrF = ml?.rhrForecast?.let {
+                    if (isPolish) "RHR 5d: ${it.currentValue.toInt()}→${it.projected5dValue.toInt()} bpm"
+                    else "RHR 5d: ${it.currentValue.toInt()}→${it.projected5dValue.toInt()} bpm"
+                }
+                val parts = listOfNotNull(hrvF, rhrF).joinToString(" • ")
+                if (isPolish) {
+                    "Analiza trendów (ACWR ${String.format(java.util.Locale.getDefault(), "%.2f", acwr)}): " +
+                        (if (parts.isNotBlank()) "$parts. " else "") +
+                        "$anomalyNote$prevDelta"
+                } else {
+                    "Trend analysis (ACWR ${String.format(java.util.Locale.getDefault(), "%.2f", acwr)}): " +
+                        (if (parts.isNotBlank()) "$parts. " else "") +
+                        "$anomalyNote$prevDelta"
+                }
+            }
+        }.trim()
+    }
+
+    fun generateAiReview(
+        kind: AiReviewKind,
+        sendNotification: Boolean = uiState.value.preferences.localAiConfig.autoReviewNotificationsEnabled
+    ) {
+        if (isAiGeneratingFlow.value) return
+        val state = uiState.value
+        val isPl = isPolishLocale()
+        val reviewTitle = when (kind) {
+            AiReviewKind.MORNING_NIGHT_REVIEW -> text.string(R.string.ai_review_title_morning)
+            AiReviewKind.DAY_SUMMARY -> text.string(R.string.ai_review_title_day)
+            AiReviewKind.TREND_CHECK -> text.string(R.string.ai_review_title_trend)
+        }
+        val activeModel = resolveActiveModel(state)
+
+        aiGenerationJob?.cancel()
+        aiGenerationJob = viewModelScope.launch {
+            isAiGeneratingFlow.value = true
+            aiStreamingTextFlow.value = ""
+            try {
+                val finalText: String
+                val usedModelName: String
+                if (activeModel != null) {
+                    usedModelName = activeModel.displayName
+                    val cfg = state.preferences.localAiConfig
+                    val sys = aiContextBuilder.buildSystemPrompt(isPolish = isPl, enableThinking = cfg.enableThinkingMode)
+                    val ctx = buildAiContext(state)
+                    val prompt = aiContextBuilder.buildReviewPrompt(kind, isPolish = isPl)
+                    var latest = ""
+                    localLlmManager.streamResponse(
+                        modelPath = activeModel.absolutePath,
+                        systemPrompt = sys,
+                        contextBlock = ctx,
+                        userPrompt = prompt,
+                        config = cfg
+                    ).collect { partial ->
+                        latest = partial
+                        aiStreamingTextFlow.value = partial
+                    }
+                    finalText = latest.ifBlank { buildDeterministicReviewText(state, kind, isPl) }
+                } else {
+                    usedModelName = text.string(R.string.ai_model_local_ml_only)
+                    finalText = buildDeterministicReviewText(state, kind, isPl)
+                    aiStreamingTextFlow.value = finalText
+                }
+
+                val notifPosted = if (sendNotification) {
+                    notificationManager.showAiReviewNotification(
+                        title = "Garnew AI • $reviewTitle",
+                        body = finalText
+                    )
+                } else false
+
+                repository.saveAiReview(
+                    kind = kind,
+                    title = reviewTitle,
+                    body = finalText,
+                    modelName = usedModelName,
+                    readinessAtTime = state.readiness?.score ?: 0,
+                    hrvAtTime = state.todayMetric?.hrv ?: 0.0,
+                    rhrAtTime = state.todayMetric?.rhr ?: 0,
+                    sleepMinAtTime = state.todayMetric?.sleepDurationMin ?: 0,
+                    anomalyRiskPct = state.localMl?.multivariateAnomalyRiskPct ?: 0,
+                    sentAsNotification = notifPosted
+                )
+                _messages.emit(
+                    text.string(
+                        if (notifPosted) R.string.ai_review_saved_and_notified else R.string.ai_review_saved_only
+                    )
+                )
+            } catch (t: Throwable) {
+                if (t !is kotlinx.coroutines.CancellationException) {
+                    _messages.emit(t.message ?: text.string(R.string.ai_generation_error))
+                }
+            } finally {
+                isAiGeneratingFlow.value = false
+                aiStreamingTextFlow.value = ""
+            }
+        }
+    }
+
+    fun sendAiChatMessage(rawPrompt: String) {
+        val prompt = rawPrompt.trim()
+        if (prompt.isEmpty() || isAiGeneratingFlow.value) return
+        val state = uiState.value
+        val isPl = isPolishLocale()
+        val activeModel = resolveActiveModel(state)
+
+        aiGenerationJob?.cancel()
+        aiGenerationJob = viewModelScope.launch {
+            repository.saveAiChatMessage(isUser = true, text = prompt)
+            if (activeModel == null) {
+                val fallback = text.string(R.string.ai_chat_no_model_reply) + "\n\n" +
+                    buildDeterministicReviewText(state, AiReviewKind.TREND_CHECK, isPl)
+                repository.saveAiChatMessage(
+                    isUser = false,
+                    text = fallback,
+                    modelName = text.string(R.string.ai_model_local_ml_only)
+                )
+                return@launch
+            }
+
+            isAiGeneratingFlow.value = true
+            aiStreamingTextFlow.value = ""
+            try {
+                val cfg = state.preferences.localAiConfig
+                val sys = aiContextBuilder.buildSystemPrompt(isPolish = isPl, enableThinking = cfg.enableThinkingMode)
+                val ctx = buildAiContext(state)
+                var latest = ""
+                localLlmManager.streamResponse(
+                    modelPath = activeModel.absolutePath,
+                    systemPrompt = sys,
+                    contextBlock = ctx,
+                    userPrompt = prompt,
+                    config = cfg
+                ).collect { partial ->
+                    latest = partial
+                    aiStreamingTextFlow.value = partial
+                }
+                if (latest.isNotBlank()) {
+                    repository.saveAiChatMessage(
+                        isUser = false,
+                        text = latest,
+                        modelName = activeModel.displayName
+                    )
+                }
+            } catch (t: Throwable) {
+                if (t !is kotlinx.coroutines.CancellationException) {
+                    _messages.emit(t.message ?: text.string(R.string.ai_generation_error))
+                }
+            } finally {
+                isAiGeneratingFlow.value = false
+                aiStreamingTextFlow.value = ""
+            }
+        }
+    }
+
+    fun stopAiGeneration() {
+        localLlmManager.cancelGeneration()
+        aiGenerationJob?.cancel()
+        isAiGeneratingFlow.value = false
+        aiStreamingTextFlow.value = ""
+    }
+
+    fun deleteAiReview(id: Long) {
+        viewModelScope.launch { repository.deleteAiReview(id) }
+    }
+
+    fun clearAiReviews() {
+        viewModelScope.launch {
+            repository.clearAiReviews()
+            _messages.emit(text.string(R.string.ai_history_cleared))
+        }
+    }
+
+    fun clearAiChat() {
+        viewModelScope.launch {
+            repository.clearAiChat()
+            _messages.emit(text.string(R.string.ai_chat_cleared))
+        }
+    }
+
+    fun applyMlSuggestedWeights() {
+        val suggested = uiState.value.localMl?.suggestedWeights ?: return
+        viewModelScope.launch {
+            val current = uiState.value.preferences.algorithmConfig
+            repository.updateAlgorithmConfig(
+                current.copy(
+                    readinessWeightHrv = suggested.hrvWeightPct,
+                    readinessWeightRhr = suggested.rhrWeightPct,
+                    readinessWeightSleep = suggested.sleepWeightPct,
+                    readinessWeightBodyBattery = suggested.bodyBatteryWeightPct
+                )
+            )
+            _messages.emit(text.string(R.string.ai_ml_weights_applied))
+        }
+    }
+
+    fun downloadModelPreset(preset: LocalModelPreset) {
+        viewModelScope.launch {
+            localLlmManager.downloadPreset(preset).fold(
+                onSuccess = { installed ->
+                    selectInstalledModel(installed)
+                    _messages.emit(text.string(R.string.ai_model_downloaded_msg, installed.displayName))
+                },
+                onFailure = { err ->
+                    if (err !is kotlinx.coroutines.CancellationException) {
+                        _messages.emit(err.message ?: text.string(R.string.ai_model_download_error))
+                    }
+                }
+            )
+        }
+    }
+
+    fun cancelModelDownload() {
+        localLlmManager.cancelDownload()
+    }
+
+    fun importCustomGguf(uri: Uri) {
+        viewModelScope.launch {
+            localLlmManager.importCustomGguf(uri).fold(
+                onSuccess = { installed ->
+                    selectInstalledModel(installed)
+                    _messages.emit(text.string(R.string.ai_model_imported_msg, installed.displayName))
+                },
+                onFailure = { err ->
+                    _messages.emit(err.message ?: text.string(R.string.ai_model_import_error))
+                }
+            )
+        }
+    }
+
+    fun selectInstalledModel(model: InstalledLocalModel) {
+        viewModelScope.launch {
+            val current = uiState.value.preferences.localAiConfig
+            repository.updateLocalAiConfig(
+                current.copy(
+                    activeModelPath = model.absolutePath,
+                    activeModelName = model.displayName
+                )
+            )
+            _messages.emit(text.string(R.string.ai_model_activated_msg, model.displayName))
+        }
+    }
+
+    fun deleteInstalledModel(fileName: String) {
+        viewModelScope.launch {
+            val current = uiState.value.preferences.localAiConfig
+            val wasActive = current.activeModelPath.endsWith("/$fileName")
+            localLlmManager.deleteModel(fileName)
+            if (wasActive) {
+                val next = localLlmManager.installedModels.value.firstOrNull()
+                repository.updateLocalAiConfig(
+                    current.copy(
+                        activeModelPath = next?.absolutePath.orEmpty(),
+                        activeModelName = next?.displayName.orEmpty()
+                    )
+                )
+            }
+            _messages.emit(text.string(R.string.ai_model_deleted_msg, fileName))
+        }
+    }
+
+    fun unloadAiModel() {
+        viewModelScope.launch {
+            localLlmManager.unloadModel()
+            _messages.emit(text.string(R.string.ai_model_unloaded_msg))
+        }
+    }
+
+    fun updateLocalAiConfig(config: LocalAiConfig) {
+        viewModelScope.launch {
+            repository.updateLocalAiConfig(config)
         }
     }
 }

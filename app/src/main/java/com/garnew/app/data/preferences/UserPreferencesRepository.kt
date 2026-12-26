@@ -16,6 +16,7 @@ import com.garnew.app.domain.model.ColorPaletteId
 import com.garnew.app.domain.model.Gender
 import com.garnew.app.domain.model.HrZoneConfig
 import com.garnew.app.domain.model.HrZoneMethod
+import com.garnew.app.domain.model.LocalAiConfig
 import com.garnew.app.domain.model.ThemeMode
 import com.garnew.app.domain.model.UserProfile
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -58,7 +59,8 @@ data class UserPreferences(
     val cycleTypicalLengthDays: Int = 28,
     val morningReportEnabled: Boolean = true,
     val lastMorningReportDateIso: String = "",
-    val algorithmConfig: AlgorithmConfig = AlgorithmConfig()
+    val algorithmConfig: AlgorithmConfig = AlgorithmConfig(),
+    val localAiConfig: LocalAiConfig = LocalAiConfig()
 )
 
 @Singleton
@@ -103,6 +105,7 @@ class UserPreferencesRepository @Inject constructor(
         val MORNING_REPORT_ENABLED = booleanPreferencesKey("morning_report_enabled")
         val LAST_MORNING_REPORT_DATE_ISO = stringPreferencesKey("last_morning_report_date_iso")
         val ALGORITHM_CONFIG_JSON = stringPreferencesKey("algorithm_config_json")
+        val LOCAL_AI_CONFIG_JSON = stringPreferencesKey("local_ai_config_json")
     }
 
     private val algoJson = Json {
@@ -170,7 +173,11 @@ class UserPreferencesRepository @Inject constructor(
             algorithmConfig = prefs[Keys.ALGORITHM_CONFIG_JSON]
                 ?.takeIf { it.isNotBlank() }
                 ?.let { raw -> runCatching { algoJson.decodeFromString<AlgorithmConfig>(raw).clamped() }.getOrNull() }
-                ?: AlgorithmConfig()
+                ?: AlgorithmConfig(),
+            localAiConfig = prefs[Keys.LOCAL_AI_CONFIG_JSON]
+                ?.takeIf { it.isNotBlank() }
+                ?.let { raw -> runCatching { algoJson.decodeFromString<LocalAiConfig>(raw).clamped() }.getOrNull() }
+                ?: LocalAiConfig()
         )
     }
 
@@ -349,6 +356,13 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun resetAlgorithmConfig() {
         context.garnewDataStore.edit { prefs ->
             prefs.remove(Keys.ALGORITHM_CONFIG_JSON)
+        }
+    }
+
+    suspend fun updateLocalAiConfig(config: LocalAiConfig) {
+        val safe = config.clamped()
+        context.garnewDataStore.edit { prefs ->
+            prefs[Keys.LOCAL_AI_CONFIG_JSON] = algoJson.encodeToString(safe)
         }
     }
 }

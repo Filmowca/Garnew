@@ -5,6 +5,8 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.garnew.app.data.local.entity.ActivityEntity
+import com.garnew.app.data.local.entity.AiChatMessageEntity
+import com.garnew.app.data.local.entity.AiReviewEntity
 import com.garnew.app.data.local.entity.BodyMetricEntity
 import com.garnew.app.data.local.entity.CaffeineLogEntity
 import com.garnew.app.data.local.entity.CustomTagEntity
@@ -354,5 +356,41 @@ interface StrengthDao {
     suspend fun deleteById(id: Long)
 
     @Query("DELETE FROM strength_sets")
+    suspend fun clearAll()
+}
+
+@Dao
+interface AiReviewDao {
+    @Query("SELECT * FROM ai_reviews ORDER BY timestampEpochMs DESC")
+    fun observeAll(): Flow<List<AiReviewEntity>>
+
+    @Query("SELECT * FROM ai_reviews ORDER BY timestampEpochMs DESC")
+    suspend fun getAll(): List<AiReviewEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: AiReviewEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<AiReviewEntity>)
+
+    @Query("DELETE FROM ai_reviews WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM ai_reviews")
+    suspend fun clearAll()
+}
+
+@Dao
+interface AiChatDao {
+    @Query("SELECT * FROM ai_chat_messages ORDER BY timestampEpochMs ASC, id ASC")
+    fun observeAll(): Flow<List<AiChatMessageEntity>>
+
+    @Query("SELECT * FROM ai_chat_messages ORDER BY timestampEpochMs ASC, id ASC")
+    suspend fun getAll(): List<AiChatMessageEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: AiChatMessageEntity): Long
+
+    @Query("DELETE FROM ai_chat_messages")
     suspend fun clearAll()
 }

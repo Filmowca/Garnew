@@ -72,3 +72,7 @@
     *** Companion;
 }
 -dontwarn androidx.health.connect.**
+
+# --- Local On-Device GGUF / llama.cpp Runtime (Llamatik) ---
+-keep class com.llamatik.** { *; }
+-dontwarn com.llamatik.**

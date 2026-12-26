@@ -1054,4 +1054,92 @@
     <string name="origin_garmin_api">Garmin API</string>
     <string name="origin_calculated">Wyliczone</string>
     <string name="fitness_age_achievable_format">Osiągalny: %1$s lat</string>
+
+    <!-- v1.5.0: Lokalne AI i ML na telefonie -->
+    <string name="btn_delete">Usuń</string>
+    <string name="btn_cancel">Anuluj</string>
+    <string name="notif_channel_ai_name">Przeglądy danych AI</string>
+    <string name="notif_channel_ai_desc">Lokalne podsumowania nocy, dnia i trendów generowane na telefonie.</string>
+    <string name="settings_local_ai_title">Lokalne AI i modele (GGUF)</string>
+    <string name="settings_summary_local_ai_ml_only">Aktywne lokalne ML · kliknij, aby pobrać model LLM</string>
+    <string name="today_ai_card_title">Przegląd AI i trendy</string>
+    <string name="today_ai_card_sub">Wygeneruj 100% offline podsumowanie dnia lub nocy jako powiadomienie, śledź historię trendów i pytaj o swoje dane.</string>
+
+    <string name="ai_coach_title">Lokalne AI</string>
+    <string name="ai_tab_reviews">Przegląd</string>
+    <string name="ai_tab_chat">Czat AI</string>
+    <string name="ai_tab_models">Modele</string>
+    <string name="ai_model_local_ml_only">Lokalne ML (brak modelu GGUF)</string>
+    <string name="ai_review_title_morning">Przegląd nocy i poranka</string>
+    <string name="ai_review_title_day">Podsumowanie dnia</string>
+    <string name="ai_review_title_trend">Analiza trendów 7–30d</string>
+    <string name="ai_review_card_title">Przegląd danych AI</string>
+    <string name="ai_active_engine_llm">Aktywny model: %1$s</string>
+    <string name="ai_active_engine_ml_hint">Działa lokalne ML · pobierz model GGUF dla pełnych opisów</string>
+    <string name="ai_get_model_btn">Modele</string>
+    <string name="ai_btn_morning_review">Przegląd nocy</string>
+    <string name="ai_btn_day_review">Podsumuj dzień</string>
+    <string name="ai_btn_trend_review">Analiza trendów 7–30d</string>
+    <string name="ai_send_as_notification_toggle">Wyślij podsumowanie jako wiadomość / powiadomienie (telefon i Garmin)</string>
+    <string name="ai_generating_label">Generowanie lokalnie na telefonie…</string>
+    <string name="ai_stop_btn">Stop</string>
+    <string name="ai_send_btn">Wyślij</string>
+    <string name="ai_review_saved_and_notified">Zapisano przegląd AI w historii i wysłano powiadomienie.</string>
+    <string name="ai_review_saved_only">Zapisano przegląd AI w lokalnej historii.</string>
+    <string name="ai_generation_error">Błąd lokalnego generowania AI.</string>
+
+    <string name="ai_ml_card_title">Lokalna analityka ML</string>
+    <string name="ai_ml_risk_pill">Ryzyko ML %1$d%%</string>
+    <string name="ai_ml_sleep_5d">Sen 5d</string>
+    <string name="ai_ml_ridge_summary">Spersonalizowane wagi Gotowości z Ridge ML (%5$d dni): HRV %1$d%% · RHR %2$d%% · Sen %3$d%% · BB %4$d%%</string>
+    <string name="ai_ml_apply_weights_btn">Zastosuj wagi ML w Laboratorium Algorytmów</string>
+    <string name="ai_ml_weights_applied">Zastosowano spersonalizowane wagi ML!</string>
+
+    <string name="ai_history_title">Zapisana historia przeglądów AI (%1$d)</string>
+    <string name="ai_clear_history_btn">Wyczyść</string>
+    <string name="ai_history_empty">Brak zapisanych przeglądów AI. Kliknij Przegląd nocy lub Podsumuj dzień — Garnew zapisze wpis lokalnie i uwzględni go w kolejnych analizach trendów.</string>
+    <string name="ai_history_cleared">Wyczyszczono lokalną historię przeglądów AI.</string>
+
+    <string name="ai_chat_no_model_banner">Brak pobranego modelu GGUF — czat odpowie raportem lokalnego ML do czasu dodania modelu.</string>
+    <string name="ai_chat_no_model_reply">Nie wgrano jeszcze modelu GGUF (pobierz Qwen3 4B lub Bielik 4.5B w zakładce Modele, aby rozmawiać pełnym lokalnym AI). Oto zweryfikowany skrót z lokalnego ML:</string>
+    <string name="ai_clear_chat_btn">Wyczyść czat</string>
+    <string name="ai_chat_cleared">Wyczyszczono lokalną historię czatu AI.</string>
+    <string name="ai_chat_empty_hint">Zadaj pytanie o swoje realne dane z Garmin API, sen, HRV, treningi lub trendy. 100% offline na telefonie — bez żadnej chmury.</string>
+    <string name="ai_chat_input_hint">Zapytaj o swoje dane…</string>
+    <string name="ai_prompt_q1">Jak wyglądała moja noc i regeneracja?</string>
+    <string name="ai_prompt_q2">Czy mogę dziś zrobić mocny trening?</string>
+    <string name="ai_prompt_q3">Jaki jest mój trend HRV i snu z 7 dni?</string>
+    <string name="ai_prompt_q4">Jak moje nawyki wpływają na sen?</string>
+
+    <string name="ai_offline_badge_title">100% lokalne AI na urządzeniu (llama.cpp)</string>
+    <string name="ai_offline_badge_sub">Modele działają całkowicie offline w prywatnej pamięci aplikacji. Narzędzie wyłącznie informacyjne — nie zastępuje lekarza.</string>
+    <string name="ai_unload_ram_btn">Zwolnij RAM</string>
+    <string name="ai_downloading_fmt">Pobieranie %1$s (%2$d / %3$d MB)…</string>
+    <string name="ai_presets_section_title">Zweryfikowane modele open-weights (1 kliknięcie)</string>
+    <string name="ai_tier_flagship">Flagowiec · Polecany</string>
+    <string name="ai_tier_polish">Mistrz języka polskiego</string>
+    <string name="ai_tier_ultra">Ultra · 12–16 GB RAM</string>
+    <string name="ai_tier_light">Lekki · Szybki</string>
+    <string name="ai_download_model_btn">Pobierz GGUF</string>
+    <string name="ai_activate_model_btn">Aktywuj</string>
+    <string name="ai_active_model_badge">Aktywny</string>
+    <string name="ai_model_downloaded_msg">Pobrano i aktywowano model: %1$s</string>
+    <string name="ai_model_download_error">Nie udało się pobrać modelu.</string>
+    <string name="ai_model_imported_msg">Zaimportowano i aktywowano własny GGUF: %1$s</string>
+    <string name="ai_model_import_error">Plik nie jest poprawnym modelem GGUF.</string>
+    <string name="ai_model_activated_msg">Aktywny model lokalny: %1$s</string>
+    <string name="ai_model_deleted_msg">Usunięto model: %1$s</string>
+    <string name="ai_model_unloaded_msg">Zwolniono pamięć RAM modelu AI.</string>
+
+    <string name="ai_byom_title">Wgraj własny model (.gguf)</string>
+    <string name="ai_byom_sub">Zaimportuj dowolny plik .gguf z pamięci telefonu (Llama, Gemma, Qwen, Bielik, Mistral). Nagłówek GGUF jest weryfikowany lokalnie.</string>
+    <string name="ai_byom_pick_btn">Wybierz plik .gguf</string>
+
+    <string name="ai_geek_params_title">Parametry silnika (Tryb Geek)</string>
+    <string name="ai_param_threads">Wątki CPU: %1$d</string>
+    <string name="ai_param_context">Okno kontekstu: %1$d tokenów</string>
+    <string name="ai_param_temp">Temperatura: %1$s</string>
+    <string name="ai_param_max_tokens">Maks. długość odpowiedzi: %1$d tokenów</string>
+    <string name="ai_param_thinking_title">Pokaż rozumowanie (&lt;think&gt;)</string>
+    <string name="ai_param_thinking_sub">Włącza głębokie myślenie krok po kroku w Qwen3 (wolniej, dokładniej).</string>
 </resources>

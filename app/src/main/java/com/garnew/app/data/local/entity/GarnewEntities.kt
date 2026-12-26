@@ -198,3 +198,29 @@ data class StrengthSetEntity(
     val weightKg: Double,
     val rpe: Int = 7
 )
+
+@Entity(tableName = "ai_reviews")
+data class AiReviewEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val dateIso: String,
+    val timestampEpochMs: Long,
+    val kind: String, // AiReviewKind.name
+    val title: String,
+    val body: String,
+    val modelName: String,
+    val readinessAtTime: Int = 0,
+    val hrvAtTime: Double = 0.0,
+    val rhrAtTime: Int = 0,
+    val sleepMinAtTime: Int = 0,
+    val anomalyRiskPct: Int = 0,
+    val sentAsNotification: Boolean = false
+)
+
+@Entity(tableName = "ai_chat_messages")
+data class AiChatMessageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val timestampEpochMs: Long,
+    val isUser: Boolean,
+    val text: String,
+    val modelName: String = ""
+)

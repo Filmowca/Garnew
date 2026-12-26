@@ -1,6 +1,8 @@
 package com.garnew.app.data.local
 
 import com.garnew.app.data.local.entity.ActivityEntity
+import com.garnew.app.data.local.entity.AiChatMessageEntity
+import com.garnew.app.data.local.entity.AiReviewEntity
 import com.garnew.app.data.local.entity.BodyMetricEntity
 import com.garnew.app.data.local.entity.CaffeineLogEntity
 import com.garnew.app.data.local.entity.CustomTagEntity
@@ -18,6 +20,9 @@ import com.garnew.app.data.local.entity.SupplementIntakeEntity
 import com.garnew.app.domain.model.ActivityRecord
 import com.garnew.app.domain.model.ActivitySeriesPoint
 import com.garnew.app.domain.model.ActivitySplit
+import com.garnew.app.domain.model.AiChatMessage
+import com.garnew.app.domain.model.AiReviewKind
+import com.garnew.app.domain.model.AiReviewRecord
 import com.garnew.app.domain.model.BodyMetric
 import com.garnew.app.domain.model.BodyRegion
 import com.garnew.app.domain.model.CaffeineLog
@@ -357,4 +362,28 @@ fun StrengthSetEntity.toDomain(): StrengthSetLog = StrengthSetLog(
     reps = reps.coerceAtLeast(1),
     weightKg = weightKg.coerceAtLeast(0.0),
     rpe = rpe.coerceIn(1, 10)
+)
+
+fun AiReviewEntity.toDomain(): AiReviewRecord = AiReviewRecord(
+    id = id,
+    date = runCatching { LocalDate.parse(dateIso) }.getOrDefault(LocalDate.now()),
+    createdAtEpochMs = timestampEpochMs,
+    kind = runCatching { AiReviewKind.valueOf(kind) }.getOrDefault(AiReviewKind.MORNING_NIGHT_REVIEW),
+    title = title,
+    content = body,
+    modelName = modelName,
+    mlAnomalyRiskPct = anomalyRiskPct,
+    readinessScore = readinessAtTime,
+    hrvMs = hrvAtTime,
+    rhrBpm = rhrAtTime,
+    sleepMin = sleepMinAtTime,
+    sentAsNotification = sentAsNotification
+)
+
+fun AiChatMessageEntity.toDomain(): AiChatMessage = AiChatMessage(
+    id = id,
+    timestampEpochMs = timestampEpochMs,
+    role = if (isUser) "user" else "assistant",
+    content = text,
+    modelName = modelName
 )

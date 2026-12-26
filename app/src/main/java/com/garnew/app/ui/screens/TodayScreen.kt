@@ -135,6 +135,7 @@ fun TodayScreen(
     onOpenSport: () -> Unit,
     onOpenHealth: () -> Unit,
     onOpenJournal: () -> Unit,
+    onOpenAiCoach: () -> Unit = {},
     onDialogOpenChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -1264,6 +1265,85 @@ fun TodayScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // =====================================================================
+        // 5. LOCAL AI & ON-DEVICE ML REVIEW CARD (1-TAP TO AI COACH & HISTORY)
+        // =====================================================================
+        item(key = "today_local_ai_review_card") {
+            val latestReview = state.aiReviews.firstOrNull()
+            val ml = state.localMl
+            val mlRiskColor = when (ml?.anomalyLevel) {
+                HealthRadarLevel.ALERT -> sem.alert
+                HealthRadarLevel.CAUTION -> sem.caution
+                else -> sem.good
+            }
+            GarnewCard(
+                entranceIndex = 4,
+                cornerRadius = GarnewTokens.CardRadius,
+                contentPadding = BentoTightPadding,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
+                onClick = onOpenAiCoach
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = latestReview?.title ?: stringResource(R.string.today_ai_card_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (ml != null) {
+                            Surface(
+                                shape = CircleShape,
+                                color = mlRiskColor.copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.ai_ml_risk_pill, ml.multivariateAnomalyRiskPct),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = mlRiskColor,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = latestReview?.content ?: stringResource(R.string.today_ai_card_sub),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 

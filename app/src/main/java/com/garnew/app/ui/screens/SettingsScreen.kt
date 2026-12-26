@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
@@ -134,6 +135,7 @@ fun SettingsHubScreen(
     state: GarnewUiState,
     onOpenSection: (SettingsSection) -> Unit,
     onOpenGearTracker: () -> Unit,
+    onOpenLocalAi: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val prefs = state.preferences
@@ -312,6 +314,15 @@ fun SettingsHubScreen(
                         }
                     ),
                     onClick = { onOpenSection(SettingsSection.ALGORITHM_LAB) }
+                )
+                SettingsHubDivider()
+                SettingsHubRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = stringResource(R.string.settings_local_ai_title),
+                    summary = prefs.localAiConfig.activeModelName.ifBlank {
+                        stringResource(R.string.settings_summary_local_ai_ml_only)
+                    },
+                    onClick = onOpenLocalAi
                 )
                 SettingsHubDivider()
                 SettingsHubRow(
