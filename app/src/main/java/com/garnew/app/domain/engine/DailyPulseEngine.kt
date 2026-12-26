@@ -378,7 +378,7 @@ class DailyPulseEngine @Inject constructor() {
             )
         }
 
-        // Case 3: Demo / historical peak+min estimate
+        // Case 3: Historical peak+min estimate when Garmin API returned peak/min without live current value
         val peak = latest.bodyBatteryMax.coerceIn(latest.bodyBatteryMorning, 100)
         val low = latest.bodyBatteryMin.coerceIn(5, peak)
         val prevLow = prevDay?.bodyBatteryMin?.takeIf { it > 0 } ?: (latest.bodyBatteryMorning - 38).coerceAtLeast(12)

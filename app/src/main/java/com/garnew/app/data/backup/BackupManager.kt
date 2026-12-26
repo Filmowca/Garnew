@@ -143,7 +143,7 @@ data class BackupActivity(
     val gpsPointsJson: String = "",
     val splitsJson: String = "",
     val seriesJson: String = "",
-    val source: String = "DEMO"
+    val source: String = "GARMIN_API"
 )
 
 @Serializable

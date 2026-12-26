@@ -105,7 +105,6 @@ import com.garnew.app.data.source.HealthConnectAvailability
 import com.garnew.app.data.source.HealthConnectDataSource
 import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.ColorPaletteId
-import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.Gender
 import com.garnew.app.domain.model.HrZoneConfig
 import com.garnew.app.domain.model.HrZoneMethod
@@ -158,10 +157,10 @@ fun SettingsHubScreen(
         stringResource(R.string.settings_summary_notifications_off)
     }
 
-    val sourceSummary = when {
-        prefs.dataSourceMode == DataSourceMode.DEMO -> stringResource(R.string.settings_summary_source_demo)
-        prefs.hasApiToken -> stringResource(R.string.settings_summary_source_api_ok)
-        else -> stringResource(R.string.settings_summary_source_api_missing)
+    val sourceSummary = if (prefs.hasApiToken) {
+        stringResource(R.string.settings_summary_source_api_ok)
+    } else {
+        stringResource(R.string.settings_summary_source_api_missing)
     }
 
     val backupSummary = if (BuildConfig.ENABLE_IN_APP_UPDATER) {
@@ -1052,16 +1051,14 @@ fun NotificationsSettingsScreen(
 }
 
 // =============================================================================
-// Sub-screen 5: Data Source (Demo Mode / Garmin Personal API)
+// Sub-screen 5: Data Source (Garmin Personal API, .FIT/.GPX, Health Connect)
 // =============================================================================
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DataSourceSettingsScreen(
     state: GarnewUiState,
-    onSetDataSourceMode: (DataSourceMode) -> Unit,
     onSaveApiToken: (String) -> Unit,
     onTestAndSyncApi: (pendingToken: String?) -> Unit,
-    onRegenerateDemo: () -> Unit,
     onClearLocalData: () -> Unit = {},
     onImportActivityFile: (Uri) -> Unit,
     onHealthConnectPermissionsResult: () -> Unit = {},
@@ -1096,221 +1093,195 @@ fun DataSourceSettingsScreen(
     ) {
         item {
             GarnewCard {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    val modes = listOf(
-                        DataSourceMode.DEMO to stringResource(R.string.source_demo),
-                        DataSourceMode.GARMIN_API to stringResource(R.string.source_garmin_api)
-                    )
-                    modes.forEachIndexed { idx, (mode, label) ->
-                        SegmentedButton(
-                            selected = prefs.dataSourceMode == mode,
-                            onClick = { onSetDataSourceMode(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = 2)
-                        ) {
-                            Text(label)
-                        }
+                Text(
+                    text = stringResource(R.string.source_garmin_api),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(stringResource(R.string.source_api_guide_title), style = MaterialTheme.typography.titleSmall)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = stringResource(R.string.source_api_guide_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = tokenInput,
+                    onValueChange = { tokenInput = it },
+                    label = {
+                        Text(
+                            if (prefs.hasApiToken) stringResource(R.string.source_token_label_saved)
+                            else stringResource(R.string.source_token_label_empty)
+                        )
+                    },
+                    placeholder = { Text(stringResource(R.string.source_token_placeholder)) },
+                    visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showToken = !showToken }) {
+                            Icon(
+                                imageVector = if (showToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = if (showToken) stringResource(R.string.cd_hide_key) else stringResource(R.string.cd_show_key)
+                            )
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-                if (prefs.dataSourceMode == DataSourceMode.DEMO) {
-                    Text(
-                        text = stringResource(R.string.source_demo_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    FilledTonalButton(
-                        onClick = onRegenerateDemo,
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            onSaveApiToken(tokenInput)
+                            tokenInput = ""
+                        },
+                        enabled = tokenInput.isNotBlank(),
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.source_save_key))
+                    }
+                    Button(
+                        onClick = {
+                            val pending = tokenInput.takeIf { it.isNotBlank() }
+                            if (pending != null) tokenInput = ""
+                            onTestAndSyncApi(pending)
+                        },
                         enabled = !state.isSyncing,
                         shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.weight(1.2f)
                     ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.source_regenerate_demo))
+                        Text(stringResource(R.string.source_test_sync))
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedButton(
                         onClick = { importActivityLauncher.launch(arrayOf("*/*")) },
                         shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.sport_import_btn))
+                        Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.sport_import_btn), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                } else {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text(stringResource(R.string.source_api_guide_title), style = MaterialTheme.typography.titleSmall)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = stringResource(R.string.source_api_guide_body),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = tokenInput,
-                        onValueChange = { tokenInput = it },
-                        label = {
-                            Text(
-                                if (prefs.hasApiToken) stringResource(R.string.source_token_label_saved)
-                                else stringResource(R.string.source_token_label_empty)
-                            )
-                        },
-                        placeholder = { Text(stringResource(R.string.source_token_placeholder)) },
-                        visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            IconButton(onClick = { showToken = !showToken }) {
-                                Icon(
-                                    imageVector = if (showToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                    contentDescription = if (showToken) stringResource(R.string.cd_hide_key) else stringResource(R.string.cd_show_key)
-                                )
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                onSaveApiToken(tokenInput)
-                                tokenInput = ""
-                            },
-                            enabled = tokenInput.isNotBlank(),
-                            shape = CircleShape,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(stringResource(R.string.source_save_key))
-                        }
-                        Button(
-                            onClick = {
-                                val pending = tokenInput.takeIf { it.isNotBlank() }
-                                if (pending != null) tokenInput = ""
-                                onTestAndSyncApi(pending)
-                            },
-                            enabled = !state.isSyncing,
-                            shape = CircleShape,
-                            modifier = Modifier.weight(1.2f)
-                        ) {
-                            Text(stringResource(R.string.source_test_sync))
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = onClearLocalData,
                         enabled = !state.isSyncing,
                         shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.source_clear_local_btn))
+                        Text(stringResource(R.string.source_clear_local_short), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                }
 
-                    // Expandable Token-Safe Connection Diagnostics (API Debug)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                // Expandable Token-Safe Connection Diagnostics (API Debug)
+                Spacer(modifier = Modifier.height(12.dp))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { debugExpanded = !debugExpanded }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { debugExpanded = !debugExpanded }
-                                    .padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.BugReport,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.api_debug_title),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
                                 Icon(
-                                    imageVector = if (debugExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                    imageVector = Icons.Rounded.BugReport,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.api_debug_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
+                            Icon(
+                                imageVector = if (debugExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
 
-                            AnimatedVisibility(visible = debugExpanded) {
-                                Column(
-                                    modifier = Modifier.padding(top = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    if (diag == null) {
-                                        Text(
-                                            text = stringResource(R.string.api_debug_empty),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    } else {
-                                        ApiDebugLine(stringResource(R.string.api_debug_url_label), diag.calledUrl)
-                                        ApiDebugLine(stringResource(R.string.api_debug_auth_label), "${diag.authHeaderDescription} • ${diag.tokenStatusMasked}")
+                        AnimatedVisibility(visible = debugExpanded) {
+                            Column(
+                                modifier = Modifier.padding(top = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (diag == null) {
+                                    Text(
+                                        text = stringResource(R.string.api_debug_empty),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    ApiDebugLine(stringResource(R.string.api_debug_url_label), diag.calledUrl)
+                                    ApiDebugLine(stringResource(R.string.api_debug_auth_label), "${diag.authHeaderDescription} • ${diag.tokenStatusMasked}")
+                                    ApiDebugLine(
+                                        stringResource(R.string.api_debug_http_label),
+                                        diag.httpCode?.toString() ?: stringResource(R.string.api_debug_no_http)
+                                    )
+                                    if (!diag.wwwAuthenticateHeader.isNullOrBlank()) {
+                                        ApiDebugLine("WWW-Authenticate", diag.wwwAuthenticateHeader)
+                                    }
+                                    if (diag.rawErrorOrBodyPreview.isNotBlank()) {
+                                        ApiDebugLine(stringResource(R.string.api_debug_body_label), diag.rawErrorOrBodyPreview)
+                                    }
+                                    if (diag.stepSummary.isNotEmpty()) {
                                         ApiDebugLine(
-                                            stringResource(R.string.api_debug_http_label),
-                                            diag.httpCode?.toString() ?: stringResource(R.string.api_debug_no_http)
+                                            stringResource(R.string.api_debug_steps_label),
+                                            diag.stepSummary.joinToString("\n")
                                         )
-                                        if (!diag.wwwAuthenticateHeader.isNullOrBlank()) {
-                                            ApiDebugLine("WWW-Authenticate", diag.wwwAuthenticateHeader)
-                                        }
-                                        if (diag.rawErrorOrBodyPreview.isNotBlank()) {
-                                            ApiDebugLine(stringResource(R.string.api_debug_body_label), diag.rawErrorOrBodyPreview)
-                                        }
-                                        if (diag.stepSummary.isNotEmpty()) {
-                                            ApiDebugLine(
-                                                stringResource(R.string.api_debug_steps_label),
-                                                diag.stepSummary.joinToString("\n")
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    FilledTonalButton(
+                                        onClick = {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                            cm?.setPrimaryClip(
+                                                ClipData.newPlainText("Garnew API Diagnostics", diag.toCopyableReport())
                                             )
-                                        }
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        FilledTonalButton(
-                                            onClick = {
-                                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                                cm?.setPrimaryClip(
-                                                    ClipData.newPlainText("Garnew API Diagnostics", diag.toCopyableReport())
-                                                )
-                                                onNotifyMessage(copiedMsg)
-                                            },
-                                            shape = CircleShape,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(stringResource(R.string.api_debug_copy_btn))
-                                        }
+                                            onNotifyMessage(copiedMsg)
+                                        },
+                                        shape = CircleShape,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(stringResource(R.string.api_debug_copy_btn))
                                     }
                                 }
                             }

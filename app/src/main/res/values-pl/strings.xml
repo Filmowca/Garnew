@@ -20,7 +20,6 @@
     <string name="greeting_evening">Dobry wieczór</string>
     <string name="greeting_night">Spokojnej nocy</string>
     <string name="loading_wellness">Przygotowuję Twoje dane wellness…</string>
-    <string name="badge_demo_mode">Tryb Demo</string>
     <string name="synced_at">Zsynchronizowano %1$s</string>
     <string name="not_synced_yet">Brak synchronizacji</string>
     <string name="status_in_norm">W normie</string>
@@ -45,8 +44,7 @@
     <string name="gender_other">Inna / Nie podaję</string>
     <string name="tag_category_habit">Nawyki</string>
     <string name="tag_category_symptom">Samopoczucie i objawy</string>
-    <string name="source_demo">Tryb Demo</string>
-    <string name="source_garmin_api">Garmin API</string>
+    <string name="source_garmin_api">Garmin Personal API</string>
 
     <!-- Domyślne tagi (Nawyki i Objawy) -->
     <string name="tag_habit_late_dinner">Późna kolacja</string>
@@ -350,7 +348,6 @@
     <string name="settings_summary_notifications_off">Wstrzymane</string>
     <string name="settings_summary_on">Wł.</string>
     <string name="settings_summary_off">Wył.</string>
-    <string name="settings_summary_source_demo">Tryb Demo (45 dni lokalnie)</string>
     <string name="settings_summary_source_api_ok">Garmin Personal API (klucz zapisany)</string>
     <string name="settings_summary_source_api_missing">Garmin Personal API (brak klucza)</string>
     <string name="settings_summary_backup_github">Kopia JSON (SAF) • Aktualizacje w aplikacji</string>
@@ -389,8 +386,6 @@
     <string name="profile_save_btn">Zapisz profil</string>
 
     <!-- Źródło danych -->
-    <string name="source_demo_desc">Tryb Demo generuje 45 dni spójnych danych lokalnych (z korelacjami nawyków, symulowaną infekcją oraz alertem Radaru Zdrowia).</string>
-    <string name="source_regenerate_demo">Wygeneruj ponownie dane demo</string>
     <string name="source_api_guide_title">Jak zdobyć klucz w 3 krokach:</string>
     <string name="source_api_guide_body">1. Zaloguj się na connect.garmin.com w przeglądarce.\n2. Otwórz Ustawienia → Personal API Token (connect.garmin.com/app/settings/personalApiToken).\n3. Wygeneruj token i wklej go poniżej (zaszyfrowany lokalnie w Android Keystore).</string>
     <string name="source_token_label_saved">Nowy klucz API (klucz jest już zapisany)</string>
@@ -462,10 +457,10 @@
     <string name="onboarding_1_disclaimer">Charakter informacyjny: Garnew tłumaczy metryki z zegarka na prosty język i nie stanowi porady, diagnozy ani wyrobu medycznego.</string>
     <string name="onboarding_2_title">Szybki profil osobisty</string>
     <string name="onboarding_2_body">Rok urodzenia i cel snu pozwalają lokalnie wyliczać Twój Wiek Sprawnościowy oraz 7-dniowy Dług Senny.</string>
-    <string name="onboarding_3_title">Wybierz, jak chcesz zacząć</string>
-    <string name="onboarding_3_body">Przetestuj od razu z 45 dniami realistycznych danych demo albo połącz swój klucz Garmin Connect Personal API.</string>
-    <string name="onboarding_start_demo">Start z Trybem Demo (45 dni)</string>
-    <string name="onboarding_start_api">Połącz Garmin Personal API</string>
+    <string name="onboarding_3_title">Połącz Garmin Personal API</string>
+    <string name="onboarding_3_body">Wklej swój klucz Garmin Connect Personal API, aby pobierać prawdziwe dane z zegarka lokalnie, lub przejdź dalej i dodaj go później w Ustawieniach.</string>
+    <string name="onboarding_start_api">Połącz i synchronizuj Garmin API</string>
+    <string name="onboarding_continue_later">Przejdź dalej bez klucza</string>
 
     <!-- Powiadomienia i zegarek -->
     <string name="notif_channel_morning_name">Poranny skrót</string>
@@ -486,9 +481,6 @@
     <string name="notif_test_fallback_body">Świetny dzień na 30 min aktywności. Sugerowany sen: 22:45.</string>
 
     <!-- Komunikaty statusu i Snackbar -->
-    <string name="msg_demo_synced">Zsynchronizowano dane demo (%1$d dni).</string>
-    <string name="msg_demo_regenerated">Wygenerowano nowy, 45-dniowy zestaw danych demo.</string>
-    <string name="msg_demo_conn_ok">Tryb Demo działa lokalnie bez połączenia z serwerami Garmina.</string>
     <string name="msg_api_missing_key">Brak klucza Garmin Personal API. Wklej go w Ustawieniach (connect.garmin.com/app/settings/personalApiToken).</string>
     <string name="msg_api_synced">Zsynchronizowano %1$d dni oraz %2$d aktywności z Garmin Connect.</string>
     <string name="msg_api_synced_empty">Połączenie działa, ale Garmin nie zwrócił nowych zapisów dla wybranego okresu.</string>
@@ -521,25 +513,13 @@
     <string name="msg_backup_import_err">Błąd importu: %1$s</string>
     <string name="msg_ready_to_sync">Gotowe do synchronizacji</string>
 
-    <!-- Zlokalizowane teksty danych Demo -->
-    <string name="demo_act_run">Spokojny bieg w parku</string>
-    <string name="demo_act_bike">Runda rowerowa gravel</string>
-    <string name="demo_act_strength">Trening ogólnorozwojowy</string>
-    <string name="demo_act_morning_walk">Poranny spokojny spacer</string>
-    <string name="demo_act_recovery_walk">Spacer regeneracyjny</string>
-    <string name="demo_gear_shoes">Buty do biegania</string>
-    <string name="demo_gear_bike">Rower gravel</string>
+    <!-- Typy aktywności -->
     <string name="act_type_running">Bieganie</string>
     <string name="act_type_walking">Spacer / Marsz</string>
     <string name="act_type_cycling">Rower</string>
     <string name="act_type_strength">Trening siłowy</string>
     <string name="act_type_swimming">Pływanie</string>
     <string name="act_type_yoga">Mobilność / Joga</string>
-    <string name="demo_note_illness_1">Drapanie w gardle od rana i wyraźny spadek energii. Przechodzę na tryb odpoczynku.</string>
-    <string name="demo_note_illness_2">Chłodny wiatr na spacerze i lekki ból gardła wieczorem.</string>
-    <string name="demo_note_stress">Intensywny dzień w pracy i mało przerw.</string>
-    <string name="demo_ep_1_note">3 dni odpoczynku i nawodnienia. HRV wróciło do normy po 4 dniach.</string>
-    <string name="demo_ep_2_note">Krótkie przeziębienie złapane wcześnie dzięki spadkowi HRV.</string>
     <string name="radar_note_feel_ok">Odpowiedź z powiadomienia: Czuję się OK</string>
     <string name="radar_note_from_notif">Zapisano z powiadomienia Radaru Zdrowia</string>
     <string name="radar_note_recovery_notif">Tryb Regeneracji włączony z powiadomienia Radaru Zdrowia</string>
@@ -822,9 +802,6 @@
     <string name="supp_time_morning">Rano</string>
     <string name="supp_time_noon">Południe</string>
     <string name="supp_time_evening">Wieczór</string>
-    <string name="demo_supp_magnesium">Magnez</string>
-    <string name="demo_supp_vitd3">Witamina D3</string>
-    <string name="demo_supp_creatine">Kreatyna</string>
     <string name="notif_channel_supp_name">Suplementy</string>
     <string name="notif_channel_supp_desc">Ciche przypomnienia o suplementach z odhaczaniem na zegarku.</string>
     <string name="notif_supp_action_taken">Odhacz jako wzięte</string>
@@ -1021,12 +998,11 @@
     <string name="ex_plank">Plank z obciążeniem</string>
     <string name="ex_calf_raise">Wspięcia na palce</string>
 
-    <!-- Czyste przełączanie na API i pusty stan -->
-    <string name="msg_source_switched_api_cleared">Przełączono na Garmin Personal API — usunięto dane testowe. Zsynchronizuj dane kluczem API.</string>
-    <string name="msg_local_data_cleared">Wyczyszczono wszystkie lokalne metryki i dane testowe.</string>
-    <string name="source_clear_local_btn">Wyczyść dane lokalne (usuń stare / testowe)</string>
+    <!-- Pusty stan API i czyszczenie danych -->
+    <string name="msg_local_data_cleared">Wyczyszczono wszystkie lokalne dane.</string>
+    <string name="source_clear_local_short">Wyczyść dane</string>
     <string name="today_empty_title">Brak zsynchronizowanych danych</string>
-    <string name="today_empty_sub">Dane testowe zostały usunięte. Zsynchronizuj konto przez Garmin Personal API, podłącz Health Connect lub zaimportuj plik .FIT/.GPX.</string>
+    <string name="today_empty_sub">Zsynchronizuj zegarek przez Garmin Personal API, podłącz Health Connect lub zaimportuj plik .FIT/.GPX.</string>
     <string name="today_empty_sync_btn">Synchronizuj teraz</string>
     <string name="today_empty_settings_btn">Źródło danych</string>
 

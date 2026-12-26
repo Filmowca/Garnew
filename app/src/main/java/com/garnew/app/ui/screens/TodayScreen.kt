@@ -67,7 +67,6 @@ import androidx.compose.ui.unit.dp
 import com.garnew.app.R
 import com.garnew.app.domain.engine.ReadinessEngine
 import com.garnew.app.domain.model.AnsBalanceState
-import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.SleepQualityGrade
 import com.garnew.app.domain.model.TagCategory
@@ -108,7 +107,7 @@ private val BentoTightPadding = PaddingValues(horizontal = 13.dp, vertical = 11.
 /**
  * Compact, high-density Material 3 Expressive "Today" Dashboard engineered to display
  * maximum actionable biometrics ABOVE THE FOLD (zero scroll fatigue):
- * 1. Single-line Greeting + Demo/Sync + Priority Radar Pill (when anomalous)
+ * 1. Single-line Greeting + Sync + Priority Radar Pill (when anomalous)
  * 2. Compact Horizontal Hero: Readiness Ring + "What today?" + Daily Strain vs Adaptive Target (0–21)
  * 3. Core Vitals 2×2 Bento Grid (every tile interactive -> detail BottomSheet):
  *    - Body Battery (live reserve, charge/drain, stress, gauge)
@@ -218,13 +217,6 @@ fun TodayScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    if (state.preferences.dataSourceMode == DataSourceMode.DEMO) {
-                        StatusPill(
-                            text = stringResource(R.string.badge_demo_mode),
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
                     IconButton(
                         onClick = onSyncNow,
                         enabled = !state.isSyncing,
@@ -311,7 +303,7 @@ fun TodayScreen(
         }
 
         // =====================================================================
-        // 0C. Clean Empty State (e.g. switched to Garmin API with zero demo data)
+        // 0C. Clean Empty State (before first Garmin API / Health Connect sync)
         // =====================================================================
         if (todayMetric == null) {
             item(key = "today_empty_api") {

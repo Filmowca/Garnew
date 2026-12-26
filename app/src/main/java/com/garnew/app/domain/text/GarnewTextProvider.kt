@@ -29,28 +29,13 @@ object CanonicalTags {
     const val SYM_MUSCLE_ACHE = "sym_muscle_ache"
     const val SYM_HEADACHE = "sym_headache"
 
-    // Demo note & activity keys (stored as @key in Room for seamless EN/PL translation)
-    const val DEMO_ACT_RUN = "@demo_act_run"
-    const val DEMO_ACT_BIKE = "@demo_act_bike"
-    const val DEMO_ACT_STRENGTH = "@demo_act_strength"
-    const val DEMO_ACT_MORNING_WALK = "@demo_act_morning_walk"
-    const val DEMO_ACT_RECOVERY_WALK = "@demo_act_recovery_walk"
-    const val DEMO_GEAR_SHOES = "@demo_gear_shoes"
-    const val DEMO_GEAR_BIKE = "@demo_gear_bike"
-    const val DEMO_SUPP_MAGNESIUM = "@demo_supp_magnesium"
-    const val DEMO_SUPP_VITD3 = "@demo_supp_vitd3"
-    const val DEMO_SUPP_CREATINE = "@demo_supp_creatine"
+    // Canonical activity type keys (stored as @key in Room for seamless EN/PL translation)
     const val ACT_TYPE_RUNNING = "@act_type_running"
     const val ACT_TYPE_WALKING = "@act_type_walking"
     const val ACT_TYPE_CYCLING = "@act_type_cycling"
     const val ACT_TYPE_STRENGTH = "@act_type_strength"
     const val ACT_TYPE_SWIMMING = "@act_type_swimming"
     const val ACT_TYPE_YOGA = "@act_type_yoga"
-    const val DEMO_NOTE_ILLNESS_1 = "@demo_note_illness_1"
-    const val DEMO_NOTE_ILLNESS_2 = "@demo_note_illness_2"
-    const val DEMO_NOTE_STRESS = "@demo_note_stress"
-    const val DEMO_EP_1_NOTE = "@demo_ep_1_note"
-    const val DEMO_EP_2_NOTE = "@demo_ep_2_note"
 
     val INFECTION_SYMPTOM_IDS: Set<String> = setOf(SYM_SORE_THROAT, SYM_COLD, SYM_FEVER)
 

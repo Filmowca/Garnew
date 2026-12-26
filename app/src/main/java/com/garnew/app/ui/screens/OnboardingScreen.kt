@@ -45,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.garnew.app.R
-import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.Gender
 import com.garnew.app.ui.components.GarnewCard
 import java.time.LocalDate
@@ -56,14 +55,13 @@ import kotlin.math.roundToInt
  * Calm, skippable 3-step onboarding flow:
  * 1. Welcome, 100% local-first privacy & clear informational/non-medical notice.
  * 2. Quick profile (birth year & sleep goal for Fitness Age and Sleep Debt).
- * 3. Start mode: 45-day Demo Mode or Garmin Personal API token.
+ * 3. Connect Garmin Personal API token (or continue and add it later in Settings).
  */
 @Composable
 fun OnboardingScreen(
     initialBirthDate: LocalDate,
     initialGender: Gender,
     initialSleepGoalHours: Double,
-    onCompleteDemo: (birthDate: LocalDate, gender: Gender, sleepGoalHours: Double) -> Unit,
     onCompleteGarminApi: (birthDate: LocalDate, gender: Gender, sleepGoalHours: Double, token: String) -> Unit,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier
@@ -238,15 +236,6 @@ fun OnboardingScreen(
                         )
                         Spacer(modifier = Modifier.height(20.dp))
 
-                        Button(
-                            onClick = { onCompleteDemo(resolvedBirthDate(), initialGender, sleepGoalHours) },
-                            shape = CircleShape,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.onboarding_start_demo))
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
                         GarnewCard {
                             Text(
                                 text = stringResource(R.string.source_api_guide_title),
@@ -270,7 +259,7 @@ fun OnboardingScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Spacer(modifier = Modifier.height(12.dp))
-                            FilledTonalButton(
+                            Button(
                                 onClick = {
                                     onCompleteGarminApi(resolvedBirthDate(), initialGender, sleepGoalHours, apiToken)
                                 },
@@ -279,6 +268,16 @@ fun OnboardingScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(stringResource(R.string.onboarding_start_api))
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            FilledTonalButton(
+                                onClick = {
+                                    onCompleteGarminApi(resolvedBirthDate(), initialGender, sleepGoalHours, "")
+                                },
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(R.string.onboarding_continue_later))
                             }
                         }
                     }

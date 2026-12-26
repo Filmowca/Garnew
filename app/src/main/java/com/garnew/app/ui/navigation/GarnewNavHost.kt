@@ -112,7 +112,6 @@ fun GarnewAppRoot(
             initialBirthDate = state.preferences.profile.birthDate,
             initialGender = state.preferences.profile.gender,
             initialSleepGoalHours = state.preferences.profile.sleepGoalHours,
-            onCompleteDemo = viewModel::completeOnboardingDemo,
             onCompleteGarminApi = viewModel::completeOnboardingGarminApi,
             onSkip = viewModel::skipOnboarding
         )
@@ -456,10 +455,8 @@ fun GarnewAppRoot(
             composable(SettingsSection.DATA_SOURCE.route) {
                 DataSourceSettingsScreen(
                     state = state,
-                    onSetDataSourceMode = viewModel::setDataSourceMode,
                     onSaveApiToken = viewModel::saveApiToken,
                     onTestAndSyncApi = viewModel::testAndSyncApi,
-                    onRegenerateDemo = viewModel::regenerateDemoData,
                     onClearLocalData = viewModel::clearAllLocalData,
                     onImportActivityFile = viewModel::importActivityFile,
                     onHealthConnectPermissionsResult = viewModel::onHealthConnectPermissionsResult,

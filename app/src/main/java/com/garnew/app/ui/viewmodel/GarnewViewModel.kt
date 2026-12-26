@@ -51,7 +51,6 @@ import com.garnew.app.domain.model.CycleStatusResult
 import com.garnew.app.domain.model.DailyInsights
 import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.DailyPulseResult
-import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.FitnessAgeResult
 import com.garnew.app.domain.model.FormComparisonResult
 import com.garnew.app.domain.model.GearCategory
@@ -805,16 +804,6 @@ class GarnewViewModel @Inject constructor(
         viewModelScope.launch { _messages.emit(message) }
     }
 
-    fun regenerateDemoData() {
-        viewModelScope.launch {
-            isSyncingFlow.value = true
-            val result = repository.regenerateDemoData()
-            isSyncingFlow.value = false
-            _messages.emit(result.message)
-            GarnewGlanceWidget.refreshAll(appContext)
-        }
-    }
-
     fun saveTodayCheckIn(
         habits: List<String>,
         symptoms: List<String>,
@@ -954,16 +943,6 @@ class GarnewViewModel @Inject constructor(
         }
     }
 
-    fun completeOnboardingDemo(birthDate: LocalDate, gender: Gender, sleepGoalHours: Double) {
-        viewModelScope.launch {
-            repository.updateProfile(birthDate, gender, sleepGoalHours)
-            repository.setDataSourceMode(DataSourceMode.DEMO)
-            repository.setOnboardingCompleted(true)
-            repository.ensureInitialized()
-            GarnewGlanceWidget.refreshAll(appContext)
-        }
-    }
-
     fun completeOnboardingGarminApi(
         birthDate: LocalDate,
         gender: Gender,
@@ -973,13 +952,13 @@ class GarnewViewModel @Inject constructor(
         viewModelScope.launch {
             isSyncingFlow.value = true
             repository.updateProfile(birthDate, gender, sleepGoalHours)
-            repository.saveApiToken(token)
-            repository.clearAllLocalData()
-            repository.setDataSourceMode(DataSourceMode.GARMIN_API)
+            if (token.isNotBlank()) {
+                repository.saveApiToken(token)
+            }
             repository.setOnboardingCompleted(true)
-            val sync = repository.syncNow(45)
+            val sync = if (token.isNotBlank()) repository.syncNow(45) else null
             isSyncingFlow.value = false
-            _messages.emit(sync.message)
+            sync?.let { _messages.emit(it.message) }
             GarnewGlanceWidget.refreshAll(appContext)
         }
     }
@@ -1002,21 +981,6 @@ class GarnewViewModel @Inject constructor(
         supportPromptDismissedThisSession.value = true
         viewModelScope.launch {
             repository.recordSupportPromptDismissed(dontShowAgain)
-        }
-    }
-
-    fun setDataSourceMode(mode: DataSourceMode) {
-        viewModelScope.launch {
-            isSyncingFlow.value = true
-            repository.setDataSourceMode(mode)
-            isSyncingFlow.value = false
-            val msg = if (mode == DataSourceMode.DEMO) {
-                text.string(R.string.msg_source_switched, text.string(R.string.source_demo))
-            } else {
-                text.string(R.string.msg_source_switched_api_cleared)
-            }
-            _messages.emit(msg)
-            GarnewGlanceWidget.refreshAll(appContext)
         }
     }
 

@@ -52,7 +52,7 @@ import com.garnew.app.data.local.entity.SupplementIntakeEntity
         NapLogEntity::class,
         StrengthSetEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class GarnewDatabase : RoomDatabase() {
@@ -202,6 +202,24 @@ abstract class GarnewDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `bodyBatteryCharged` INTEGER")
                 db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `bodyBatteryDrained` INTEGER")
                 db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `garminSleepScore` INTEGER")
+            }
+        }
+
+        /**
+         * One-time cleanup removing all legacy Demo Mode rows on upgrade to API-only v1.4.0.
+         * Real Garmin API, Health Connect, imported .FIT/.GPX, and user-authored records are preserved.
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DELETE FROM `activities` WHERE `source` = 'DEMO' OR `id` LIKE 'demo_act_%' OR `name` LIKE '@demo_%'")
+                db.execSQL("DELETE FROM `gear_items` WHERE `id` LIKE 'gear_demo_%' OR `name` LIKE '@demo_%'")
+                db.execSQL("DELETE FROM `supplement_intakes` WHERE `supplementId` LIKE 'supp_demo_%'")
+                db.execSQL("DELETE FROM `supplements` WHERE `id` LIKE 'supp_demo_%' OR `name` LIKE '@demo_%'")
+                db.execSQL("DELETE FROM `body_metrics` WHERE `source` = 'DEMO'")
+                db.execSQL("DELETE FROM `hydration_logs` WHERE `source` = 'DEMO'")
+                db.execSQL("DELETE FROM `illness_episodes` WHERE `note` LIKE '@demo_%'")
+                db.execSQL("DELETE FROM `journal_entries` WHERE `note` LIKE '@demo_%'")
+                db.execSQL("DELETE FROM `pain_logs` WHERE `gearId` LIKE 'gear_demo_%'")
             }
         }
     }

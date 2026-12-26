@@ -13,7 +13,6 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.AppLanguage
 import com.garnew.app.domain.model.ColorPaletteId
-import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.Gender
 import com.garnew.app.domain.model.HrZoneConfig
 import com.garnew.app.domain.model.HrZoneMethod
@@ -33,7 +32,6 @@ private val Context.garnewDataStore: DataStore<Preferences> by preferencesDataSt
 
 data class UserPreferences(
     val profile: UserProfile = UserProfile(),
-    val dataSourceMode: DataSourceMode = DataSourceMode.DEMO,
     val hasApiToken: Boolean = false,
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -47,7 +45,6 @@ data class UserPreferences(
     val lastSyncEpochMs: Long = 0L,
     val lastSyncStatus: String = "",
     val isRecoveryModeActive: Boolean = false,
-    val demoSeedVersion: Int = 1,
     val firstInstallEpochMs: Long = 0L,
     val lastSupportPromptEpochMs: Long = 0L,
     val supportPromptShownCount: Int = 0,
@@ -73,7 +70,8 @@ class UserPreferencesRepository @Inject constructor(
         val BIRTH_DATE_ISO = stringPreferencesKey("birth_date_iso")
         val GENDER = stringPreferencesKey("gender")
         val SLEEP_GOAL_HOURS = doublePreferencesKey("sleep_goal_hours")
-        val DATA_SOURCE_MODE = stringPreferencesKey("data_source_mode")
+        val LEGACY_DATA_SOURCE_MODE = stringPreferencesKey("data_source_mode")
+        val LEGACY_DEMO_PURGED_V14 = booleanPreferencesKey("legacy_demo_purged_v14")
         val ENCRYPTED_API_TOKEN = stringPreferencesKey("encrypted_api_token")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -87,7 +85,7 @@ class UserPreferencesRepository @Inject constructor(
         val LAST_SYNC_EPOCH_MS = longPreferencesKey("last_sync_epoch_ms")
         val LAST_SYNC_STATUS = stringPreferencesKey("last_sync_status")
         val RECOVERY_MODE_ACTIVE = booleanPreferencesKey("recovery_mode_active")
-        val DEMO_SEED_VERSION = intPreferencesKey("demo_seed_version")
+        val LEGACY_DEMO_SEED_VERSION = intPreferencesKey("demo_seed_version")
         val FIRST_INSTALL_EPOCH_MS = longPreferencesKey("first_install_epoch_ms")
         val LAST_SUPPORT_PROMPT_EPOCH_MS = longPreferencesKey("last_support_prompt_epoch_ms")
         val SUPPORT_PROMPT_SHOWN_COUNT = intPreferencesKey("support_prompt_shown_count")
@@ -119,9 +117,6 @@ class UserPreferencesRepository @Inject constructor(
         val gender = prefs[Keys.GENDER]
             ?.let { runCatching { Gender.valueOf(it) }.getOrNull() }
             ?: Gender.MALE
-        val mode = prefs[Keys.DATA_SOURCE_MODE]
-            ?.let { runCatching { DataSourceMode.valueOf(it) }.getOrNull() }
-            ?: DataSourceMode.DEMO
         val language = prefs[Keys.APP_LANGUAGE]
             ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
             ?: AppLanguage.SYSTEM
@@ -138,7 +133,6 @@ class UserPreferencesRepository @Inject constructor(
                 gender = gender,
                 sleepGoalHours = prefs[Keys.SLEEP_GOAL_HOURS] ?: 7.5
             ),
-            dataSourceMode = mode,
             hasApiToken = !prefs[Keys.ENCRYPTED_API_TOKEN].isNullOrBlank(),
             appLanguage = language,
             themeMode = themeMode,
@@ -152,7 +146,6 @@ class UserPreferencesRepository @Inject constructor(
             lastSyncEpochMs = prefs[Keys.LAST_SYNC_EPOCH_MS] ?: 0L,
             lastSyncStatus = prefs[Keys.LAST_SYNC_STATUS].orEmpty(),
             isRecoveryModeActive = prefs[Keys.RECOVERY_MODE_ACTIVE] ?: false,
-            demoSeedVersion = prefs[Keys.DEMO_SEED_VERSION] ?: 1,
             firstInstallEpochMs = prefs[Keys.FIRST_INSTALL_EPOCH_MS] ?: 0L,
             lastSupportPromptEpochMs = prefs[Keys.LAST_SUPPORT_PROMPT_EPOCH_MS] ?: 0L,
             supportPromptShownCount = prefs[Keys.SUPPORT_PROMPT_SHOWN_COUNT] ?: 0,
@@ -232,10 +225,22 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    suspend fun setDataSourceMode(mode: DataSourceMode) {
+    /**
+     * One-time migration on upgrade to API-only v1.4.0:
+     * Removes legacy `data_source_mode` / `demo_seed_version` keys and returns true
+     * if the device previously had Demo mode active (so repository wipes all demo data cleanly).
+     */
+    suspend fun consumeLegacyDemoModePurgeFlag(): Boolean {
+        var wasDemo = false
         context.garnewDataStore.edit { prefs ->
-            prefs[Keys.DATA_SOURCE_MODE] = mode.name
+            if (prefs[Keys.LEGACY_DEMO_PURGED_V14] == true) return@edit
+            val legacyMode = prefs[Keys.LEGACY_DATA_SOURCE_MODE]
+            wasDemo = legacyMode == "DEMO" || (legacyMode == null && prefs[Keys.ONBOARDING_COMPLETED] == true && prefs[Keys.ENCRYPTED_API_TOKEN].isNullOrBlank())
+            prefs.remove(Keys.LEGACY_DATA_SOURCE_MODE)
+            prefs.remove(Keys.LEGACY_DEMO_SEED_VERSION)
+            prefs[Keys.LEGACY_DEMO_PURGED_V14] = true
         }
+        return wasDemo
     }
 
     suspend fun updateNotificationSettings(
@@ -285,15 +290,6 @@ class UserPreferencesRepository @Inject constructor(
             prefs[Keys.SUPPORT_PROMPT_SHOWN_COUNT] = shownCount.coerceAtLeast(0)
             prefs[Keys.LAST_SUPPORT_PROMPT_EPOCH_MS] = lastShownEpochMs.coerceAtLeast(0L)
         }
-    }
-
-    suspend fun incrementDemoSeedVersion(): Int {
-        var nextVersion = 1
-        context.garnewDataStore.edit { prefs ->
-            nextVersion = (prefs[Keys.DEMO_SEED_VERSION] ?: 1) + 1
-            prefs[Keys.DEMO_SEED_VERSION] = nextVersion
-        }
-        return nextVersion
     }
 
     suspend fun updateHrZoneConfig(config: HrZoneConfig) {

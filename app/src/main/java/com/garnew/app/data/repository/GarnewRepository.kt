@@ -34,9 +34,8 @@ import com.garnew.app.data.local.entity.SupplementIntakeEntity
 import com.garnew.app.data.local.toDomain
 import com.garnew.app.data.preferences.UserPreferences
 import com.garnew.app.data.preferences.UserPreferencesRepository
-import com.garnew.app.data.source.DemoGarminDataSource
+import com.garnew.app.data.source.DefaultTagsCatalog
 import com.garnew.app.data.source.GarminApiDiagnostics
-import com.garnew.app.data.source.GarminDataSource
 import com.garnew.app.data.source.GarminPersonalApiDataSource
 import com.garnew.app.data.source.HealthConnectAvailability
 import com.garnew.app.data.source.HealthConnectDataSource
@@ -52,7 +51,6 @@ import com.garnew.app.domain.model.ConnectionTestResult
 import com.garnew.app.domain.model.CustomTag
 import com.garnew.app.domain.model.CycleLog
 import com.garnew.app.domain.model.DailyMetric
-import com.garnew.app.domain.model.DataSourceMode
 import com.garnew.app.domain.model.GearCategory
 import com.garnew.app.domain.model.GearItem
 import com.garnew.app.domain.model.Gender
@@ -95,7 +93,6 @@ class GarnewRepository @Inject constructor(
     private val napDao: NapDao,
     private val strengthDao: StrengthDao,
     private val preferencesRepository: UserPreferencesRepository,
-    private val demoDataSource: DemoGarminDataSource,
     private val apiDataSource: GarminPersonalApiDataSource,
     private val healthConnectDataSource: HealthConnectDataSource,
     private val localActivityImporter: LocalActivityImporter,
@@ -173,22 +170,18 @@ class GarnewRepository @Inject constructor(
 
     suspend fun ensureInitialized() {
         preferencesRepository.ensureFirstInstallTimestamp()
-        demoDataSource.ensureDefaultTags()
-        val prefs = preferencesRepository.getSnapshot()
-        // Never seed demo metrics/gear/supplements before onboarding finishes or when Garmin API mode is selected.
-        if (prefs.onboardingCompleted && prefs.dataSourceMode == DataSourceMode.DEMO) {
-            demoDataSource.ensureDefaultGear()
-            demoDataSource.ensureDefaultSupplements()
-            if (dailyMetricDao.count() == 0 || bodyMetricDao.getAll().isEmpty() || strengthDao.count() == 0) {
-                val result = demoDataSource.syncDays(90)
-                preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.message)
-            }
+        if (customTagDao.count() == 0) {
+            customTagDao.upsertAll(DefaultTagsCatalog.DEFAULT_TAGS)
+        }
+        // One-time cleanup on upgrade from earlier versions that had Demo Mode active.
+        if (preferencesRepository.consumeLegacyDemoModePurgeFlag()) {
+            clearAllLocalData()
         }
     }
 
     /**
      * Wipes all local metrics, activities, journal entries, gear, supplements, naps, strength sets,
-     * and wellness logs so switching from Demo to Garmin Personal API starts with a 100% clean slate.
+     * and wellness logs so the user can start from a 100% clean slate.
      * Preserves user profile, appearance, custom tag definitions, encrypted API token, and algorithm settings.
      */
     suspend fun clearAllLocalData() {
@@ -210,29 +203,14 @@ class GarnewRepository @Inject constructor(
         preferencesRepository.updateSyncStatus(0L, "")
     }
 
-    private suspend fun activeDataSource(): GarminDataSource {
-        return when (preferencesRepository.getSnapshot().dataSourceMode) {
-            DataSourceMode.DEMO -> demoDataSource
-            DataSourceMode.GARMIN_API -> apiDataSource
-        }
-    }
-
     suspend fun syncNow(days: Int = 45): SyncResult {
-        val result = activeDataSource().syncDays(days)
+        val result = apiDataSource.syncDays(days)
         preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.message)
         return result
     }
 
     suspend fun testConnection(): ConnectionTestResult {
-        return activeDataSource().testConnection()
-    }
-
-    suspend fun regenerateDemoData(): SyncResult {
-        val nextVersion = preferencesRepository.incrementDemoSeedVersion()
-        val result = demoDataSource.regenerateDemoData(seed = 2026042L + nextVersion * 7919L)
-        preferencesRepository.setRecoveryMode(false)
-        preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.message)
-        return result
+        return apiDataSource.testConnection()
     }
 
     suspend fun saveJournalCheckIn(
@@ -375,18 +353,6 @@ class GarnewRepository @Inject constructor(
 
     suspend fun setOnboardingCompleted(completed: Boolean) {
         preferencesRepository.setOnboardingCompleted(completed)
-    }
-
-    suspend fun setDataSourceMode(mode: DataSourceMode) {
-        val previous = preferencesRepository.getSnapshot().dataSourceMode
-        if (previous == mode) return
-        // Always wipe previous source data so Demo data never leaks into Garmin Personal API (and vice versa).
-        clearAllLocalData()
-        preferencesRepository.setDataSourceMode(mode)
-        if (mode == DataSourceMode.DEMO) {
-            val result = demoDataSource.syncDays(90)
-            preferencesRepository.updateSyncStatus(System.currentTimeMillis(), result.message)
-        }
     }
 
     suspend fun updateAlgorithmConfig(config: AlgorithmConfig) {

@@ -6,11 +6,6 @@ import java.time.LocalTime
 import kotlin.math.abs
 import java.time.Period
 
-enum class DataSourceMode {
-    DEMO,
-    GARMIN_API
-}
-
 enum class AppLanguage(val tag: String) {
     SYSTEM(""),
     ENGLISH("en"),
@@ -121,7 +116,7 @@ data class ActivityRecord(
     val gpsPoints: List<GpsPoint> = emptyList(),
     val splits: List<ActivitySplit> = emptyList(),
     val series: List<ActivitySeriesPoint> = emptyList(),
-    val source: String = "DEMO"
+    val source: String = "GARMIN_API"
 ) {
     val distanceKm: Double get() = distanceMeters / 1000.0
     val avgSpeedKmh: Double get() = if (durationMin > 0 && distanceMeters > 0) (distanceMeters / 1000.0) / (durationMin / 60.0) else 0.0

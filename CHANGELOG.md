@@ -2,6 +2,12 @@
 
 All notable changes to **Garnew** are documented in this file.
 
+## [1.4.0] - 2026-12-26
+
+### Changed
+- **Real API Data Only (Demo Mode Completely Removed):** Deleted `DemoGarminDataSource`, removed the Demo Mode toggle, Demo badge, Demo onboarding option, and all sample gear/supplement/activity/note strings from the codebase. Garnew now operates strictly on your real Garmin Connect Personal API data (plus optional read-only Health Connect and local `.FIT`/`.GPX` imports).
+- **Automatic One-Time Legacy Demo Purge (Room v6 `MIGRATION_5_6`):** Automatically deletes any leftover `DEMO` / `@demo_*` records from earlier versions on upgrade while preserving real synced Garmin API data, Health Connect imports, and user-authored records.
+
 ## [1.3.2] - 2026-12-26
 
 ### Fixed

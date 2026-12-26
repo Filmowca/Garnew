@@ -20,7 +20,6 @@
     <string name="greeting_evening">Good evening</string>
     <string name="greeting_night">Rest well</string>
     <string name="loading_wellness">Preparing your wellness data…</string>
-    <string name="badge_demo_mode">Demo Mode</string>
     <string name="synced_at">Synced %1$s</string>
     <string name="not_synced_yet">Not synced yet</string>
     <string name="status_in_norm">In range</string>
@@ -45,8 +44,7 @@
     <string name="gender_other">Other / Prefer not to say</string>
     <string name="tag_category_habit">Habits</string>
     <string name="tag_category_symptom">Well-being &amp; Symptoms</string>
-    <string name="source_demo">Demo Mode</string>
-    <string name="source_garmin_api">Garmin API</string>
+    <string name="source_garmin_api">Garmin Personal API</string>
 
     <!-- Default Tags (Habits & Symptoms) -->
     <string name="tag_habit_late_dinner">Late dinner</string>
@@ -350,7 +348,6 @@
     <string name="settings_summary_notifications_off">Paused</string>
     <string name="settings_summary_on">On</string>
     <string name="settings_summary_off">Off</string>
-    <string name="settings_summary_source_demo">Demo Mode (45 days local)</string>
     <string name="settings_summary_source_api_ok">Garmin Personal API (key saved)</string>
     <string name="settings_summary_source_api_missing">Garmin Personal API (no key)</string>
     <string name="settings_summary_backup_github">JSON backup (SAF) • In-App Updater</string>
@@ -389,8 +386,6 @@
     <string name="profile_save_btn">Save profile</string>
 
     <!-- Data Source Settings -->
-    <string name="source_demo_desc">Demo Mode generates 45 days of coherent local wellness data (habit correlations, a simulated illness episode, and an active Health Radar alert).</string>
-    <string name="source_regenerate_demo">Regenerate demo data</string>
     <string name="source_api_guide_title">How to get your key in 3 steps:</string>
     <string name="source_api_guide_body">1. Sign in at connect.garmin.com in your browser.\n2. Open Settings → Personal API Token (connect.garmin.com/app/settings/personalApiToken).\n3. Generate a token and paste it below (encrypted locally in Android Keystore).</string>
     <string name="source_token_label_saved">New API key (key already saved)</string>
@@ -462,10 +457,10 @@
     <string name="onboarding_1_disclaimer">Informational use only: Garnew translates your watch metrics into plain language and is not medical advice, diagnosis, or a medical device.</string>
     <string name="onboarding_2_title">Quick personal profile</string>
     <string name="onboarding_2_body">Your birth year and sleep goal let Garnew compute your personal Fitness Age and 7-day Sleep Debt accurately.</string>
-    <string name="onboarding_3_title">Choose how to start</string>
-    <string name="onboarding_3_body">Explore right away with 45 days of realistic demo data, or connect your Garmin Connect Personal API token.</string>
-    <string name="onboarding_start_demo">Start with Demo Mode (45 days)</string>
-    <string name="onboarding_start_api">Connect Garmin Personal API</string>
+    <string name="onboarding_3_title">Connect Garmin Personal API</string>
+    <string name="onboarding_3_body">Paste your Garmin Connect Personal API key to sync your real watch metrics locally, or continue and add it later in Settings.</string>
+    <string name="onboarding_start_api">Connect &amp; sync Garmin API</string>
+    <string name="onboarding_continue_later">Continue without key for now</string>
 
     <!-- Notifications & Watch Actions -->
     <string name="notif_channel_morning_name">Morning Summary</string>
@@ -486,9 +481,6 @@
     <string name="notif_test_fallback_body">Great day for 30 min of movement. Suggested bedtime: 22:45.</string>
 
     <!-- Snackbar & Status Messages -->
-    <string name="msg_demo_synced">Synced demo data (%1$d days).</string>
-    <string name="msg_demo_regenerated">Generated a fresh 45-day demo dataset.</string>
-    <string name="msg_demo_conn_ok">Demo Mode runs locally with no Garmin server connection needed.</string>
     <string name="msg_api_missing_key">No Garmin Personal API key saved. Paste it in Settings (connect.garmin.com/app/settings/personalApiToken).</string>
     <string name="msg_api_synced">Synced %1$d days and %2$d activities from Garmin Connect.</string>
     <string name="msg_api_synced_empty">Connection works, but Garmin returned no new records for the selected period.</string>
@@ -521,25 +513,13 @@
     <string name="msg_backup_import_err">Import failed: %1$s</string>
     <string name="msg_ready_to_sync">Ready to sync</string>
 
-    <!-- Demo Data Localized Strings -->
-    <string name="demo_act_run">Easy park run</string>
-    <string name="demo_act_bike">Gravel loop ride</string>
-    <string name="demo_act_strength">Full-body strength session</string>
-    <string name="demo_act_morning_walk">Calm morning walk</string>
-    <string name="demo_act_recovery_walk">Recovery walk</string>
-    <string name="demo_gear_shoes">Daily running shoes</string>
-    <string name="demo_gear_bike">Gravel bike</string>
+    <!-- Activity Type Labels -->
     <string name="act_type_running">Running</string>
     <string name="act_type_walking">Walk / Hike</string>
     <string name="act_type_cycling">Cycling</string>
     <string name="act_type_strength">Strength</string>
     <string name="act_type_swimming">Swimming</string>
     <string name="act_type_yoga">Mobility / Yoga</string>
-    <string name="demo_note_illness_1">Scratchy throat since morning and noticeable drop in energy. Switching to rest mode.</string>
-    <string name="demo_note_illness_2">Chilly wind on a walk and a mild sore throat in the evening.</string>
-    <string name="demo_note_stress">Intense workday with very few breaks.</string>
-    <string name="demo_ep_1_note">3 days of rest and hydration. HRV returned to baseline after 4 days.</string>
-    <string name="demo_ep_2_note">Brief cold caught early thanks to the overnight HRV dip.</string>
     <string name="radar_note_feel_ok">Notification reply: I feel OK</string>
     <string name="radar_note_from_notif">Logged from Health Radar notification</string>
     <string name="radar_note_recovery_notif">Recovery Mode enabled from Health Radar notification</string>
@@ -822,9 +802,6 @@
     <string name="supp_time_morning">Morning</string>
     <string name="supp_time_noon">Noon</string>
     <string name="supp_time_evening">Evening</string>
-    <string name="demo_supp_magnesium">Magnesium</string>
-    <string name="demo_supp_vitd3">Vitamin D3</string>
-    <string name="demo_supp_creatine">Creatine</string>
     <string name="notif_channel_supp_name">Supplements</string>
     <string name="notif_channel_supp_desc">Quiet supplement reminders with one-tap watch check-off.</string>
     <string name="notif_supp_action_taken">Mark taken</string>
@@ -1021,12 +998,11 @@
     <string name="ex_plank">Weighted Plank</string>
     <string name="ex_calf_raise">Calf Raise</string>
 
-    <!-- Clean API Switch & Empty State -->
-    <string name="msg_source_switched_api_cleared">Switched to Garmin Personal API — previous demo data cleared. Sync with your API key.</string>
-    <string name="msg_local_data_cleared">All local metrics &amp; test data cleared.</string>
-    <string name="source_clear_local_btn">Clear local data (remove old / test data)</string>
+    <!-- API Empty State & Local Data Cleanup -->
+    <string name="msg_local_data_cleared">All local synced metrics cleared.</string>
+    <string name="source_clear_local_short">Clear data</string>
     <string name="today_empty_title">No synced data yet</string>
-    <string name="today_empty_sub">Demo data has been cleared. Sync with your Garmin Personal API key, connect Health Connect, or import a .FIT/.GPX file.</string>
+    <string name="today_empty_sub">Sync your watch via Garmin Personal API, connect Health Connect, or import a .FIT/.GPX workout file.</string>
     <string name="today_empty_sync_btn">Sync now</string>
     <string name="today_empty_settings_btn">Data Source</string>
 

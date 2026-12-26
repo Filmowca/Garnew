@@ -67,27 +67,12 @@ class AndroidGarnewTextProvider @Inject constructor(
     }
 
     override fun resolveDynamicText(raw: String): String = when (raw) {
-        CanonicalTags.DEMO_ACT_RUN -> str(R.string.demo_act_run)
-        CanonicalTags.DEMO_ACT_BIKE -> str(R.string.demo_act_bike)
-        CanonicalTags.DEMO_ACT_STRENGTH -> str(R.string.demo_act_strength)
-        CanonicalTags.DEMO_ACT_MORNING_WALK -> str(R.string.demo_act_morning_walk)
-        CanonicalTags.DEMO_ACT_RECOVERY_WALK -> str(R.string.demo_act_recovery_walk)
-        CanonicalTags.DEMO_GEAR_SHOES -> str(R.string.demo_gear_shoes)
-        CanonicalTags.DEMO_GEAR_BIKE -> str(R.string.demo_gear_bike)
-        CanonicalTags.DEMO_SUPP_MAGNESIUM -> str(R.string.demo_supp_magnesium)
-        CanonicalTags.DEMO_SUPP_VITD3 -> str(R.string.demo_supp_vitd3)
-        CanonicalTags.DEMO_SUPP_CREATINE -> str(R.string.demo_supp_creatine)
         CanonicalTags.ACT_TYPE_RUNNING -> str(R.string.act_type_running)
         CanonicalTags.ACT_TYPE_WALKING -> str(R.string.act_type_walking)
         CanonicalTags.ACT_TYPE_CYCLING -> str(R.string.act_type_cycling)
         CanonicalTags.ACT_TYPE_STRENGTH -> str(R.string.act_type_strength)
         CanonicalTags.ACT_TYPE_SWIMMING -> str(R.string.act_type_swimming)
         CanonicalTags.ACT_TYPE_YOGA -> str(R.string.act_type_yoga)
-        CanonicalTags.DEMO_NOTE_ILLNESS_1 -> str(R.string.demo_note_illness_1)
-        CanonicalTags.DEMO_NOTE_ILLNESS_2 -> str(R.string.demo_note_illness_2)
-        CanonicalTags.DEMO_NOTE_STRESS -> str(R.string.demo_note_stress)
-        CanonicalTags.DEMO_EP_1_NOTE -> str(R.string.demo_ep_1_note)
-        CanonicalTags.DEMO_EP_2_NOTE -> str(R.string.demo_ep_2_note)
         else -> raw
     }
 
