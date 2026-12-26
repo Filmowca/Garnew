@@ -10,6 +10,17 @@ All notable changes to **Garnew** are documented in this file.
   - **Local GGUF LLM Runtime (`llama.cpp` via `com.llamatik:library-android:1.10.1`):** Run open-weights LLMs completely offline on your phone with live token streaming, RAM unload, and Geek parameter tuning (`threads`, `contextLength`, `temperature`, `maxTokens`, `Thinking mode`).
   - **4 Curated 1-Tap GGUF Presets + BYOM (Bring Your Own Model):** Download **Qwen3 4B (Q4_K_M)**, **Bielik 4.5B v3 (Q4_K_M)**, **Qwen3 8B (Q4_K_M)**, or **Qwen3 1.7B (Q4_K_M)** directly into private app storage, or import any custom `.gguf` model via Android SAF with GGUF magic header verification.
   - **AI Day / Night Reviews, Notifications & Longitudinal Local History (Room v8 `MIGRATION_7_8`):** Generate Morning/Night Reviews, Evening Day Summaries, or 7–30d Trend Checks (works immediately via On-Device ML or with your loaded GGUF LLM), automatically save them to local Room history (`ai_reviews`), feed prior reviews back into `AiContextBuilder` for longitudinal trend tracking, and optionally deliver each review as a notification to your phone and Garmin watch!
+- **Full Official Garmin Personal API v1.0.0 Coverage & Zero-Guesswork Global Rules (Room v9 `MIGRATION_8_9`):**
+  - Added official Personal API endpoints: `biometric-service/heartRateZones/v2` (auto-synced HRmax/LTHR/Z1–Z5), `download-service/files/activity/{id}` (original `.FIT`/`.ZIP` for 100% real GPS tracks, per-second HR/pace/elevation/cadence/power series & km splits), `wellness/bodyBattery/reports/daily` (24h Body Battery curve & official events), `wellness/dailyHeartRate` (intraday HR curve + min/max HR), `wellness/daily/spo2acclimation/{date}`, `usersummary/stats/steps/daily` (official dynamic step goal), `usersummary/stats/stress/daily`, `goal-service/goal/user/effective/weightgoal`, `nutrition-service/food/logs/{date}`, and opt-in `periodichealth-service/menstrualcycle/summary/{date}`.
+  - Added immediate startup Garmin API health check & prominent Expressive **API Connection Alert Banner** when API is missing or failing.
+  - Added new Material 3 Expressive tiles (**Intraday Heart Rate**, **24h Body Battery Curve**, **SpO₂ & Altitude Acclimation**, **Garmin Nutrition**, **Weight Goal Pill**) rendered strictly when real API data exists; missing biomarkers are hidden globally (zero guesswork!).
+- **Scientific & Medical Algorithm Upgrades:**
+  - `BaselineEngine`: Log-normal `ln(RMSSD)` HRV Z-scores (Plews et al. 2013 / Buchheit 2014).
+  - `HealthRadarEngine`: Clinical SpO₂ (`<95%`/`<93%`) & sleep respiration guardrails, omitting missing biomarkers.
+  - `HabitCorrelationEngine`: Zero-value pollution fix + Welch t-stat noise gate.
+  - `DailyPulseEngine`: Fixed workout triple-counting in Strain, AASM/NSF sleep architecture curves, no double-adding naps on live API Body Battery.
+  - `TrainingLoadEngine`: Sex-specific Banister TRIMP, Williams EWMA ACWR, Tanaka HRmax fallback, exact Jack Daniels VDOT quadratic 5K/10K/HM predictions, zero-guesswork VO₂ Max/Load Focus hiding.
+  - `FitnessAgeEngine`, `CircadianEngine` (Roenneberg `MSFsc`), `CycleEngine` (no fake late-period wraparound), `StrengthAndMuscleEngine` (exact 1RM at 1 rep), `HydrationAndCaffeineEngine` (post-midnight Night Owl bedtime fix), `WeightTrendEngine` (time-aware EMA).
 
 ## [1.4.1] - 2026-12-26
 

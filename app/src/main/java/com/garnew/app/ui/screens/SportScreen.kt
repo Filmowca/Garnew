@@ -307,50 +307,53 @@ fun SportScreen(
                             )
                         }
 
-                        val vo2Tier = when {
-                            trainingLoad.vo2Max >= 52.0 -> stringResource(R.string.sport_vo2_superior) to semantic.good
-                            trainingLoad.vo2Max >= 47.0 -> stringResource(R.string.sport_vo2_excellent) to semantic.good
-                            trainingLoad.vo2Max >= 41.0 -> stringResource(R.string.sport_vo2_good) to MaterialTheme.colorScheme.primary
-                            else -> stringResource(R.string.sport_vo2_fair) to semantic.caution
-                        }
-                        GarnewCard(
-                            cornerRadius = GarnewTokens.TileRadius,
-                            contentPadding = GarnewTokens.CompactTilePadding,
-                            onClick = { showVo2Sheet = true }
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.sport_vo2_label),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Icon(
-                                    Icons.Rounded.ChevronRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                        // Zero-guesswork: display VO2 Max ONLY when real Garmin API or real RHR estimate exists!
+                        if (trainingLoad.vo2Max > 0.0) {
+                            val vo2Tier = when {
+                                trainingLoad.vo2Max >= 52.0 -> stringResource(R.string.sport_vo2_superior) to semantic.good
+                                trainingLoad.vo2Max >= 47.0 -> stringResource(R.string.sport_vo2_excellent) to semantic.good
+                                trainingLoad.vo2Max >= 41.0 -> stringResource(R.string.sport_vo2_good) to MaterialTheme.colorScheme.primary
+                                else -> stringResource(R.string.sport_vo2_fair) to semantic.caution
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            GarnewCard(
+                                cornerRadius = GarnewTokens.TileRadius,
+                                contentPadding = GarnewTokens.CompactTilePadding,
+                                onClick = { showVo2Sheet = true }
                             ) {
-                                Text(
-                                    text = String.format(locale, "%.1f", trainingLoad.vo2Max),
-                                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.privacyBlur(privacyModeEnabled)
-                                )
-                                StatusPill(
-                                    text = vo2Tier.first,
-                                    containerColor = vo2Tier.second.copy(alpha = 0.16f),
-                                    contentColor = vo2Tier.second
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.sport_vo2_label),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Icon(
+                                        Icons.Rounded.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = String.format(locale, "%.1f", trainingLoad.vo2Max),
+                                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.privacyBlur(privacyModeEnabled)
+                                    )
+                                    StatusPill(
+                                        text = vo2Tier.first,
+                                        containerColor = vo2Tier.second.copy(alpha = 0.16f),
+                                        contentColor = vo2Tier.second
+                                    )
+                                }
                             }
                         }
                     }

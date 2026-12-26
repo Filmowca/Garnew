@@ -5,6 +5,7 @@ import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.BaselineSnapshot
 import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.GearItem
+import com.garnew.app.domain.model.Gender
 import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.HealthRadarResult
 import com.garnew.app.domain.model.HeatmapDay
@@ -19,6 +20,7 @@ import com.garnew.app.domain.model.ReadinessResult
 import com.garnew.app.domain.model.RecurringPainWarning
 import com.garnew.app.domain.model.TrainingLoadResult
 import com.garnew.app.domain.model.TrainingStatus
+import com.garnew.app.domain.model.UserProfile
 import com.garnew.app.domain.model.WhatTodaySuggestion
 import com.garnew.app.domain.text.CanonicalTags
 import com.garnew.app.domain.text.GarnewTextProvider
@@ -30,6 +32,7 @@ import javax.inject.Singleton
 import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * Local deterministic sports physiology engine:
@@ -49,13 +52,16 @@ class TrainingLoadEngine @Inject constructor(
     fun calculateTrimp(
         activity: ActivityRecord,
         restingHr: Int = 56,
-        maxHr: Int = 188
+        maxHr: Int = 188,
+        gender: Gender = Gender.MALE
     ): Double {
         if (activity.trainingLoad > 0) return activity.trainingLoad.toDouble()
         val duration = activity.durationMin.coerceAtLeast(1).toDouble()
         if (activity.avgHr > restingHr + 15) {
             val hrr = ((activity.avgHr - restingHr).toDouble() / (maxHr - restingHr).coerceAtLeast(60)).coerceIn(0.15, 1.0)
-            return (duration * hrr * 0.64 * exp(1.92 * hrr)).coerceIn(5.0, 400.0)
+            // Banister (1991) sex-specific exponential lactate weighting
+            val (yCoeff, kExp) = if (gender == Gender.FEMALE) 0.86 to 1.67 else 0.64 to 1.92
+            return (duration * hrr * yCoeff * exp(kExp * hrr)).coerceIn(5.0, 400.0)
         }
         val rpeFactor = (activity.rpe ?: 5).coerceIn(1, 10) / 5.0
         return (duration * 1.15 * rpeFactor).coerceIn(5.0, 300.0)
@@ -69,42 +75,50 @@ class TrainingLoadEngine @Inject constructor(
         radar: HealthRadarResult?,
         hrConfig: HrZoneConfig = HrZoneConfig(),
         today: LocalDate = LocalDate.now(),
-        config: AlgorithmConfig = AlgorithmConfig()
+        config: AlgorithmConfig = AlgorithmConfig(),
+        profile: UserProfile = UserProfile(),
+        hrZonesSyncedFromApi: Boolean = false
     ): TrainingLoadResult {
-        val rhr = baseline?.rhr?.mean30d?.roundToInt() ?: dailyMetrics.lastOrNull()?.rhr ?: 56
-        val maxHr = hrConfig.maxHr
+        val realRhr = baseline?.rhr?.takeIf { it.sampleSize > 0 && it.mean30d > 0.0 }?.mean30d?.roundToInt()
+            ?: dailyMetrics.lastOrNull { it.rhr > 0 }?.rhr
+            ?: 0
+        val rhrForTrimp = if (realRhr > 0) realRhr else 56
+        // Tanaka et al. (2001, JACC): HRmax = 208 - 0.7 * age when user has not synced/customized HRmax
+        val tanakaMaxHr = (208.0 - 0.7 * profile.chronologicalAgeYears(today)).roundToInt().coerceIn(140, 210)
+        val maxHr = if (hrZonesSyncedFromApi || hrConfig.maxHr != 188) hrConfig.maxHr else tanakaMaxHr
 
         // Daily total load map across last 84 days
         val loadByDate = mutableMapOf<LocalDate, Double>()
         activities.forEach { act ->
-            val trimp = calculateTrimp(act, rhr, maxHr)
+            val trimp = calculateTrimp(act, rhrForTrimp, maxHr, profile.gender)
             loadByDate[act.date] = (loadByDate[act.date] ?: 0.0) + trimp
         }
 
-        // 7-day Acute Load (daily average) and 28-day Chronic Load (daily average)
-        var acuteSum = 0.0
-        for (d in 0 until 7) {
-            acuteSum += loadByDate[today.minusDays(d.toLong())] ?: 0.0
-        }
-        var chronicSum = 0.0
-        for (d in 0 until 28) {
-            chronicSum += loadByDate[today.minusDays(d.toLong())] ?: 0.0
+        // Williams et al. (2017, BJSM): EWMA ACWR (lambda_a = 2/8 = 0.25, lambda_c = 2/29 ~= 0.069)
+        val lambdaAcute = 2.0 / (7.0 + 1.0)
+        val lambdaChronic = 2.0 / (28.0 + 1.0)
+        var acuteEwma = loadByDate[today.minusDays(41)] ?: 0.0
+        var chronicEwma = acuteEwma
+        for (offset in 40 downTo 0) {
+            val dayLoad = loadByDate[today.minusDays(offset.toLong())] ?: 0.0
+            acuteEwma = dayLoad * lambdaAcute + (1.0 - lambdaAcute) * acuteEwma
+            chronicEwma = dayLoad * lambdaChronic + (1.0 - lambdaChronic) * chronicEwma
         }
 
-        val acuteAvg = acuteSum / 7.0
-        val chronicAvg = chronicSum / 28.0
-        val acwr = if (chronicAvg >= 5.0) {
+        val acuteAvg = acuteEwma
+        val chronicAvg = chronicEwma
+        val acwr = if (chronicAvg >= 4.0) {
             ((acuteAvg / chronicAvg) * 100.0).roundToInt() / 100.0
-        } else if (acuteAvg > 0.0) {
+        } else if (acuteAvg > 0.5) {
             1.0
         } else {
             0.0
         }
 
-        // API-First Priority for VO2 Max:
+        // API-First Priority for VO2 Max (Zero-Guesswork Rule):
         // 1. Official Garmin MaxMet daily VO2 Max (`garminVo2Max`)
         // 2. Official Garmin activity VO2 Max (`vo2MaxEstimate`)
-        // 3. Local physiological fallback (marked CALCULATED)
+        // 3. Uth-Sorensen fallback ONLY when real RHR > 0 exists (otherwise 0.0 -> UI hides VO2 & predictions!)
         val dailyApiVo2 = dailyMetrics
             .sortedBy { it.date }
             .mapNotNull { it.garminVo2Max?.takeIf { v -> v in 15.0..95.0 } }
@@ -113,13 +127,12 @@ class TrainingLoadEngine @Inject constructor(
             .mapNotNull { it.vo2MaxEstimate?.takeIf { v -> v in 15.0..95.0 } }
         val apiVo2Samples = if (dailyApiVo2.isNotEmpty()) dailyApiVo2 else activityApiVo2
         val vo2MaxOrigin = if (apiVo2Samples.isNotEmpty()) MetricOrigin.GARMIN_API else MetricOrigin.CALCULATED
-        val vo2Trend = if (apiVo2Samples.isNotEmpty()) {
-            apiVo2Samples.takeLast(8)
-        } else {
-            val est = estimateVo2MaxFallback(rhr, maxHr)
-            listOf(est)
+        val vo2Trend = when {
+            apiVo2Samples.isNotEmpty() -> apiVo2Samples.takeLast(8)
+            realRhr > 0 -> listOf(estimateVo2MaxFallback(realRhr, maxHr))
+            else -> emptyList()
         }
-        val currentVo2 = ((vo2Trend.last() * 10.0).roundToInt() / 10.0)
+        val currentVo2 = vo2Trend.lastOrNull()?.let { ((it * 10.0).roundToInt() / 10.0) } ?: 0.0
         val vo2Rising = vo2Trend.size >= 2 && (vo2Trend.last() - vo2Trend.first()) >= 0.3
 
         val status = when {
@@ -137,7 +150,7 @@ class TrainingLoadEngine @Inject constructor(
             .maxByOrNull { it.date }
         val baseRecoveryHrs = if (latestWork != null) {
             val daysAgo = ChronoUnit.DAYS.between(latestWork.date, today).coerceAtLeast(0L)
-            val load = calculateTrimp(latestWork, rhr, maxHr)
+            val load = calculateTrimp(latestWork, rhrForTrimp, maxHr, profile.gender)
             val initialHrs = (load * 0.42).coerceIn(6.0, 56.0)
             (initialHrs - daysAgo * 22.0).coerceAtLeast(0.0)
         } else {
@@ -205,7 +218,7 @@ class TrainingLoadEngine @Inject constructor(
             HeatmapDay(date = d, load = dayLoad, intensityLevel = intensity)
         }
 
-        val loadFocus = computeLoadFocus(activities, rhr, maxHr, today)
+        val loadFocus = computeLoadFocus(activities, rhrForTrimp, maxHr, today, profile.gender)
 
         return TrainingLoadResult(
             acuteLoad7d = (acuteAvg * 10.0).roundToInt() / 10.0,
@@ -233,16 +246,18 @@ class TrainingLoadEngine @Inject constructor(
         activities: List<ActivityRecord>,
         restingHr: Int,
         maxHr: Int,
-        today: LocalDate
-    ): LoadFocusResult {
+        today: LocalDate,
+        gender: Gender = Gender.MALE
+    ): LoadFocusResult? {
         val recent28 = activities.filter { !it.date.isBefore(today.minusDays(27)) && !it.date.isAfter(today) }
+        if (recent28.isEmpty()) return null
         var lowAero = 0.0
         var highAero = 0.0
         var anaerobic = 0.0
 
         val hrSpan = (maxHr - restingHr).coerceAtLeast(60).toDouble()
         for (act in recent28) {
-            val trimp = calculateTrimp(act, restingHr, maxHr)
+            val trimp = calculateTrimp(act, restingHr, maxHr, gender)
             val hrr = ((act.avgHr - restingHr) / hrSpan).coerceIn(0.1, 1.0)
             val anaWeight = when {
                 act.anaerobicEffect >= 2.2 -> 0.30
@@ -304,16 +319,22 @@ class TrainingLoadEngine @Inject constructor(
     }
 
     /**
-     * Derives realistic 5K / 10K / Half-Marathon estimates from VO2 Max via
-     * Daniels VDOT approximation + Riegel endurance scaling (t2 = t1 * (d2/d1)^1.06).
+     * Exact Jack Daniels VDOT quadratic oxygen-cost inversion:
+     * VO2(v) = -4.60 + 0.182258*v + 0.000104*v^2 (m/min),
+     * evaluated at 5K fractional utilization (~0.945 of VO2max) + Riegel scaling for 10K & HM.
      */
     private fun calculateRacePredictions(vo2Max: Double): RacePredictions {
-        val clamped = vo2Max.coerceIn(30.0, 75.0)
-        // 5K baseline velocity (m/min) scales smoothly with VO2 Max
-        val velocityMPerMin = (clamped - 4.6) * 4.95
-        val fiveKmSec = ((5000.0 / velocityMPerMin.coerceAtLeast(110.0)) * 60.0).roundToInt().coerceIn(900, 2700)
-        val tenKmSec = (fiveKmSec * (10.0 / 5.0).pow(1.065)).roundToInt()
-        val hmSec = (fiveKmSec * (21.0975 / 5.0).pow(1.07)).roundToInt()
+        if (vo2Max <= 0.0) return RacePredictions(0, 0, 0)
+        val clamped = vo2Max.coerceIn(28.0, 80.0)
+        val vo2At5k = clamped * 0.945
+        val a = 0.000104
+        val b = 0.182258
+        val c = -(4.60 + vo2At5k)
+        val disc = (b * b - 4.0 * a * c).coerceAtLeast(0.0)
+        val velocityMPerMin = ((-b + sqrt(disc)) / (2.0 * a)).coerceAtLeast(100.0)
+        val fiveKmSec = ((5000.0 / velocityMPerMin) * 60.0).roundToInt().coerceIn(780, 2900)
+        val tenKmSec = (fiveKmSec * (10.0 / 5.0).pow(1.06)).roundToInt()
+        val hmSec = (fiveKmSec * (21.0975 / 5.0).pow(1.065)).roundToInt()
         return RacePredictions(fiveKmSec, tenKmSec, hmSec)
     }
 

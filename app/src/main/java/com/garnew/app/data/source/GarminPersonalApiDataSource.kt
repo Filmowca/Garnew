@@ -1,26 +1,37 @@
 package com.garnew.app.data.source
 
 import com.garnew.app.R
+import com.garnew.app.data.importer.LocalActivityImporter
 import com.garnew.app.data.local.dao.ActivityDao
 import com.garnew.app.data.local.dao.BodyMetricDao
+import com.garnew.app.data.local.dao.CycleDao
 import com.garnew.app.data.local.dao.DailyMetricDao
 import com.garnew.app.data.local.dao.HydrationDao
 import com.garnew.app.data.local.entity.BodyMetricEntity
+import com.garnew.app.data.local.entity.CycleLogEntity
 import com.garnew.app.data.local.entity.HydrationLogEntity
 import com.garnew.app.data.preferences.ApiTokenSanitizer
 import com.garnew.app.data.preferences.UserPreferencesRepository
 import com.garnew.app.data.remote.GarminActivityDto
+import com.garnew.app.data.remote.GarminBodyBatteryReportDto
+import com.garnew.app.data.remote.GarminDailyHeartRateDto
 import com.garnew.app.data.remote.GarminDailySummaryDto
 import com.garnew.app.data.remote.GarminDtoMapper
 import com.garnew.app.data.remote.GarminFitnessAgeDto
 import com.garnew.app.data.remote.GarminHrvSummaryDto
 import com.garnew.app.data.remote.GarminHydrationDto
+import com.garnew.app.data.remote.GarminNutritionDto
 import com.garnew.app.data.remote.GarminPersonalApiService
 import com.garnew.app.data.remote.GarminSleepSummaryDto
+import com.garnew.app.data.remote.GarminSpo2AcclimationDto
+import com.garnew.app.data.remote.GarminStepGoalDto
+import com.garnew.app.data.remote.GarminStressStatDto
 import com.garnew.app.data.remote.GarminVo2MaxDto
 import com.garnew.app.data.remote.GarminWeightDto
 import com.garnew.app.data.text.AndroidGarnewTextProvider
 import com.garnew.app.domain.model.ConnectionTestResult
+import com.garnew.app.domain.model.HrZoneConfig
+import com.garnew.app.domain.model.HrZoneMethod
 import com.garnew.app.domain.model.SyncResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -79,6 +90,7 @@ class GarminPersonalApiDataSource @Inject constructor(
     private val activityDao: ActivityDao,
     private val bodyMetricDao: BodyMetricDao,
     private val hydrationDao: HydrationDao,
+    private val cycleDao: CycleDao,
     private val text: AndroidGarnewTextProvider
 ) : GarminDataSource {
 
@@ -223,6 +235,12 @@ class GarminPersonalApiDataSource @Inject constructor(
             val allVo2Max = mutableListOf<GarminVo2MaxDto>()
             val allWeights = mutableListOf<GarminWeightDto>()
             val allHydration = mutableListOf<GarminHydrationDto>()
+            val allStepGoals = mutableListOf<GarminStepGoalDto>()
+            val allStressStats = mutableListOf<GarminStressStatDto>()
+            val allBbReports = mutableListOf<GarminBodyBatteryReportDto>()
+            val allSpo2Acc = mutableListOf<GarminSpo2AcclimationDto>()
+            val allDailyHr = mutableListOf<GarminDailyHeartRateDto>()
+            val allNutrition = mutableListOf<GarminNutritionDto>()
 
             var lastUrl = ""
             var lastCode = 200
@@ -314,7 +332,113 @@ class GarminPersonalApiDataSource @Inject constructor(
                     }
                 }
 
+                runCatching {
+                    val stepResp = apiService.getStepsDailyRange(bearerToken = bearer, startDate = sStr, endDate = eStr)
+                    stepsLog += "GET stats/steps ($sStr..$eStr) -> HTTP ${stepResp.code()}"
+                    if (stepResp.isSuccessful) {
+                        allStepGoals += GarminDtoMapper.parseStepsDailyJson(stepResp.body()?.string().orEmpty())
+                    }
+                }
+
+                runCatching {
+                    val stressResp = apiService.getStressDailyRange(bearerToken = bearer, startDate = sStr, endDate = eStr)
+                    stepsLog += "GET stats/stress ($sStr..$eStr) -> HTTP ${stressResp.code()}"
+                    if (stressResp.isSuccessful) {
+                        allStressStats += GarminDtoMapper.parseStressDailyJson(stressResp.body()?.string().orEmpty())
+                    }
+                }
+
+                runCatching {
+                    val bbResp = apiService.getBodyBatteryReportsDaily(bearerToken = bearer, startDate = sStr, endDate = eStr)
+                    stepsLog += "GET bodyBattery/reports ($sStr..$eStr) -> HTTP ${bbResp.code()}"
+                    if (bbResp.isSuccessful) {
+                        allBbReports += GarminDtoMapper.parseBodyBatteryReportsJson(bbResp.body()?.string().orEmpty())
+                    }
+                }
+
                 cursorStart = cursorEnd.plusDays(1)
+            }
+
+            // Official Garmin HR Zones v2 (auto-sync user's real HRmax, LTHR & Z1-Z5!)
+            runCatching {
+                val hrZonesResp = apiService.getHeartRateZonesV2(bearerToken = bearer)
+                stepsLog += "GET heartRateZones/v2 -> HTTP ${hrZonesResp.code()}"
+                if (hrZonesResp.isSuccessful) {
+                    GarminDtoMapper.parseHeartRateZonesV2Json(hrZonesResp.body()?.string().orEmpty())?.let { zones ->
+                        val prevCfg = preferencesRepository.getSnapshot().hrZoneConfig
+                        val updated = HrZoneConfig(
+                            method = if (zones.lthr != null) HrZoneMethod.PERCENT_LTHR else prevCfg.method,
+                            maxHr = zones.maxHr ?: prevCfg.maxHr,
+                            lthr = zones.lthr ?: prevCfg.lthr,
+                            customUpperBounds = if (zones.upperBounds.size == 4) zones.upperBounds else prevCfg.customUpperBounds
+                        )
+                        preferencesRepository.updateHrZoneConfig(updated, syncedFromApi = true)
+                    }
+                }
+            }
+
+            // Official Garmin Effective Weight Goal
+            runCatching {
+                val wgResp = apiService.getEffectiveWeightGoal(
+                    bearerToken = bearer,
+                    startDate = startDate.toString(),
+                    endDate = endDate.toString()
+                )
+                stepsLog += "GET weightgoal -> HTTP ${wgResp.code()}"
+                if (wgResp.isSuccessful) {
+                    GarminDtoMapper.parseWeightGoalJson(wgResp.body()?.string().orEmpty())?.targetWeightKg?.let { goalKg ->
+                        preferencesRepository.setGarminWeightGoalKg(goalKg)
+                    }
+                }
+            }
+
+            // Today & yesterday intraday HR curve, SpO2 acclimation & nutrition logs
+            for (dOffset in 0L..1L) {
+                val targetDate = endDate.minusDays(dOffset).toString()
+                runCatching {
+                    val hrResp = apiService.getDailyHeartRate(bearerToken = bearer, date = targetDate)
+                    stepsLog += "GET dailyHeartRate ($targetDate) -> HTTP ${hrResp.code()}"
+                    if (hrResp.isSuccessful) {
+                        GarminDtoMapper.parseDailyHeartRateJson(hrResp.body()?.string().orEmpty(), targetDate)
+                            ?.let { allDailyHr += it }
+                    }
+                }
+                runCatching {
+                    val spo2Resp = apiService.getSpo2Acclimation(bearerToken = bearer, calendarDate = targetDate)
+                    stepsLog += "GET spo2acclimation ($targetDate) -> HTTP ${spo2Resp.code()}"
+                    if (spo2Resp.isSuccessful) {
+                        GarminDtoMapper.parseSpo2AcclimationJson(spo2Resp.body()?.string().orEmpty(), targetDate)
+                            ?.let { allSpo2Acc += it }
+                    }
+                }
+                runCatching {
+                    val nutrResp = apiService.getNutritionFoodLogs(bearerToken = bearer, date = targetDate)
+                    stepsLog += "GET nutrition ($targetDate) -> HTTP ${nutrResp.code()}"
+                    if (nutrResp.isSuccessful) {
+                        GarminDtoMapper.parseNutritionLogsJson(nutrResp.body()?.string().orEmpty(), targetDate)
+                            ?.let { allNutrition += it }
+                    }
+                }
+            }
+
+            // Opt-in Menstrual Cycle sync (ONLY when user enabled cycle tracking)
+            if (preferencesRepository.getSnapshot().cycleTrackingEnabled) {
+                runCatching {
+                    val cycResp = apiService.getMenstrualCycleSummary(bearerToken = bearer, calendarDate = endDate.toString())
+                    stepsLog += "GET menstrualcycle ($endDate) -> HTTP ${cycResp.code()}"
+                    if (cycResp.isSuccessful) {
+                        GarminDtoMapper.parseMenstrualCycleSummaryJson(cycResp.body()?.string().orEmpty())?.let { summary ->
+                            summary.typicalCycleLengthDays?.let { len ->
+                                preferencesRepository.updateWellnessPreferences(cycleTypicalLengthDays = len)
+                            }
+                            summary.periodStartDates.forEach { dIso ->
+                                if (runCatching { LocalDate.parse(dIso) }.isSuccess) {
+                                    cycleDao.upsert(CycleLogEntity(dateIso = dIso, isPeriodDay = true, flowLevel = 2))
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // Official Garmin Fitness Age (today, falling back to yesterday if today isn't published yet)
@@ -351,23 +475,27 @@ class GarminPersonalApiDataSource @Inject constructor(
                 allActivities += GarminDtoMapper.parseActivitiesJson(actResp.body()?.string().orEmpty())
             }
 
-            // Optionally fetch exact GPS polylines for up to 10 recent distance activities (never invent fake tracks!)
-            var gpsFetchedCount = 0
+            // Download original .FIT archives via official `/download-service/files/activity/{id}` for up to 10 recent activities
+            // (provides 100% real GPS tracks, per-second HR/pace/elevation/cadence/power series & real km splits!)
+            var fitLoadedCount = 0
             val mappedActivities = allActivities.mapIndexed { idx, act ->
-                val gpsPoints = if (idx < 10 && act.activityId.isNotBlank() && act.distanceInMeters >= 200.0) {
+                val fitParsed = if (idx < 10 && act.activityId.isNotBlank()) {
                     runCatching {
-                        val detResp = apiService.getActivityDetails(bearerToken = bearer, activityId = act.activityId)
-                        if (detResp.isSuccessful) {
-                            val pts = GarminDtoMapper.parseActivityGpsPolylineJson(detResp.body()?.string().orEmpty())
-                            if (pts.size >= 4) gpsFetchedCount++
-                            pts
-                        } else emptyList()
-                    }.getOrDefault(emptyList())
-                } else emptyList()
-                GarminDtoMapper.mapActivity(act, gpsPoints)
+                        val fitResp = apiService.downloadActivityFit(bearerToken = bearer, activityId = act.activityId)
+                        if (fitResp.isSuccessful) {
+                            val bytes = fitResp.body()?.bytes()
+                            if (bytes != null && bytes.isNotEmpty()) {
+                                val entity = LocalActivityImporter.parseBytes(bytes, "${act.activityId}.fit")
+                                fitLoadedCount++
+                                entity
+                            } else null
+                        } else null
+                    }.getOrNull()
+                } else null
+                GarminDtoMapper.mapActivity(act, fitEnrichment = fitParsed)
             }
             if (allActivities.isNotEmpty()) {
-                stepsLog += "GPS polylines loaded: $gpsFetchedCount/${minOf(allActivities.size, 10)}"
+                stepsLog += "Original FIT tracks loaded: $fitLoadedCount/${minOf(allActivities.size, 10)}"
             }
 
             val mappedDailies = GarminDtoMapper.mergeToDailyEntities(
@@ -375,7 +503,13 @@ class GarminPersonalApiDataSource @Inject constructor(
                 sleeps = allSleeps,
                 hrvs = allHrvs,
                 fitnessAges = fitnessAges,
-                vo2MaxList = allVo2Max
+                vo2MaxList = allVo2Max,
+                stepGoals = allStepGoals,
+                stressStats = allStressStats,
+                spo2Acclimations = allSpo2Acc,
+                dailyHeartRates = allDailyHr,
+                bodyBatteryReports = allBbReports,
+                nutritionLogs = allNutrition
             )
 
             if (mappedDailies.isNotEmpty()) dailyMetricDao.upsertAll(mappedDailies)
@@ -394,24 +528,20 @@ class GarminPersonalApiDataSource @Inject constructor(
                 bodyMetricDao.upsertAll(weightEntities)
             }
 
+            // Always overwrite GARMIN_API hydration entries per date so re-syncing today reflects updated ml!
             if (allHydration.isNotEmpty()) {
-                val existingHydrationDates = hydrationDao.getAll()
-                    .filter { it.source == "GARMIN_API" }
-                    .map { it.dateIso }
-                    .toSet()
-                val newHydro = allHydration
-                    .filter { it.calendarDate !in existingHydrationDates }
-                    .mapNotNull { h ->
-                        val date = runCatching { LocalDate.parse(h.calendarDate) }.getOrNull() ?: return@mapNotNull null
-                        val ts = date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                        HydrationLogEntity(
-                            dateIso = h.calendarDate,
-                            timestampEpochMs = ts,
-                            amountMl = h.valueMl,
-                            source = "GARMIN_API"
-                        )
-                    }
-                if (newHydro.isNotEmpty()) hydrationDao.insertAll(newHydro)
+                val refreshedHydro = allHydration.mapNotNull { h ->
+                    val date = runCatching { LocalDate.parse(h.calendarDate) }.getOrNull() ?: return@mapNotNull null
+                    hydrationDao.deleteByDateAndSource(h.calendarDate, "GARMIN_API")
+                    val ts = date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    HydrationLogEntity(
+                        dateIso = h.calendarDate,
+                        timestampEpochMs = ts,
+                        amountMl = h.valueMl,
+                        source = "GARMIN_API"
+                    )
+                }
+                if (refreshedHydro.isNotEmpty()) hydrationDao.insertAll(refreshedHydro)
             }
 
             _lastDiagnostics.value = GarminApiDiagnostics(
@@ -422,7 +552,7 @@ class GarminPersonalApiDataSource @Inject constructor(
                 tokenStatusMasked = masked,
                 httpCode = lastCode,
                 wwwAuthenticateHeader = lastWwwAuth,
-                rawErrorOrBodyPreview = "Parsed dailies=${mappedDailies.size}, sleeps=${allSleeps.size}, hrvs=${allHrvs.size}, fitAge=${fitnessAges.size}, vo2=${allVo2Max.size}, weight=${allWeights.size}, activities=${mappedActivities.size}",
+                rawErrorOrBodyPreview = "Parsed dailies=${mappedDailies.size}, sleeps=${allSleeps.size}, hrvs=${allHrvs.size}, fitAge=${fitnessAges.size}, vo2=${allVo2Max.size}, bbRep=${allBbReports.size}, hrIntraday=${allDailyHr.size}, spo2=${allSpo2Acc.size}, nutr=${allNutrition.size}, fitTracks=$fitLoadedCount, activities=${mappedActivities.size}",
                 stepSummary = stepsLog.toList()
             )
 

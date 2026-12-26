@@ -72,9 +72,11 @@ import com.garnew.app.domain.model.MetricOrigin
 import com.garnew.app.domain.model.SleepQualityGrade
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.text.CanonicalTags
+import com.garnew.app.ui.components.ApiAlertBannerCard
 import com.garnew.app.ui.components.BodyBatteryGauge
 import com.garnew.app.ui.components.CaffeineDecayCurveChart
 import com.garnew.app.ui.components.CompactReadinessRing
+import com.garnew.app.ui.components.DailyNutritionCard
 import com.garnew.app.ui.components.DataOriginBadge
 import com.garnew.app.ui.components.DetailsPill
 import com.garnew.app.ui.components.ExpressiveFilterChip
@@ -83,6 +85,8 @@ import com.garnew.app.ui.components.GarnewCardHeader
 import com.garnew.app.ui.components.GarnewDetailBottomSheet
 import com.garnew.app.ui.components.GarnewSectionHeader
 import com.garnew.app.ui.components.GarnewTokens
+import com.garnew.app.ui.components.IntradayBodyBatteryCard
+import com.garnew.app.ui.components.IntradayHeartRateCard
 import com.garnew.app.ui.components.MiniSleepStagesStrip
 import com.garnew.app.ui.components.MiniSparkline
 import com.garnew.app.ui.components.StatusPill
@@ -239,6 +243,18 @@ fun TodayScreen(
             }
         }
 
+        // 0A. IMMEDIATE GARMIN API HEALTH ALERT (if key missing or API error)
+        state.apiAlertMessage?.let { alertMsg ->
+            item(key = "today_api_alert_banner") {
+                ApiAlertBannerCard(
+                    message = alertMsg,
+                    isSyncing = state.isSyncing,
+                    onRetry = onSyncNow,
+                    onOpenApiSettings = onOpenDataSourceSettings
+                )
+            }
+        }
+
         // 0B. Compact Priority Radar Pill (surfaces ONLY when Caution / Alert / Recovery Mode)
         if (radar != null && radarNeedsAttention) {
             item(key = "today_radar_priority") {
@@ -286,7 +302,7 @@ fun TodayScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "${radar.level.badgeEmoji} $bannerTitle · ${5 - radar.flaggedCount}/5 OK",
+                                text = "${radar.level.badgeEmoji} $bannerTitle · ${radar.checks.size - radar.flaggedCount}/${radar.checks.size} OK",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = radarContentColor(activeLevel),
@@ -404,14 +420,14 @@ fun TodayScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                if (!radarNeedsAttention && radar != null) {
+                                if (!radarNeedsAttention && radar != null && radar.checks.isNotEmpty()) {
                                     Surface(
                                         onClick = onOpenHealth,
                                         shape = CircleShape,
                                         color = sem.goodContainer
                                     ) {
                                         Text(
-                                            text = "5/5 OK",
+                                            text = "${radar.checks.size}/${radar.checks.size} OK",
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = sem.onGoodContainer,
@@ -517,248 +533,212 @@ fun TodayScreen(
             }
 
             // =================================================================
-            // 2. CORE VITALS 2×2 COMPACT BENTO GRID (ABOVE THE FOLD!)
-            //    Row A: Body Battery + Sleep Quality Score (0–100)
-            //    Row B: Heart Rate (RHR + HRV + ANS) + Movement & WHO 150m
+            // 2. CORE VITALS BENTO GRID (ZERO-GUESSWORK: ONLY SHOW REAL DATA!)
             // =================================================================
-            item(key = "today_vitals_row_a") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .expressiveEntrance(1),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    // TILE 1: BODY BATTERY & DAY STRESS
-                    val bb = pulse?.bodyBattery
-                    val bbLevel = bb?.currentLevel ?: (todayMetric.bodyBatteryCurrent ?: todayMetric.bodyBatteryMorning)
-                    val bbPeak = bb?.morningPeak ?: todayMetric.bodyBatteryMax
-                    val hasBb = bbLevel > 0
-                    val bbColor = when {
-                        !hasBb -> MaterialTheme.colorScheme.onSurfaceVariant
-                        bbLevel >= 65 -> sem.good
-                        bbLevel >= 35 -> sem.caution
-                        else -> sem.alert
-                    }
-                    GarnewCard(
-                        modifier = Modifier.weight(1f),
-                        cornerRadius = GarnewTokens.TileRadius,
-                        contentPadding = BentoTightPadding,
-                        onClick = {
-                            showBodyBatterySheet = true
-                            setSheetOpen(true)
-                        }
+            val bb = pulse?.bodyBattery
+            val bbLevel = bb?.currentLevel ?: (todayMetric.bodyBatteryCurrent ?: todayMetric.bodyBatteryMorning)
+            val hasBb = bbLevel > 0
+            val sq = pulse?.sleepQuality
+            val hasSleep = todayMetric.sleepDurationMin > 0 || (sq?.score ?: 0) > 0
+            if (hasBb || hasSleep) {
+                item(key = "today_vitals_row_a") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .expressiveEntrance(1),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.BatteryChargingFull,
-                                    contentDescription = null,
-                                    tint = bbColor,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.bb_title),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                            if (bb != null && bb.avgStress > 0) {
-                                Text(
-                                    text = stringResource(R.string.bb_stress_short, bb.avgStress),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = radarAccentColor(bb.stressLevel),
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
+                        // TILE 1: BODY BATTERY & DAY STRESS (only if real data exists)
                         if (hasBb) {
-                            Row(
-                                verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                AnimatedIntCounter(
-                                    targetValue = bbLevel,
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                if (bb != null && (bb.overnightCharge > 0 || bb.todayDrain > 0)) {
-                                    Text(
-                                        text = stringResource(R.string.bb_charge_drain_format, bb.overnightCharge, bb.todayDrain),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(bottom = 4.dp),
-                                        maxLines = 1
-                                    )
+                            val bbPeak = bb?.morningPeak ?: todayMetric.bodyBatteryMax
+                            val bbColor = when {
+                                bbLevel >= 65 -> sem.good
+                                bbLevel >= 35 -> sem.caution
+                                else -> sem.alert
+                            }
+                            GarnewCard(
+                                modifier = Modifier.weight(1f),
+                                cornerRadius = GarnewTokens.TileRadius,
+                                contentPadding = BentoTightPadding,
+                                onClick = {
+                                    showBodyBatterySheet = true
+                                    setSheetOpen(true)
                                 }
-                            }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.BatteryChargingFull,
+                                            contentDescription = null,
+                                            tint = bbColor,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.bb_title),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    if (bb != null && bb.avgStress > 0) {
+                                        Text(
+                                            text = stringResource(R.string.bb_stress_short, bb.avgStress),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = radarAccentColor(bb.stressLevel),
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
 
-                            Spacer(modifier = Modifier.height(6.dp))
-                            BodyBatteryGauge(
-                                currentLevel = bbLevel,
-                                morningPeak = bbPeak.coerceAtLeast(bbLevel),
-                                accentColor = bbColor
-                            )
-                            if (bb != null && bb.sparkline7d.size >= 2) {
                                 Spacer(modifier = Modifier.height(4.dp))
-                                MiniSparkline(values = bb.sparkline7d, color = bbColor, height = 18.dp)
-                            }
-                        } else {
-                            Text(
-                                text = "—",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = stringResource(R.string.no_data_short),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
 
-                    // TILE 2: SLEEP QUALITY SCORE (0–100) + DURATION + STAGES + BEDTIME
-                    val sq = pulse?.sleepQuality
-                    val hasSleep = todayMetric.sleepDurationMin > 0 || (sq?.score ?: 0) > 0
-                    val sleepScore = sq?.score ?: 0
-                    val sleepGradeRes = when (sq?.grade) {
-                        SleepQualityGrade.EXCELLENT -> R.string.sleep_grade_excellent
-                        SleepQualityGrade.GOOD -> R.string.sleep_grade_good
-                        SleepQualityGrade.FAIR -> R.string.sleep_grade_fair
-                        else -> R.string.sleep_grade_poor
-                    }
-                    val sleepTint = when (sq?.grade) {
-                        SleepQualityGrade.EXCELLENT, SleepQualityGrade.GOOD -> sem.good
-                        SleepQualityGrade.FAIR -> sem.caution
-                        else -> sem.alert
-                    }
-                    GarnewCard(
-                        modifier = Modifier.weight(1f),
-                        cornerRadius = GarnewTokens.TileRadius,
-                        contentPadding = BentoTightPadding,
-                        onClick = {
-                            showSleepScoreSheet = true
-                            setSheetOpen(true)
-                        }
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Bedtime,
-                                    contentDescription = null,
-                                    tint = sem.sleepAccent,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.ring_sleep),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                            Text(
-                                text = if (todayMetric.sleepDurationMin > 0) {
-                                    ReadinessEngine.formatDuration(todayMetric.sleepDurationMin)
-                                } else {
-                                    "—"
-                                },
-                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        if (hasSleep) {
-                            Row(
-                                verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                if (sleepScore > 0) {
+                                Row(
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     AnimatedIntCounter(
-                                        targetValue = sleepScore,
+                                        targetValue = bbLevel,
                                         style = MaterialTheme.typography.headlineMedium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
+                                    if (bb != null && (bb.overnightCharge > 0 || bb.todayDrain > 0)) {
+                                        Text(
+                                            text = stringResource(R.string.bb_charge_drain_format, bb.overnightCharge, bb.todayDrain),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(bottom = 4.dp),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
+                                BodyBatteryGauge(
+                                    currentLevel = bbLevel,
+                                    morningPeak = bbPeak.coerceAtLeast(bbLevel),
+                                    accentColor = bbColor
+                                )
+                                if (bb != null && bb.sparkline7d.size >= 2) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    MiniSparkline(values = bb.sparkline7d, color = bbColor, height = 18.dp)
+                                }
+                            }
+                        }
+
+                        // TILE 2: SLEEP QUALITY SCORE (only if real sleep data exists)
+                        if (hasSleep) {
+                            val sleepScore = sq?.score ?: 0
+                            val sleepGradeRes = when (sq?.grade) {
+                                SleepQualityGrade.EXCELLENT -> R.string.sleep_grade_excellent
+                                SleepQualityGrade.GOOD -> R.string.sleep_grade_good
+                                SleepQualityGrade.FAIR -> R.string.sleep_grade_fair
+                                else -> R.string.sleep_grade_poor
+                            }
+                            val sleepTint = when (sq?.grade) {
+                                SleepQualityGrade.EXCELLENT, SleepQualityGrade.GOOD -> sem.good
+                                SleepQualityGrade.FAIR -> sem.caution
+                                else -> sem.alert
+                            }
+                            GarnewCard(
+                                modifier = Modifier.weight(1f),
+                                cornerRadius = GarnewTokens.TileRadius,
+                                contentPadding = BentoTightPadding,
+                                onClick = {
+                                    showSleepScoreSheet = true
+                                    setSheetOpen(true)
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Bedtime,
+                                            contentDescription = null,
+                                            tint = sem.sleepAccent,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.ring_sleep),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    if (todayMetric.sleepDurationMin > 0) {
+                                        Text(
+                                            text = ReadinessEngine.formatDuration(todayMetric.sleepDurationMin),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(4.dp))
+
+                                if (sleepScore > 0) {
+                                    Row(
+                                        verticalAlignment = Alignment.Bottom,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        AnimatedIntCounter(
+                                            targetValue = sleepScore,
+                                            style = MaterialTheme.typography.headlineMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = stringResource(sleepGradeRes),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = sleepTint,
+                                            modifier = Modifier.padding(bottom = 4.dp),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
+                                MiniSleepStagesStrip(
+                                    deepMin = todayMetric.deepSleepMin,
+                                    remMin = todayMetric.remSleepMin,
+                                    lightMin = todayMetric.lightSleepMin,
+                                    awakeMin = todayMetric.awakeMin
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.NightlightRound,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(12.dp)
+                                    )
                                     Text(
-                                        text = stringResource(sleepGradeRes),
+                                        text = insights.bedtimeShort,
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = sleepTint,
-                                        modifier = Modifier.padding(bottom = 4.dp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                } else {
-                                    Text(
-                                        text = "—",
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
                                 }
                             }
-
-                            Spacer(modifier = Modifier.height(6.dp))
-                            MiniSleepStagesStrip(
-                                deepMin = todayMetric.deepSleepMin,
-                                remMin = todayMetric.remSleepMin,
-                                lightMin = todayMetric.lightSleepMin,
-                                awakeMin = todayMetric.awakeMin
-                            )
-                        } else {
-                            Text(
-                                text = "—",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = stringResource(R.string.no_data_short),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.NightlightRound,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = insights.bedtimeShort,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
                     }
                 }
@@ -771,105 +751,109 @@ fun TodayScreen(
                         .expressiveEntrance(2),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // TILE 3: HEART RATE (RHR + HRV + ANS BALANCE + 7D SPARKLINE)
-                    val heart = pulse?.heartAns
-                    val ansLabelRes = when (heart?.ansState) {
-                        AnsBalanceState.RESTORATIVE -> R.string.ans_state_restorative
-                        AnsBalanceState.STRAINED -> R.string.ans_state_strained
-                        else -> R.string.ans_state_balanced
-                    }
-                    val ansTint = when (heart?.ansState) {
-                        AnsBalanceState.RESTORATIVE -> sem.good
-                        AnsBalanceState.STRAINED -> sem.alert
-                        else -> MaterialTheme.colorScheme.primary
-                    }
-                    GarnewCard(
-                        modifier = Modifier.weight(1f),
-                        cornerRadius = GarnewTokens.TileRadius,
-                        contentPadding = BentoTightPadding,
-                        onClick = {
-                            showHeartAnsSheet = true
-                            setSheetOpen(true)
+                    // TILE 3: HEART RATE (ZERO-GUESSWORK: ONLY SHOW WHEN REAL RHR OR HRV EXISTS!)
+                    val hasHeartData = todayMetric.rhr > 0 || todayMetric.hrv > 0.0
+                    if (hasHeartData) {
+                        val heart = pulse?.heartAns
+                        val ansLabelRes = when (heart?.ansState) {
+                            AnsBalanceState.RESTORATIVE -> R.string.ans_state_restorative
+                            AnsBalanceState.STRAINED -> R.string.ans_state_strained
+                            else -> R.string.ans_state_balanced
                         }
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        val ansTint = when (heart?.ansState) {
+                            AnsBalanceState.RESTORATIVE -> sem.good
+                            AnsBalanceState.STRAINED -> sem.alert
+                            else -> MaterialTheme.colorScheme.primary
+                        }
+                        GarnewCard(
+                            modifier = Modifier.weight(1f),
+                            cornerRadius = GarnewTokens.TileRadius,
+                            contentPadding = BentoTightPadding,
+                            onClick = {
+                                showHeartAnsSheet = true
+                                setSheetOpen(true)
+                            }
                         ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Favorite,
-                                    contentDescription = null,
-                                    tint = sem.alert,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Favorite,
+                                        contentDescription = null,
+                                        tint = sem.alert,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.heart_tile_title),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
                                 Text(
-                                    text = stringResource(R.string.heart_tile_title),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
+                                    text = stringResource(ansLabelRes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ansTint,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            val hasHeartData = todayMetric.rhr > 0 || todayMetric.hrv > 0.0
-                            Text(
-                                text = if (hasHeartData) stringResource(ansLabelRes) else stringResource(R.string.no_data_short),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (hasHeartData) ansTint else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .privacyBlur(privacy),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
-                        ) {
                             Row(
-                                verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .privacyBlur(privacy),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Bottom
                             ) {
-                                Text(
-                                    text = if (todayMetric.rhr > 0) "${todayMetric.rhr}" else "—",
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (todayMetric.rhr > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                                 if (todayMetric.rhr > 0) {
+                                    Row(
+                                        verticalAlignment = Alignment.Bottom,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Text(
+                                            text = "${todayMetric.rhr}",
+                                            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "bpm",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(bottom = 4.dp)
+                                        )
+                                    }
+                                }
+                                if (todayMetric.hrv > 0.0) {
                                     Text(
-                                        text = "bpm",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(bottom = 4.dp)
+                                        text = "HRV ${todayMetric.hrv.toInt()}",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                        fontWeight = FontWeight.Bold,
+                                        color = ansTint,
+                                        modifier = Modifier.padding(bottom = 3.dp)
                                     )
                                 }
                             }
-                            Text(
-                                text = if (todayMetric.hrv > 0.0) "HRV ${todayMetric.hrv.toInt()}" else "HRV —",
-                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                fontWeight = FontWeight.Bold,
-                                color = if (todayMetric.hrv > 0.0) ansTint else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 3.dp)
-                            )
-                        }
 
-                        if (heart != null && heart.hrvSparkline7d.size >= 2) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            MiniSparkline(
-                                values = heart.hrvSparkline7d,
-                                color = ansTint,
-                                height = 22.dp,
-                                modifier = Modifier.privacyBlur(privacy)
-                            )
+                            if (heart != null && heart.hrvSparkline7d.size >= 2) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                MiniSparkline(
+                                    values = heart.hrvSparkline7d,
+                                    color = ansTint,
+                                    height = 22.dp,
+                                    modifier = Modifier.privacyBlur(privacy)
+                                )
+                            }
                         }
                     }
 
@@ -1344,6 +1328,28 @@ fun TodayScreen(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+
+        // =====================================================================
+        // 5B. NEW OFFICIAL GARMIN API EXPRESSIVE TILES (ONLY WHEN API HAS DATA!)
+        // =====================================================================
+        pulse?.intradayHeartRate?.let { hrCurve ->
+            item(key = "today_api_intraday_hr") {
+                IntradayHeartRateCard(
+                    summary = hrCurve,
+                    privacyMode = privacy
+                )
+            }
+        }
+        if (pulse != null && pulse.intradayBodyBattery.size >= 3) {
+            item(key = "today_api_intraday_bb") {
+                IntradayBodyBatteryCard(points = pulse.intradayBodyBattery)
+            }
+        }
+        pulse?.nutrition?.let { nutr ->
+            item(key = "today_api_nutrition") {
+                DailyNutritionCard(nutrition = nutr)
             }
         }
 

@@ -36,12 +36,12 @@ class HealthRadarEngine @Inject constructor(
         val hrvWarn = -(baseWarn + if (isLutealPhase) 0.5 else 0.0)
         val hrvSevere = -(baseAlert + if (isLutealPhase) 0.5 else 0.0)
 
-        val checks = listOf(
+        val checks = listOfNotNull(
             checkLowerIsWorse(baseline.hrv, warnThresholdZ = hrvWarn, severeThresholdZ = hrvSevere),
             checkHigherIsWorse(baseline.rhr, warnThresholdZ = rhrWarn, severeThresholdZ = rhrSevere),
-            checkHigherIsWorse(baseline.respirationRate, warnThresholdZ = baseWarn + 0.1, severeThresholdZ = baseAlert + 0.1),
+            checkRespiration(baseline.respirationRate, warnThresholdZ = baseWarn + 0.1, severeThresholdZ = baseAlert + 0.1),
             checkHigherIsWorse(baseline.nightStress, warnThresholdZ = baseWarn + 0.1, severeThresholdZ = baseAlert + 0.2),
-            checkLowerIsWorse(baseline.spo2, warnThresholdZ = -(baseWarn + 0.3), severeThresholdZ = -(baseAlert + 0.5))
+            checkSpo2(baseline.spo2, warnThresholdZ = -(baseWarn + 0.3), severeThresholdZ = -(baseAlert + 0.5))
         )
 
         val flaggedCount = checks.count { it.isFlagged }
@@ -75,15 +75,9 @@ class HealthRadarEngine @Inject constructor(
         metric: BaselineMetric,
         warnThresholdZ: Double,
         severeThresholdZ: Double
-    ): RadarParameterCheck {
-        if (metric.currentValue <= 0.0 || metric.sampleSize == 0) {
-            return RadarParameterCheck(
-                metric = metric,
-                isFlagged = false,
-                isSevere = false,
-                humanNote = "—"
-            )
-        }
+    ): RadarParameterCheck? {
+        // Zero-guesswork rule: omit metrics with no real Garmin measurement
+        if (metric.currentValue <= 0.0 || metric.sampleSize == 0) return null
         val isSevere = metric.zScore <= severeThresholdZ
         val isFlagged = metric.zScore <= warnThresholdZ
         return RadarParameterCheck(
@@ -98,17 +92,52 @@ class HealthRadarEngine @Inject constructor(
         metric: BaselineMetric,
         warnThresholdZ: Double,
         severeThresholdZ: Double
-    ): RadarParameterCheck {
-        if (metric.currentValue <= 0.0 || metric.sampleSize == 0) {
-            return RadarParameterCheck(
-                metric = metric,
-                isFlagged = false,
-                isSevere = false,
-                humanNote = "—"
-            )
-        }
+    ): RadarParameterCheck? {
+        if (metric.currentValue <= 0.0 || metric.sampleSize == 0) return null
         val isSevere = metric.zScore >= severeThresholdZ
         val isFlagged = metric.zScore >= warnThresholdZ
+        return RadarParameterCheck(
+            metric = metric,
+            isFlagged = isFlagged,
+            isSevere = isSevere,
+            humanNote = text.radarParamNote(metric.key, isFlagged, isSevere)
+        )
+    }
+
+    /**
+     * Clinical SpO2 guardrail: healthy sea-level SpO2 is 95–100%.
+     * Never alarm on normal 96–98% optical variance; flag only when below baseline AND < 95% (or absolute < 93%).
+     */
+    private fun checkSpo2(
+        metric: BaselineMetric,
+        warnThresholdZ: Double,
+        severeThresholdZ: Double
+    ): RadarParameterCheck? {
+        if (metric.currentValue <= 0.0 || metric.sampleSize == 0) return null
+        val v = metric.currentValue
+        val isSevere = v < 93.0 || (v < 94.5 && metric.zScore <= severeThresholdZ)
+        val isFlagged = isSevere || (v < 95.0 && metric.zScore <= warnThresholdZ)
+        return RadarParameterCheck(
+            metric = metric,
+            isFlagged = isFlagged,
+            isSevere = isSevere,
+            humanNote = text.radarParamNote(metric.key, isFlagged, isSevere)
+        )
+    }
+
+    /**
+     * Clinical sleep respiration guardrail: adult nocturnal RR is typically 12–20 br/min.
+     * Require meaningful delta (>= +1.0 br/min) or elevation above 19 br/min so sub-breath noise doesn't false-alarm.
+     */
+    private fun checkRespiration(
+        metric: BaselineMetric,
+        warnThresholdZ: Double,
+        severeThresholdZ: Double
+    ): RadarParameterCheck? {
+        if (metric.currentValue <= 0.0 || metric.sampleSize == 0) return null
+        val delta = metric.currentValue - metric.mean30d
+        val isSevere = (metric.zScore >= severeThresholdZ && delta >= 1.5) || metric.currentValue >= 21.0
+        val isFlagged = isSevere || (metric.zScore >= warnThresholdZ && delta >= 1.0) || metric.currentValue >= 19.5
         return RadarParameterCheck(
             metric = metric,
             isFlagged = isFlagged,

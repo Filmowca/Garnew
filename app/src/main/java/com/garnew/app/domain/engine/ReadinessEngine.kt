@@ -132,11 +132,13 @@ class ReadinessEngine @Inject constructor(
             )
         }
 
-        val baseSteps = baselineSteps.coerceIn(5500.0, 11500.0)
+        // API-First: prefer Garmin's official daily stepGoal when reported by `/stats/steps/daily`
+        val apiStepGoal = today.garminStepGoal?.takeIf { it in 1000..50000 }?.toDouble()
+        val baseSteps = apiStepGoal ?: baselineSteps.coerceIn(5500.0, 11500.0)
         val (multiplier, pair) = when {
-            radarLevel == HealthRadarLevel.ALERT || readinessScore < 50 -> 0.55 to text.movementLight()
-            radarLevel == HealthRadarLevel.CAUTION || readinessScore < 72 -> 0.80 to text.movementModerate()
-            else -> 1.08 to text.movementActive()
+            radarLevel == HealthRadarLevel.ALERT || (readinessScore in 1..49) -> 0.55 to text.movementLight()
+            radarLevel == HealthRadarLevel.CAUTION || (readinessScore in 1..71) -> 0.80 to text.movementModerate()
+            else -> (if (apiStepGoal != null) 1.0 else 1.08) to text.movementActive()
         }
 
         val target = ((baseSteps * multiplier) / 500.0).roundToInt() * 500

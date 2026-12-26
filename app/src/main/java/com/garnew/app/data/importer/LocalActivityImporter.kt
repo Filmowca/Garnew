@@ -19,6 +19,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import java.util.zip.ZipInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import javax.xml.parsers.DocumentBuilderFactory
@@ -59,14 +60,36 @@ class LocalActivityImporter @Inject constructor(
         private const val SEMICIRCLE_TO_DEG = 180.0 / 2147483648.0
 
         /**
+         * Unpacks Garmin's `.zip` archive returned by `/download-service/files/activity/{id}`
+         * when present (magic bytes `PK`), returning the inner `.fit` bytes, or returns raw bytes as-is.
+         */
+        fun extractFitFromZipIfNeeded(bytes: ByteArray): ByteArray {
+            if (bytes.size >= 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()) {
+                runCatching {
+                    ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
+                        var entry = zis.nextEntry
+                        while (entry != null) {
+                            if (!entry.isDirectory && entry.name.endsWith(".fit", ignoreCase = true)) {
+                                return zis.readBytes()
+                            }
+                            entry = zis.nextEntry
+                        }
+                    }
+                }
+            }
+            return bytes
+        }
+
+        /**
          * Pure-Kotlin entrypoint usable in JVM unit tests without Android Context.
          */
         fun parseBytes(bytes: ByteArray, fileName: String = "workout"): ActivityEntity {
             require(bytes.isNotEmpty()) { "File is empty" }
+            val unpacked = extractFitFromZipIfNeeded(bytes)
             val lower = fileName.lowercase()
             return when {
-                isFitFile(bytes) || lower.endsWith(".fit") -> parseFit(bytes, fileName)
-                else -> parseGpx(bytes, fileName)
+                isFitFile(unpacked) || lower.endsWith(".fit") -> parseFit(unpacked, fileName)
+                else -> parseGpx(unpacked, fileName)
             }
         }
 

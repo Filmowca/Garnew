@@ -23,7 +23,10 @@ import kotlin.math.roundToInt
 class CircadianEngine @Inject constructor() {
 
     fun analyze(metrics: List<DailyMetric>): CircadianResult? {
-        val window = metrics.takeLast(30).filter { it.sleepDurationMin >= 180 }
+        // Zero-guesswork: require valid sleep duration AND actual bedtime/wake timestamps (skip 0/0 missing timestamps)
+        val window = metrics.takeLast(30).filter {
+            it.sleepDurationMin >= 180 && (it.bedtimeOffsetMin != 0 || it.wakeTimeMin != 0)
+        }
         if (window.size < 3) return null
 
         fun midSleepMinutesPastMidnight(m: DailyMetric): Int {
@@ -50,7 +53,14 @@ class CircadianEngine @Inject constructor() {
             weekdayMid
         }
 
-        val overallMid = window.map(::midSleepMinutesPastMidnight).average().roundToInt()
+        // Roenneberg MCTQ: MSFsc (Mid-Sleep on Free days sleep-debt-corrected)
+        val avgSleepWeek = window.map { it.sleepDurationMin.toDouble() }.average()
+        val avgSleepFree = if (weekend.isNotEmpty()) weekend.map { it.sleepDurationMin.toDouble() }.average() else avgSleepWeek
+        val msfSc = if (avgSleepFree > avgSleepWeek) {
+            (weekendMid - 0.5 * (avgSleepFree - avgSleepWeek)).roundToInt()
+        } else {
+            weekendMid
+        }
         val socialJetlag = abs(weekendMid - weekdayMid)
 
         val jetlagLevel = when {
@@ -59,11 +69,11 @@ class CircadianEngine @Inject constructor() {
             else -> HealthRadarLevel.ALERT
         }
 
-        // Standard chronotype thresholds based on mid-sleep point past midnight:
+        // Standard MCTQ chronotype thresholds based on MSFsc past midnight:
         // < 02:30 (150 min) = Early Lark; 02:30..04:00 (240 min) = Balanced; > 04:00 = Night Owl
         val chronotype = when {
-            overallMid < 150 -> Chronotype.EARLY_LARK
-            overallMid > 240 -> Chronotype.NIGHT_OWL
+            msfSc < 150 -> Chronotype.EARLY_LARK
+            msfSc > 240 -> Chronotype.NIGHT_OWL
             else -> Chronotype.BALANCED
         }
 

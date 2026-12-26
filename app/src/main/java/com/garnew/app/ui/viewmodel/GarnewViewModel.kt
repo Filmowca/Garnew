@@ -77,6 +77,7 @@ import com.garnew.app.domain.model.JournalEntry
 import com.garnew.app.domain.model.LocalAiConfig
 import com.garnew.app.domain.model.LocalMlAnalysisResult
 import com.garnew.app.domain.model.LocalModelPreset
+import com.garnew.app.domain.model.MetricOrigin
 import com.garnew.app.domain.model.MuscleGroup
 import com.garnew.app.domain.model.NapLog
 import com.garnew.app.domain.model.PainLog
@@ -169,6 +170,7 @@ data class GarnewUiState(
     val healthConnectAvailability: HealthConnectAvailability = HealthConnectAvailability.UNAVAILABLE,
     val healthConnectConnected: Boolean = false,
     val apiDiagnostics: GarminApiDiagnostics? = null,
+    val apiAlertMessage: String? = null,
     val updater: UpdaterUiState = UpdaterUiState(),
     val showSupportPrompt: Boolean = false,
     val showSupportDontShowCheckbox: Boolean = false,
@@ -249,6 +251,20 @@ class GarnewViewModel @Inject constructor(
                     hour = prefs.morningSummaryHour,
                     minute = prefs.morningSummaryMinute
                 )
+                // Immediate Garmin API health check on launch: Garnew requires a working API!
+                if (prefs.onboardingCompleted) {
+                    if (!prefs.hasApiToken) {
+                        _messages.emit(text.string(R.string.api_banner_missing_key_body))
+                    } else {
+                        val staleMs = System.currentTimeMillis() - prefs.lastSyncEpochMs
+                        if (prefs.lastSyncEpochMs == 0L || staleMs > 15L * 60L * 1000L) {
+                            val check = repository.testConnection()
+                            if (!check.success) {
+                                _messages.emit(text.string(R.string.api_banner_error_toast, check.message))
+                            }
+                        }
+                    }
+                }
             }
             runCatching { GarnewGlanceWidget.refreshAll(appContext) }
         }
@@ -440,7 +456,7 @@ class GarnewViewModel @Inject constructor(
         }
 
         val gearStatuses = computeGearStatuses(suite.gear, core.activities)
-        val weightTrend = weightTrendEngine.compute(suite.bodyMetrics)
+        val weightTrend = weightTrendEngine.compute(suite.bodyMetrics, prefs.garminWeightGoalKg)
         val circadian = circadianEngine.analyze(sortedMetrics)
         val cycleStatus = if (prefs.cycleTrackingEnabled) {
             cycleEngine.evaluate(suite.cycleLogs, prefs.cycleTypicalLengthDays, today)
@@ -461,6 +477,15 @@ class GarnewViewModel @Inject constructor(
                     (prefs.supportPromptShownCount > 0 && now - prefs.lastSupportPromptEpochMs >= NINETY_DAYS_MS)
                 )
 
+        val apiAlertMsg = when {
+            !prefs.hasApiToken -> text.string(R.string.api_banner_missing_key_body)
+            ctrl.apiDiagnostics != null && !ctrl.apiDiagnostics.succeeded -> {
+                val codeTxt = ctrl.apiDiagnostics.httpCode?.let { "HTTP $it" } ?: "Network"
+                text.string(R.string.api_banner_failed_body, codeTxt)
+            }
+            else -> null
+        }
+
         if (todayMetric == null) {
             return@combine GarnewUiState(
                 isLoading = false,
@@ -479,6 +504,7 @@ class GarnewViewModel @Inject constructor(
                 healthConnectAvailability = hcAvail,
                 healthConnectConnected = hcConnected,
                 apiDiagnostics = ctrl.apiDiagnostics,
+                apiAlertMessage = apiAlertMsg,
                 trendPeriodDays = ctrl.periodDays,
                 updater = ctrl.updater,
                 showSupportPrompt = eligibleForSupport,
@@ -495,7 +521,7 @@ class GarnewViewModel @Inject constructor(
 
         val algoCfg = prefs.algorithmConfig
         val baseline = baselineEngine.compute(sortedMetrics, sickDates, config = algoCfg)
-        val radar = baseline?.let {
+        val rawRadar = baseline?.let {
             healthRadarEngine.evaluate(
                 baseline = it,
                 isRecoveryModeActive = prefs.isRecoveryModeActive,
@@ -503,23 +529,28 @@ class GarnewViewModel @Inject constructor(
                 config = algoCfg
             )
         }
-        val readiness = if (baseline != null && radar != null) {
+        // Zero-guesswork: hide Health Radar if 0 real overnight biomarkers exist
+        val radar = rawRadar?.takeIf { it.checks.isNotEmpty() || it.isRecoveryModeActive }
+        val rawReadiness = if (baseline != null) {
             readinessEngine.compute(
                 metrics = sortedMetrics,
                 baseline = baseline,
                 profile = prefs.profile,
-                radarLevel = radar.level,
+                radarLevel = radar?.level ?: HealthRadarLevel.NORMAL,
                 isRecoveryModeActive = prefs.isRecoveryModeActive,
                 config = algoCfg
             )
         } else null
+        val readiness = rawReadiness?.takeIf { it.score > 0 }
 
-        val fitnessAge = fitnessAgeEngine.compute(
+        val rawFitnessAge = fitnessAgeEngine.compute(
             metrics = sortedMetrics,
             sickDates = sickDates,
             profile = prefs.profile,
             today = today
         )
+        // Zero-guesswork: hide Fitness Age if neither API Fitness Age nor any real biometric pillar exists
+        val fitnessAge = rawFitnessAge.takeIf { it.origin == MetricOrigin.GARMIN_API || it.pillars.isNotEmpty() }
 
         val suggestedBedtime = readiness?.sleepDebt?.suggestedBedtime ?: java.time.LocalTime.of(22, 45)
         val hydroCaf = hydrationAndCaffeineEngine.analyze(
@@ -561,7 +592,7 @@ class GarnewViewModel @Inject constructor(
                 baseline = baseline,
                 readiness = readiness,
                 radar = radar,
-                fitnessAge = fitnessAge
+                fitnessAge = fitnessAge ?: rawFitnessAge
             )
         } else null
 
@@ -584,7 +615,9 @@ class GarnewViewModel @Inject constructor(
             radar = radar,
             hrConfig = prefs.hrZoneConfig,
             today = today,
-            config = algoCfg
+            config = algoCfg,
+            profile = prefs.profile,
+            hrZonesSyncedFromApi = prefs.hrZonesSyncedFromApi
         )
 
         val recurringPain = trainingLoadEngine.detectRecurringPainPatterns(
@@ -695,6 +728,7 @@ class GarnewViewModel @Inject constructor(
             healthConnectAvailability = hcAvail,
             healthConnectConnected = hcConnected,
             apiDiagnostics = ctrl.apiDiagnostics,
+            apiAlertMessage = apiAlertMsg,
             updater = ctrl.updater,
             showSupportPrompt = eligibleForSupport,
             showSupportDontShowCheckbox = prefs.supportPromptShownCount >= 1,

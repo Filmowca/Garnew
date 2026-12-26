@@ -205,6 +205,9 @@ interface HydrationDao {
     @Query("DELETE FROM hydration_logs WHERE dateIso = :dateIso AND id = (SELECT MAX(id) FROM hydration_logs WHERE dateIso = :dateIso)")
     suspend fun deleteLatestForDate(dateIso: String)
 
+    @Query("DELETE FROM hydration_logs WHERE dateIso = :dateIso AND source = :source")
+    suspend fun deleteByDateAndSource(dateIso: String, source: String)
+
     @Query("DELETE FROM hydration_logs")
     suspend fun clearAll()
 }

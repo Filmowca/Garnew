@@ -6,6 +6,7 @@ import com.garnew.app.domain.model.WeightTrendResult
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
@@ -15,14 +16,20 @@ import kotlin.math.roundToInt
 @Singleton
 class WeightTrendEngine @Inject constructor() {
 
-    fun compute(metrics: List<BodyMetric>): WeightTrendResult? {
+    fun compute(metrics: List<BodyMetric>, weightGoalKg: Double? = null): WeightTrendResult? {
         if (metrics.isEmpty()) return null
         val sorted = metrics.sortedBy { it.date }
-        val alpha = 2.0 / (7.0 + 1.0) // 7-day EMA smoothing factor = 0.25
 
         var ema = sorted.first().weightKg
-        val points = sorted.map { m ->
-            ema = alpha * m.weightKg + (1.0 - alpha) * ema
+        var prevDate = sorted.first().date
+        val points = sorted.mapIndexed { idx, m ->
+            if (idx > 0) {
+                // Continuous-time exact 7-day EMA (alpha_1d = 0.25 -> alpha_dt = 1 - 0.75^dtDays)
+                val dtDays = ChronoUnit.DAYS.between(prevDate, m.date).coerceAtLeast(1L).toDouble()
+                val alphaDt = (1.0 - 0.75.pow(dtDays)).coerceIn(0.25, 0.96)
+                ema = alphaDt * m.weightKg + (1.0 - alphaDt) * ema
+                prevDate = m.date
+            }
             WeightTrendPoint(
                 date = m.date,
                 rawKg = round1(m.weightKg),
@@ -49,7 +56,8 @@ class WeightTrendEngine @Inject constructor() {
             weeklyRateKg = weeklyRate,
             latestBodyFatPct = lastMetric.bodyFatPct,
             latestMuscleMassKg = lastMetric.muscleMassKg,
-            points = points
+            points = points,
+            weightGoalKg = weightGoalKg?.takeIf { it in 25.0..280.0 }
         )
     }
 

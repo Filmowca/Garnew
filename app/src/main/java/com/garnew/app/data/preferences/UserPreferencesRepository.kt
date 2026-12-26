@@ -60,7 +60,9 @@ data class UserPreferences(
     val morningReportEnabled: Boolean = true,
     val lastMorningReportDateIso: String = "",
     val algorithmConfig: AlgorithmConfig = AlgorithmConfig(),
-    val localAiConfig: LocalAiConfig = LocalAiConfig()
+    val localAiConfig: LocalAiConfig = LocalAiConfig(),
+    val garminWeightGoalKg: Double? = null,
+    val hrZonesSyncedFromApi: Boolean = false
 )
 
 @Singleton
@@ -106,6 +108,8 @@ class UserPreferencesRepository @Inject constructor(
         val LAST_MORNING_REPORT_DATE_ISO = stringPreferencesKey("last_morning_report_date_iso")
         val ALGORITHM_CONFIG_JSON = stringPreferencesKey("algorithm_config_json")
         val LOCAL_AI_CONFIG_JSON = stringPreferencesKey("local_ai_config_json")
+        val GARMIN_WEIGHT_GOAL_KG = doublePreferencesKey("garmin_weight_goal_kg")
+        val HR_ZONES_SYNCED_FROM_API = booleanPreferencesKey("hr_zones_synced_from_api")
     }
 
     private val algoJson = Json {
@@ -177,7 +181,9 @@ class UserPreferencesRepository @Inject constructor(
             localAiConfig = prefs[Keys.LOCAL_AI_CONFIG_JSON]
                 ?.takeIf { it.isNotBlank() }
                 ?.let { raw -> runCatching { algoJson.decodeFromString<LocalAiConfig>(raw).clamped() }.getOrNull() }
-                ?: LocalAiConfig()
+                ?: LocalAiConfig(),
+            garminWeightGoalKg = prefs[Keys.GARMIN_WEIGHT_GOAL_KG]?.takeIf { it in 25.0..280.0 },
+            hrZonesSyncedFromApi = prefs[Keys.HR_ZONES_SYNCED_FROM_API] ?: false
         )
     }
 
@@ -299,12 +305,23 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    suspend fun updateHrZoneConfig(config: HrZoneConfig) {
+    suspend fun updateHrZoneConfig(config: HrZoneConfig, syncedFromApi: Boolean = false) {
         context.garnewDataStore.edit { prefs ->
             prefs[Keys.HR_ZONE_METHOD] = config.method.name
             prefs[Keys.HR_MAX_BPM] = config.maxHr.coerceIn(130, 220)
             prefs[Keys.HR_LTHR_BPM] = config.lthr.coerceIn(110, 205)
             prefs[Keys.HR_CUSTOM_BOUNDS] = config.customUpperBounds.joinToString(",")
+            prefs[Keys.HR_ZONES_SYNCED_FROM_API] = syncedFromApi
+        }
+    }
+
+    suspend fun setGarminWeightGoalKg(goalKg: Double?) {
+        context.garnewDataStore.edit { prefs ->
+            if (goalKg != null && goalKg in 25.0..280.0) {
+                prefs[Keys.GARMIN_WEIGHT_GOAL_KG] = goalKg
+            } else {
+                prefs.remove(Keys.GARMIN_WEIGHT_GOAL_KG)
+            }
         }
     }
 

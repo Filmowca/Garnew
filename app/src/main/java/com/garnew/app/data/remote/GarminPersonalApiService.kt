@@ -60,12 +60,24 @@ interface GarminPersonalApiService {
         @Query("endDate") endDate: String
     ): Response<ResponseBody>
 
-    @GET("activity-service/activity/{activityId}/details")
-    suspend fun getActivityDetails(
+    @GET("activity-service/activity/{activityId}")
+    suspend fun getActivitySummary(
         @Header("Authorization") bearerToken: String,
         @Header("Accept") accept: String = "application/json",
-        @Path("activityId") activityId: String,
-        @Query("maxPolySize") maxPolySize: Int = 300
+        @Path("activityId") activityId: String
+    ): Response<ResponseBody>
+
+    @GET("download-service/files/activity/{activityId}")
+    suspend fun downloadActivityFit(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "*/*",
+        @Path("activityId") activityId: String
+    ): Response<ResponseBody>
+
+    @GET("biometric-service/heartRateZones/v2")
+    suspend fun getHeartRateZonesV2(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json"
     ): Response<ResponseBody>
 
     @GET("fitnessage-service/fitnessage/v2/{calendarDate}")
@@ -91,12 +103,72 @@ interface GarminPersonalApiService {
         @Path("endDate") endDate: String
     ): Response<ResponseBody>
 
+    @GET("goal-service/goal/user/effective/weightgoal/{startDate}/{endDate}")
+    suspend fun getEffectiveWeightGoal(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Path("startDate") startDate: String,
+        @Path("endDate") endDate: String
+    ): Response<ResponseBody>
+
     @GET("usersummary-service/stats/hydration/daily/{startDate}/{endDate}")
     suspend fun getHydrationDailyRange(
         @Header("Authorization") bearerToken: String,
         @Header("Accept") accept: String = "application/json",
         @Path("startDate") startDate: String,
         @Path("endDate") endDate: String
+    ): Response<ResponseBody>
+
+    @GET("usersummary-service/stats/steps/daily/{startDate}/{endDate}")
+    suspend fun getStepsDailyRange(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Path("startDate") startDate: String,
+        @Path("endDate") endDate: String
+    ): Response<ResponseBody>
+
+    @GET("usersummary-service/stats/stress/daily/{startDate}/{endDate}")
+    suspend fun getStressDailyRange(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Path("startDate") startDate: String,
+        @Path("endDate") endDate: String
+    ): Response<ResponseBody>
+
+    @GET("wellness-service/wellness/bodyBattery/reports/daily")
+    suspend fun getBodyBatteryReportsDaily(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Query("startDate") startDate: String,
+        @Query("endDate") endDate: String
+    ): Response<ResponseBody>
+
+    @GET("wellness-service/wellness/dailyHeartRate")
+    suspend fun getDailyHeartRate(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Query("date") date: String
+    ): Response<ResponseBody>
+
+    @GET("wellness-service/wellness/daily/spo2acclimation/{calendarDate}")
+    suspend fun getSpo2Acclimation(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Path("calendarDate") calendarDate: String
+    ): Response<ResponseBody>
+
+    @GET("periodichealth-service/menstrualcycle/summary/{calendarDate}")
+    suspend fun getMenstrualCycleSummary(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Path("calendarDate") calendarDate: String
+    ): Response<ResponseBody>
+
+    @GET("nutrition-service/food/logs/{date}")
+    suspend fun getNutritionFoodLogs(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Path("date") date: String
     ): Response<ResponseBody>
 
     companion object {

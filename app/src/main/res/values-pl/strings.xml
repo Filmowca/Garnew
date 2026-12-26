@@ -1052,7 +1052,7 @@
     <string name="no_data_short">Brak danych</string>
     <string name="activity_no_exact_gps">Brak dokładnego śladu GPS</string>
     <string name="origin_garmin_api">Garmin API</string>
-    <string name="origin_calculated">Wyliczone</string>
+    <string name="origin_calculated">Wyliczone z API</string>
     <string name="fitness_age_achievable_format">Osiągalny: %1$s lat</string>
 
     <!-- v1.5.0: Lokalne AI i ML na telefonie -->
@@ -1142,4 +1142,28 @@
     <string name="ai_param_max_tokens">Maks. długość odpowiedzi: %1$d tokenów</string>
     <string name="ai_param_thinking_title">Pokaż rozumowanie (&lt;think&gt;)</string>
     <string name="ai_param_thinking_sub">Włącza głębokie myślenie krok po kroku w Qwen3 (wolniej, dokładniej).</string>
+
+    <!-- Pełne Garmin API, natychmiastowy alert API i nowe kafelki Expressive -->
+    <string name="api_banner_title">Brak połączenia z Garmin Personal API</string>
+    <string name="api_banner_missing_key_body">Nie skonfigurowano klucza Garmin Personal API. Bez sprawnego API aplikacja nie ma realnych danych — nic nie jest zmyślane.</string>
+    <string name="api_banner_failed_body">Sprawdzenie Garmin API nie powiodło się (%1$s). Sprawdź klucz lub połączenie — aplikacja nie generuje domysłów.</string>
+    <string name="api_banner_error_toast">Błąd Garmin API: %1$s</string>
+    <string name="api_banner_fix_btn">Konfiguruj API</string>
+    <string name="api_banner_retry_btn">Sprawdź ponownie</string>
+    <string name="api_tile_intraday_hr_title">Tętno w ciągu dnia</string>
+    <string name="api_hr_min">Min</string>
+    <string name="api_hr_max">Maks</string>
+    <string name="api_tile_bb_curve_title">Wykres Body Battery (24h)</string>
+    <string name="api_bb_now">Teraz</string>
+    <string name="api_bb_peak">Szczyt</string>
+    <string name="api_bb_low">Minimum</string>
+    <string name="api_tile_nutrition_title">Odżywianie (Garmin)</string>
+    <string name="api_macro_protein">Białko</string>
+    <string name="api_macro_carbs">Węgle</string>
+    <string name="api_macro_fat">Tłuszcze</string>
+    <string name="api_tile_spo2_title">SpO₂ i aklimatyzacja</string>
+    <string name="api_spo2_avg">Średnia</string>
+    <string name="api_spo2_low">Minimum</string>
+    <string name="api_altitude_acc">Wysokość</string>
+    <string name="api_weight_goal_pill">Cel %1$.1f kg</string>
 </resources>

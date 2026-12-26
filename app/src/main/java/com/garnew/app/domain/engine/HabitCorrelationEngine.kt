@@ -15,6 +15,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * Local Habit Correlation & Early Symptom Precursor Engine.
@@ -53,16 +54,32 @@ class HabitCorrelationEngine @Inject constructor(
         val sickDates = normalizedJournals.filter { it.isSickDay }.map { it.date }.toSet()
 
         val healthyMetrics = metrics.filter { it.date !in sickDates }.ifEmpty { metrics }
-        val meanHrv = healthyMetrics.map { it.hrv }.average().coerceAtLeast(15.0)
-        val meanRhr = healthyMetrics.map { it.rhr.toDouble() }.average().coerceAtLeast(40.0)
+        val validHrvAll = healthyMetrics.map { it.hrv }.filter { it > 0.0 }
+        val validRhrAll = healthyMetrics.map { it.rhr.toDouble() }.filter { it > 0.0 }
+        val meanHrv = if (validHrvAll.isNotEmpty()) validHrvAll.average().coerceAtLeast(15.0) else 0.0
+        val meanRhr = if (validRhrAll.isNotEmpty()) validRhrAll.average().coerceAtLeast(35.0) else 0.0
         val goalSleepMin = sleepGoalHours * 60.0
 
-        fun dailyReadinessProxy(m: DailyMetric): Double {
-            val hrvPart = (75.0 + ((m.hrv - meanHrv) / (meanHrv * 0.14)) * 16.0).coerceIn(15.0, 100.0)
-            val rhrPart = (75.0 - ((m.rhr - meanRhr) / 2.8) * 16.0).coerceIn(15.0, 100.0)
-            val sleepPart = ((m.sleepDurationMin / goalSleepMin) * 85.0).coerceIn(20.0, 100.0)
-            val bbPart = m.bodyBatteryMorning.toDouble().coerceIn(15.0, 100.0)
-            return hrvPart * 0.35 + rhrPart * 0.25 + sleepPart * 0.25 + bbPart * 0.15
+        fun dailyReadinessProxy(m: DailyMetric): Double? {
+            var num = 0.0
+            var w = 0.0
+            if (m.hrv > 0.0 && meanHrv > 0.0) {
+                val hrvPart = (75.0 + ((m.hrv - meanHrv) / (meanHrv * 0.14)) * 16.0).coerceIn(15.0, 100.0)
+                num += hrvPart * 0.35; w += 0.35
+            }
+            if (m.rhr > 0 && meanRhr > 0.0) {
+                val rhrPart = (75.0 - ((m.rhr - meanRhr) / 2.8) * 16.0).coerceIn(15.0, 100.0)
+                num += rhrPart * 0.25; w += 0.25
+            }
+            if (m.sleepDurationMin > 0) {
+                val sleepPart = ((m.sleepDurationMin / goalSleepMin) * 85.0).coerceIn(20.0, 100.0)
+                num += sleepPart * 0.25; w += 0.25
+            }
+            val bbVal = m.bodyBatteryCurrent?.takeIf { it > 0 } ?: m.bodyBatteryMorning.takeIf { it > 0 } ?: 0
+            if (bbVal > 0) {
+                num += bbVal.toDouble().coerceIn(15.0, 100.0) * 0.15; w += 0.15
+            }
+            return if (w > 0.0) num / w else null
         }
 
         val validPairs: List<Pair<LocalDate, DailyMetric>> = metrics.mapNotNull { m ->
@@ -96,21 +113,49 @@ class HabitCorrelationEngine @Inject constructor(
                 val withMetrics = withTag.map { it.second }
                 val withoutMetrics = withoutTag.map { it.second }
 
-                val readinessDelta = withMetrics.map { dailyReadinessProxy(it) }.average() -
-                    withoutMetrics.map { dailyReadinessProxy(it) }.average()
+                // Filter strictly > 0 per metric so missing watch nights never pollute averages!
+                val rWith = withMetrics.mapNotNull { dailyReadinessProxy(it) }
+                val rWithout = withoutMetrics.mapNotNull { dailyReadinessProxy(it) }
+                if (rWith.size < MIN_SAMPLE_DAYS || rWithout.size < MIN_SAMPLE_DAYS) {
+                    if (withTag.isNotEmpty()) {
+                        pending += PendingHabitProgress(tagKey, displayLabel, rWith.size, MIN_SAMPLE_DAYS)
+                    }
+                    continue
+                }
 
-                val hrvWith = withMetrics.map { it.hrv }.average()
-                val hrvWithout = withoutMetrics.map { it.hrv }.average().coerceAtLeast(1.0)
-                val hrvDeltaPct = ((hrvWith - hrvWithout) / hrvWithout) * 100.0
+                val readinessDelta = rWith.average() - rWithout.average()
 
-                val rhrDelta = withMetrics.map { it.rhr.toDouble() }.average() -
-                    withoutMetrics.map { it.rhr.toDouble() }.average()
+                val hrvWithList = withMetrics.map { it.hrv }.filter { it > 0.0 }
+                val hrvWithoutList = withoutMetrics.map { it.hrv }.filter { it > 0.0 }
+                val hrvDeltaPct = if (hrvWithList.size >= 2 && hrvWithoutList.size >= 2) {
+                    val base = hrvWithoutList.average().coerceAtLeast(1.0)
+                    ((hrvWithList.average() - base) / base) * 100.0
+                } else 0.0
 
-                val deepDelta = withMetrics.map { it.deepSleepMin.toDouble() }.average() -
-                    withoutMetrics.map { it.deepSleepMin.toDouble() }.average()
+                val rhrWithList = withMetrics.map { it.rhr.toDouble() }.filter { it > 0.0 }
+                val rhrWithoutList = withoutMetrics.map { it.rhr.toDouble() }.filter { it > 0.0 }
+                val rhrDelta = if (rhrWithList.size >= 2 && rhrWithoutList.size >= 2) {
+                    rhrWithList.average() - rhrWithoutList.average()
+                } else 0.0
 
-                val sleepDelta = withMetrics.map { it.sleepDurationMin.toDouble() }.average() -
-                    withoutMetrics.map { it.sleepDurationMin.toDouble() }.average()
+                val deepWithList = withMetrics.filter { it.sleepDurationMin > 0 }.map { it.deepSleepMin.toDouble() }
+                val deepWithoutList = withoutMetrics.filter { it.sleepDurationMin > 0 }.map { it.deepSleepMin.toDouble() }
+                val deepDelta = if (deepWithList.size >= 2 && deepWithoutList.size >= 2) {
+                    deepWithList.average() - deepWithoutList.average()
+                } else 0.0
+
+                val sleepWithList = withMetrics.map { it.sleepDurationMin.toDouble() }.filter { it > 0.0 }
+                val sleepWithoutList = withoutMetrics.map { it.sleepDurationMin.toDouble() }.filter { it > 0.0 }
+                val sleepDelta = if (sleepWithList.size >= 2 && sleepWithoutList.size >= 2) {
+                    sleepWithList.average() - sleepWithoutList.average()
+                } else 0.0
+
+                // Welch t-statistic noise gate: require statistically meaningful signal on readiness OR HRV
+                val tReadiness = abs(welchTStat(rWith, rWithout))
+                val tHrv = if (hrvWithList.size >= 2 && hrvWithoutList.size >= 2) abs(welchTStat(hrvWithList, hrvWithoutList)) else 0.0
+                if (tReadiness < 1.0 && tHrv < 1.0 && abs(readinessDelta) < 3.0 && abs(hrvDeltaPct) < 5.0) {
+                    continue
+                }
 
                 val compositeImpact = readinessDelta + hrvDeltaPct * 0.45 - rhrDelta * 2.0
                 val isPositive = compositeImpact >= 0.0
@@ -196,12 +241,15 @@ class HabitCorrelationEngine @Inject constructor(
                 .filter { date -> symptomKey !in journalByDate[date.minusDays(1)]?.symptoms.orEmpty() }
 
             val dayBeforeMetrics = onsetDates.mapNotNull { metricByDate[it.minusDays(1)] }
-            if (dayBeforeMetrics.size >= 2) {
-                val avgPreHrv = dayBeforeMetrics.map { it.hrv }.average()
-                val avgPreRhr = dayBeforeMetrics.map { it.rhr.toDouble() }.average()
-
-                val hrvChangePct = ((avgPreHrv - meanHrv) / meanHrv) * 100.0
-                val rhrChangeBpm = avgPreRhr - meanRhr
+            val validPreHrv = dayBeforeMetrics.map { it.hrv }.filter { it > 0.0 }
+            val validPreRhr = dayBeforeMetrics.map { it.rhr.toDouble() }.filter { it > 0.0 }
+            if (dayBeforeMetrics.size >= 2 && (validPreHrv.isNotEmpty() || validPreRhr.isNotEmpty())) {
+                val hrvChangePct = if (validPreHrv.isNotEmpty() && meanHrv > 0.0) {
+                    ((validPreHrv.average() - meanHrv) / meanHrv) * 100.0
+                } else 0.0
+                val rhrChangeBpm = if (validPreRhr.isNotEmpty() && meanRhr > 0.0) {
+                    validPreRhr.average() - meanRhr
+                } else 0.0
 
                 if (hrvChangePct <= -6.0 || rhrChangeBpm >= 1.8) {
                     val symptomLabel = text.resolveTagLabel(symptomKey)
@@ -246,6 +294,16 @@ class HabitCorrelationEngine @Inject constructor(
             else -> text.corrSecondaryRhr("$rhrSign${String.format(text.currentLocale(), "%.1f", rhrDelta)}")
         }
         return primary to secondary
+    }
+
+    private fun welchTStat(a: List<Double>, b: List<Double>): Double {
+        if (a.size < 2 || b.size < 2) return 0.0
+        val ma = a.average()
+        val mb = b.average()
+        val va = a.sumOf { (it - ma) * (it - ma) } / (a.size - 1)
+        val vb = b.sumOf { (it - mb) * (it - mb) } / (b.size - 1)
+        val se = sqrt(va / a.size + vb / b.size)
+        return if (se > 1e-6) (ma - mb) / se else 0.0
     }
 
     private fun round1(value: Double): Double = (value * 10.0).roundToInt() / 10.0

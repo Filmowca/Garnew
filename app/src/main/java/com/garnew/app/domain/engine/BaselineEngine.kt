@@ -10,6 +10,8 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -148,7 +150,27 @@ class BaselineEngine @Inject constructor(
         }
         val rawSd = sqrt(variance)
         val effectiveSd = max(rawSd, minFloorSd)
-        val zScore = if (validValues.isNotEmpty()) (current - mean) / effectiveSd else 0.0
+
+        // Plews et al. (2013) / Buchheit (2014): RMSSD HRV is strongly right-skewed (log-normal),
+        // so compute Z-score and normal band on ln(RMSSD) while keeping display values in ms.
+        val zScore: Double
+        val normalLow: Double
+        val normalHigh: Double
+        if (key == "hrv" && validValues.isNotEmpty() && current > 0.0) {
+            val logVals = validValues.map { ln(it) }
+            val logMean = logVals.average()
+            val logVar = if (logVals.size > 1) {
+                logVals.sumOf { (it - logMean) * (it - logMean) } / (logVals.size - 1)
+            } else 0.0
+            val logSd = max(sqrt(logVar), 0.075) // ~7.5% CV physiological floor
+            zScore = (ln(current) - logMean) / logSd
+            normalLow = exp(logMean - logSd)
+            normalHigh = exp(logMean + logSd)
+        } else {
+            zScore = if (validValues.isNotEmpty()) (current - mean) / effectiveSd else 0.0
+            normalLow = mean - effectiveSd
+            normalHigh = mean + effectiveSd
+        }
 
         val status = when {
             zScore < -1.0 -> MetricStatus.BELOW_NORMAL
@@ -173,8 +195,8 @@ class BaselineEngine @Inject constructor(
             zScore = zScore,
             status = status,
             formattedDelta = formattedDelta,
-            normalLow = mean - effectiveSd,
-            normalHigh = mean + effectiveSd,
+            normalLow = normalLow,
+            normalHigh = normalHigh,
             higherIsBetter = higherIsBetter,
             sampleSize = validValues.size
         )

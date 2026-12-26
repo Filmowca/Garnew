@@ -58,7 +58,7 @@ class StrengthAndMuscleEngine @Inject constructor() {
                 val hrsInt = hoursAgo.roundToInt()
                 if (minHoursAgo == null || hrsInt < minHoursAgo) minHoursAgo = hrsInt
 
-                val intensityFactor = 0.65 + (log.rpe.coerceIn(5, 10) - 5) * 0.14
+                val intensityFactor = (0.35 + (log.rpe.coerceIn(1, 10) - 1) * 0.11).coerceIn(0.35, 1.35)
                 val setFatigue = (log.setsCount * 8.5 * intensityFactor).coerceAtMost(65.0)
                 // Larger muscle groups (Legs/Back) recover slightly slower (~44h tau vs ~34h arms/core)
                 val tauHours = when (group) {
@@ -111,7 +111,13 @@ class StrengthAndMuscleEngine @Inject constructor() {
     companion object {
         fun estimate1RmEpley(weightKg: Double, reps: Int): Double {
             if (weightKg <= 0.0 || reps <= 0) return 0.0
-            return ((weightKg * (1.0 + reps / 30.0)) * 10.0).roundToInt() / 10.0
+            if (reps == 1) return (weightKg * 10.0).roundToInt() / 10.0
+            val raw = if (reps <= 10) {
+                weightKg * (1.0 + reps / 30.0)
+            } else {
+                weightKg * Math.pow(reps.toDouble(), 0.10) * 1.04
+            }
+            return (raw * 10.0).roundToInt() / 10.0
         }
     }
 }

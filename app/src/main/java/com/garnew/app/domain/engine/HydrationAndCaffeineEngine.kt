@@ -67,7 +67,9 @@ class HydrationAndCaffeineEngine @Inject constructor() {
         val waterFrac = (waterToday.toFloat() / targetMl.coerceAtLeast(1)).coerceIn(0f, 1.5f)
 
         val bedtimeHour = suggestedBedtime.hour + suggestedBedtime.minute / 60.0
-        val bedtimeEpochMs = today.atTime(suggestedBedtime).atZone(zone).toInstant().toEpochMilli()
+        // Night Owls with bedtime after midnight (00:00..05:59) sleep TONIGHT (tomorrow date), not this morning!
+        val bedtimeDate = if (suggestedBedtime.hour < 6) today.plusDays(1) else today
+        val bedtimeEpochMs = bedtimeDate.atTime(suggestedBedtime).atZone(zone).toInstant().toEpochMilli()
 
         // Consider caffeine doses from yesterday and today (carry-over up to 36h)
         val recentDoses = caffeineLogs.filter {

@@ -105,6 +105,7 @@ import com.garnew.app.ui.components.HrvStatusBandChart
 import com.garnew.app.ui.components.InteractiveSleepStagesChart
 import com.garnew.app.ui.components.InteractiveStressBatteryAreaChart
 import com.garnew.app.ui.components.InteractiveTrendLineChart
+import com.garnew.app.ui.components.Spo2AcclimationCard
 import com.garnew.app.ui.components.StatusPill
 import com.garnew.app.ui.components.WeightTrendChart
 import com.garnew.app.ui.components.iconForTagKey
@@ -833,6 +834,13 @@ fun HealthScreen(
             }
         }
 
+        // SpO2 & Altitude Acclimation (shown ONLY when Garmin API provides real data!)
+        state.dailyPulse?.spo2Acclimation?.let { spo2Acc ->
+            item(key = "health_spo2_acclimation") {
+                Spo2AcclimationCard(summary = spo2Acc)
+            }
+        }
+
         item(key = "health_weight") {
             val wt = state.weightTrend
             GarnewCard(cornerRadius = GarnewTokens.CardRadius) {
@@ -859,6 +867,13 @@ fun HealthScreen(
                                     fontWeight = FontWeight.ExtraBold,
                                     modifier = Modifier.privacyBlur(privacy)
                                 )
+                                wt.weightGoalKg?.let { goal ->
+                                    StatusPill(
+                                        text = stringResource(R.string.api_weight_goal_pill, goal),
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
                                 val sign = if (wt.weeklyRateKg > 0.0) "+" else ""
                                 StatusPill(
                                     text = stringResource(R.string.weight_rate_format, "$sign${String.format(locale, "%.2f", wt.weeklyRateKg)}"),

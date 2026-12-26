@@ -6,7 +6,9 @@ import com.garnew.app.domain.model.AnsBalanceState
 import com.garnew.app.domain.model.BaselineSnapshot
 import com.garnew.app.domain.model.BodyBatteryFactor
 import com.garnew.app.domain.model.BodyBatterySummary
+import com.garnew.app.domain.model.DailyHeartRateCurveSummary
 import com.garnew.app.domain.model.DailyMetric
+import com.garnew.app.domain.model.DailyNutritionSummary
 import com.garnew.app.domain.model.DailyPulseResult
 import com.garnew.app.domain.model.DailyStrainSummary
 import com.garnew.app.domain.model.HealthRadarLevel
@@ -19,6 +21,7 @@ import com.garnew.app.domain.model.ReadinessResult
 import com.garnew.app.domain.model.SleepCoachResult
 import com.garnew.app.domain.model.SleepQualityGrade
 import com.garnew.app.domain.model.SleepQualityResult
+import com.garnew.app.domain.model.Spo2AcclimationSummary
 import com.garnew.app.domain.model.UserProfile
 import java.time.LocalDate
 import java.time.LocalTime
@@ -85,6 +88,7 @@ class DailyPulseEngine @Inject constructor() {
 
         val hrvStatus = computeHrvStatus(sorted, baseline)
         val bbFactors = computeBodyBatteryFactors(
+            latest = latest,
             bb = bodyBattery,
             todayNapMin = todayNapMin,
             napBbBoost = napBbBoost,
@@ -99,6 +103,35 @@ class DailyPulseEngine @Inject constructor() {
             recent7 = recent7
         )
 
+        val intradayHr = if (latest.intradayHrSamples.size >= 4 || (latest.dailyMinHr != null && latest.dailyMaxHr != null)) {
+            DailyHeartRateCurveSummary(
+                minHr = latest.dailyMinHr ?: latest.intradayHrSamples.minOfOrNull { it.bpm } ?: latest.rhr,
+                maxHr = latest.dailyMaxHr ?: latest.intradayHrSamples.maxOfOrNull { it.bpm } ?: latest.rhr,
+                restingHr = latest.rhr,
+                samples = latest.intradayHrSamples,
+                origin = MetricOrigin.GARMIN_API
+            )
+        } else null
+
+        val spo2Acc = if (latest.spo2 > 0.0 || latest.spo2Lowest != null || latest.altitudeAcclimationPct != null) {
+            Spo2AcclimationSummary(
+                avgSpo2 = latest.spo2,
+                lowestSpo2 = latest.spo2Lowest,
+                altitudeAcclimationPct = latest.altitudeAcclimationPct,
+                origin = MetricOrigin.GARMIN_API
+            )
+        } else null
+
+        val nutrition = if ((latest.nutritionCalories ?: 0) > 0) {
+            DailyNutritionSummary(
+                calories = latest.nutritionCalories ?: 0,
+                proteinGrams = latest.nutritionProteinG ?: 0.0,
+                carbsGrams = latest.nutritionCarbsG ?: 0.0,
+                fatGrams = latest.nutritionFatG ?: 0.0,
+                origin = MetricOrigin.GARMIN_API
+            )
+        } else null
+
         return DailyPulseResult(
             sleepQuality = sleepQuality,
             bodyBattery = bodyBattery,
@@ -106,7 +139,11 @@ class DailyPulseEngine @Inject constructor() {
             strain = strain,
             hrvStatus = hrvStatus,
             bodyBatteryFactors = bbFactors,
-            sleepCoach = sleepCoach
+            sleepCoach = sleepCoach,
+            intradayHeartRate = intradayHr,
+            intradayBodyBattery = latest.intradayBodyBattery,
+            spo2Acclimation = spo2Acc,
+            nutrition = nutrition
         )
     }
 
@@ -139,18 +176,37 @@ class DailyPulseEngine @Inject constructor() {
 
         val weights = config.normalizedSleepWeights()
         val durMin = metric.sleepDurationMin.coerceAtLeast(1)
-        val durationRatio = (durMin.toDouble() / goalMinutes.coerceAtLeast(300)).coerceIn(0.3, 1.05)
-        val durationScore = (durationRatio * 100.0).roundToInt().coerceIn(0, 100)
+        val durationRatio = (durMin.toDouble() / goalMinutes.coerceAtLeast(300)).coerceIn(0.25, 1.05)
+        // Below 80% of sleep goal (<6h for 7.5h goal), cognitive & autonomic impairment accelerates non-linearly
+        val durationScore = if (durationRatio >= 0.80) {
+            (durationRatio * 100.0).roundToInt().coerceIn(0, 100)
+        } else {
+            ((durationRatio * durationRatio / 0.80) * 100.0).roundToInt().coerceIn(10, 80)
+        }
 
         val deepPct = ((metric.deepSleepMin.toDouble() / durMin) * 100.0).roundToInt().coerceIn(0, 100)
         val remPct = ((metric.remSleepMin.toDouble() / durMin) * 100.0).roundToInt().coerceIn(0, 100)
-        val deepSub = (deepPct / 20.0).coerceIn(0.0, 1.05)
-        val remSub = (remPct / 23.0).coerceIn(0.0, 1.05)
+        // AASM / National Sleep Foundation adult targets: Deep 13–23%, REM 20–25% (taper excessive REM rebound > 32%)
+        val deepSub = when {
+            deepPct < 13 -> (deepPct / 16.5).coerceIn(0.0, 0.80)
+            deepPct <= 25 -> (0.82 + ((deepPct - 13) / 12.0) * 0.20).coerceIn(0.82, 1.02)
+            else -> (1.0 - ((deepPct - 25) * 0.015)).coerceIn(0.72, 1.0)
+        }
+        val remSub = when {
+            remPct < 20 -> (remPct / 24.0).coerceIn(0.0, 0.83)
+            remPct <= 27 -> (0.85 + ((remPct - 20) / 7.0) * 0.15).coerceIn(0.85, 1.0)
+            else -> (1.0 - ((remPct - 27) * 0.02)).coerceIn(0.68, 1.0)
+        }
         val architectureScore = (((deepSub * 0.5 + remSub * 0.5) * 100.0).roundToInt()).coerceIn(0, 100)
 
         val totalInBed = (durMin + metric.awakeMin.coerceAtLeast(0)).coerceAtLeast(1)
         val efficiencyPct = ((durMin.toDouble() / totalInBed) * 100.0).roundToInt().coerceIn(50, 100)
-        val efficiencyScore = (((efficiencyPct - 70.0) / 26.0) * 100.0).roundToInt().coerceIn(15, 100)
+        // Clinical adult normal sleep efficiency is >= 85% (penalize fragmented < 85% nights clearly)
+        val efficiencyScore = when {
+            efficiencyPct >= 93 -> 100
+            efficiencyPct >= 85 -> (72.0 + ((efficiencyPct - 85) / 8.0) * 28.0).roundToInt()
+            else -> (((efficiencyPct - 72.0) / 13.0) * 68.0).roundToInt().coerceIn(10, 68)
+        }
 
         val nightRecoveryScore = if (metric.nightStress > 0) {
             (100.0 - ((metric.nightStress - 14).coerceAtLeast(0) * 2.9)).roundToInt().coerceIn(15, 100)
@@ -264,14 +320,32 @@ class DailyPulseEngine @Inject constructor() {
     }
 
     private fun computeBodyBatteryFactors(
+        latest: DailyMetric,
         bb: BodyBatterySummary,
         todayNapMin: Int,
         napBbBoost: Int,
         todayActs: List<ActivityRecord>,
         bedtimeCaffeineMg: Int
     ): List<BodyBatteryFactor> {
+        // API-First Priority: use official Garmin Body Battery events from `/wellness/bodyBattery/reports/daily`
+        if (latest.bodyBatteryApiEvents.isNotEmpty()) {
+            return latest.bodyBatteryApiEvents.map { ev ->
+                val normalizedKey = when {
+                    ev.eventType.contains("SLEEP") -> "SLEEP"
+                    ev.eventType.contains("NAP") -> "NAP"
+                    ev.eventType.contains("ACTIVITY") || ev.eventType.contains("WORKOUT") -> "WORKOUT"
+                    else -> "STRESS"
+                }
+                BodyBatteryFactor(
+                    key = normalizedKey,
+                    delta = ev.impactDelta,
+                    detailText = if (ev.durationMin > 0) "${ev.durationMin}m" else ""
+                )
+            }
+        }
+        if (bb.currentLevel <= 0 && bb.overnightCharge <= 0 && bb.todayDrain <= 0) return emptyList()
         val list = mutableListOf<BodyBatteryFactor>()
-        list += BodyBatteryFactor(key = "SLEEP", delta = bb.overnightCharge)
+        if (bb.overnightCharge > 0) list += BodyBatteryFactor(key = "SLEEP", delta = bb.overnightCharge)
         if (todayNapMin > 0 && napBbBoost > 0) {
             list += BodyBatteryFactor(key = "NAP", delta = napBbBoost, detailText = "${todayNapMin}m")
         }
@@ -280,8 +354,10 @@ class DailyPulseEngine @Inject constructor() {
             val workoutDrain = -((workoutLoad * 0.24).roundToInt().coerceIn(4, 38))
             list += BodyBatteryFactor(key = "WORKOUT", delta = workoutDrain)
         }
-        val stressDrain = -((bb.todayDrain - (if (workoutLoad > 0) (workoutLoad * 0.24).roundToInt() else 0)).coerceAtLeast(4))
-        list += BodyBatteryFactor(key = "STRESS", delta = stressDrain)
+        if (bb.todayDrain > 0) {
+            val stressDrain = -((bb.todayDrain - (if (workoutLoad > 0) (workoutLoad * 0.24).roundToInt() else 0)).coerceAtLeast(1))
+            list += BodyBatteryFactor(key = "STRESS", delta = stressDrain)
+        }
         if (bedtimeCaffeineMg > 50) {
             list += BodyBatteryFactor(key = "CAFFEINE", delta = -4, detailText = "${bedtimeCaffeineMg}mg")
         }
@@ -361,12 +437,12 @@ class DailyPulseEngine @Inject constructor() {
             v?.toFloat()
         }
 
-        // Case 1: Real Garmin API Body Battery (exact mostRecentValue / chargedValue / drainedValue — ZERO clock simulation!)
+        // Case 1: Real Garmin API Body Battery (exact mostRecentValue / chargedValue / drainedValue — NEVER double-add manual nap!)
         val apiCurrent = latest.bodyBatteryCurrent?.takeIf { it > 0 }
         if (apiCurrent != null) {
             val peak = latest.bodyBatteryMax.takeIf { it > 0 }?.coerceAtLeast(apiCurrent) ?: apiCurrent
             val low = latest.bodyBatteryMin.takeIf { it > 0 }?.coerceAtMost(apiCurrent) ?: apiCurrent
-            val current = (apiCurrent + napBbBoost).coerceIn(1, 100)
+            val current = apiCurrent.coerceIn(1, 100)
             val charge = latest.bodyBatteryCharged ?: (peak - (prevDay?.bodyBatteryMin?.takeIf { it > 0 } ?: low)).coerceAtLeast(0)
             val drain = latest.bodyBatteryDrained ?: (peak - apiCurrent).coerceAtLeast(0)
             return BodyBatterySummary(
@@ -483,10 +559,16 @@ class DailyPulseEngine @Inject constructor() {
         isRecoveryModeActive: Boolean,
         strainScaleFactor: Double = 6.4
     ): DailyStrainSummary {
+        // Avoid triple-counting the same workout across activity TRIMP, steps, and intensity minutes:
+        // take max(workoutLoad, intensityLoad) + ONLY non-workout lifestyle steps!
         val workoutLoad = todayActivities.sumOf { it.trainingLoad }.toDouble()
-        val stepsLoad = (latest.steps / 320.0)
         val intensityLoad = latest.totalIntensityMinutes * 1.15
-        val rawLoad = workoutLoad + stepsLoad + intensityLoad
+        val estimatedWorkoutSteps = todayActivities
+            .filter { it.type in setOf("RUNNING", "WALKING") || it.type.contains("RUN", ignoreCase = true) || it.type.contains("WALK", ignoreCase = true) }
+            .sumOf { (it.distanceMeters / 0.78).roundToInt() }
+        val nonWorkoutSteps = (latest.steps - estimatedWorkoutSteps).coerceAtLeast(0)
+        val stepsLoad = (nonWorkoutSteps / 350.0)
+        val rawLoad = maxOf(workoutLoad, intensityLoad) + stepsLoad
         val strain = if (rawLoad <= 1.0) {
             0.0
         } else {

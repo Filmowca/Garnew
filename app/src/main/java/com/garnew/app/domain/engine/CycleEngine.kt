@@ -50,7 +50,8 @@ class CycleEngine @Inject constructor() {
 
         val lastStart = cycleStarts.last()
         val rawDaysSince = ChronoUnit.DAYS.between(lastStart, today).toInt().coerceAtLeast(0)
-        val dayOfCycle = (rawDaysSince % estimatedLength) + 1
+        // Never wrap modulo into a fake new menstrual phase without a logged period start!
+        val dayOfCycle = (rawDaysSince + 1).coerceAtMost(60)
 
         val ovulationDay = (estimatedLength - 14).coerceIn(10, estimatedLength - 8)
         val phase = when {
@@ -60,8 +61,8 @@ class CycleEngine @Inject constructor() {
             else -> CyclePhase.LUTEAL
         }
 
-        val daysUntilNext = (estimatedLength - dayOfCycle + 1).coerceAtLeast(1)
-        val predictedNext = today.plusDays(daysUntilNext.toLong())
+        val daysUntilNext = (estimatedLength - dayOfCycle + 1).coerceAtLeast(0)
+        val predictedNext = lastStart.plusDays(estimatedLength.toLong())
 
         return CycleStatusResult(
             dayOfCycle = dayOfCycle,

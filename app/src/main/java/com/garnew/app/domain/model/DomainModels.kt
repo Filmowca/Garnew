@@ -100,11 +100,65 @@ data class DailyMetric(
     val garminVo2Max: Double? = null,
     val garminHrvStatus: String? = null,
     val garminHrvBalancedLow: Double? = null,
-    val garminHrvBalancedHigh: Double? = null
+    val garminHrvBalancedHigh: Double? = null,
+    val garminStepGoal: Int? = null,
+    val spo2Lowest: Double? = null,
+    val altitudeAcclimationPct: Int? = null,
+    val dailyMinHr: Int? = null,
+    val dailyMaxHr: Int? = null,
+    val intradayHrSamples: List<IntradayHrPoint> = emptyList(),
+    val intradayBodyBattery: List<IntradayBbPoint> = emptyList(),
+    val bodyBatteryApiEvents: List<ApiBodyBatteryEvent> = emptyList(),
+    val nutritionCalories: Int? = null,
+    val nutritionProteinG: Double? = null,
+    val nutritionCarbsG: Double? = null,
+    val nutritionFatG: Double? = null
 ) {
     val totalIntensityMinutes: Int
         get() = intensityMinutesModerate + intensityMinutesVigorous * 2
 }
+
+@Serializable
+data class IntradayHrPoint(
+    val minuteOfDay: Int,
+    val bpm: Int
+)
+
+@Serializable
+data class IntradayBbPoint(
+    val minuteOfDay: Int,
+    val level: Int
+)
+
+@Serializable
+data class ApiBodyBatteryEvent(
+    val eventType: String,
+    val impactDelta: Int,
+    val durationMin: Int = 0
+)
+
+data class DailyHeartRateCurveSummary(
+    val minHr: Int,
+    val maxHr: Int,
+    val restingHr: Int,
+    val samples: List<IntradayHrPoint>,
+    val origin: MetricOrigin = MetricOrigin.GARMIN_API
+)
+
+data class Spo2AcclimationSummary(
+    val avgSpo2: Double,
+    val lowestSpo2: Double?,
+    val altitudeAcclimationPct: Int?,
+    val origin: MetricOrigin = MetricOrigin.GARMIN_API
+)
+
+data class DailyNutritionSummary(
+    val calories: Int,
+    val proteinGrams: Double,
+    val carbsGrams: Double,
+    val fatGrams: Double,
+    val origin: MetricOrigin = MetricOrigin.GARMIN_API
+)
 
 data class ActivityRecord(
     val id: String,
@@ -512,7 +566,8 @@ data class WeightTrendResult(
     val weeklyRateKg: Double,
     val latestBodyFatPct: Double?,
     val latestMuscleMassKg: Double?,
-    val points: List<WeightTrendPoint>
+    val points: List<WeightTrendPoint>,
+    val weightGoalKg: Double? = null
 )
 
 data class HydrationLog(
@@ -764,7 +819,11 @@ data class DailyPulseResult(
     val strain: DailyStrainSummary,
     val hrvStatus: HrvStatusResult? = null,
     val bodyBatteryFactors: List<BodyBatteryFactor> = emptyList(),
-    val sleepCoach: SleepCoachResult? = null
+    val sleepCoach: SleepCoachResult? = null,
+    val intradayHeartRate: DailyHeartRateCurveSummary? = null,
+    val intradayBodyBattery: List<IntradayBbPoint> = emptyList(),
+    val spo2Acclimation: Spo2AcclimationSummary? = null,
+    val nutrition: DailyNutritionSummary? = null
 )
 
 // =============================================================================
@@ -858,7 +917,13 @@ data class StrengthSetLog(
     val rpe: Int = 7
 ) {
     val volumeKg: Double get() = setsCount * reps * weightKg
-    val estimated1RmKg: Double get() = if (weightKg <= 0.0) 0.0 else weightKg * (1.0 + reps / 30.0)
+    val estimated1RmKg: Double
+        get() = when {
+            weightKg <= 0.0 || reps <= 0 -> 0.0
+            reps == 1 -> weightKg
+            reps <= 10 -> weightKg * (1.0 + reps / 30.0)
+            else -> weightKg * Math.pow(reps.toDouble(), 0.10) * 1.04
+        }
 }
 
 data class MuscleRecoveryStatus(

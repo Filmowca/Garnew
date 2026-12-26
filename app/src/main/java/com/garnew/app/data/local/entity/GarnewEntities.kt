@@ -35,7 +35,19 @@ data class DailyMetricEntity(
     val garminVo2Max: Double? = null,
     val garminHrvStatus: String? = null,
     val garminHrvBalancedLow: Double? = null,
-    val garminHrvBalancedHigh: Double? = null
+    val garminHrvBalancedHigh: Double? = null,
+    val garminStepGoal: Int? = null,
+    val spo2Lowest: Double? = null,
+    val altitudeAcclimationPct: Int? = null,
+    val dailyMinHr: Int? = null,
+    val dailyMaxHr: Int? = null,
+    val intradayHrJson: String? = null,
+    val intradayBodyBatteryJson: String? = null,
+    val bodyBatteryEventsJson: String? = null,
+    val nutritionCalories: Int? = null,
+    val nutritionProteinG: Double? = null,
+    val nutritionCarbsG: Double? = null,
+    val nutritionFatG: Double? = null
 )
 
 @Entity(tableName = "activities")

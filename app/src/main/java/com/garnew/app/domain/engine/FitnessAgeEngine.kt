@@ -10,6 +10,7 @@ import com.garnew.app.domain.text.GarnewTextProvider
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -75,10 +76,11 @@ class FitnessAgeEngine @Inject constructor(
         }
 
         // 2. Heart Rate Variability (only days with real HRV > 0)
+        // Non-linear exponential age curve (Nunan et al. 2010 / Sammito & Bockelmann 2016)
         val validHrv = last30Clean.map { it.hrv }.filter { it > 0.0 }
         if (validHrv.isNotEmpty()) {
             val avgHrv = validHrv.average()
-            val expectedHrvForAge = (74.0 - (chronologicalAge - 20.0) * 0.65).coerceIn(30.0, 75.0)
+            val expectedHrvForAge = (76.0 * exp(-0.017 * (chronologicalAge - 20.0).coerceAtLeast(0.0))).coerceIn(26.0, 76.0)
             val hrvImpact = round1(((expectedHrvForAge - avgHrv) / 11.0).coerceIn(-2.5, 2.5))
             val hrvNorm = ((avgHrv - (expectedHrvForAge - 22.0)) / 44.0).toFloat().coerceIn(0f, 1f)
             val (hrvName, hrvCurrent, hrvTarget) = text.pillarHrv(avgHrv.roundToInt(), expectedHrvForAge.roundToInt())
@@ -129,38 +131,43 @@ class FitnessAgeEngine @Inject constructor(
             )
         }
 
-        // 4. Average Daily Steps
-        val avgSteps = last30Clean.map { it.steps.toDouble() }.average()
-        val stepsImpact = round1(((7500.0 - avgSteps) / 2100.0).coerceIn(-1.8, 1.8))
-        val stepsNorm = ((avgSteps - 3000.0) / 8000.0).toFloat().coerceIn(0f, 1f)
-        val stepsFormatted = formatThousands(avgSteps.roundToInt())
-        val (stepsName, stepsCurrent, stepsTarget) = text.pillarSteps(stepsFormatted)
-        pillars += FitnessPillar(
-            id = "steps",
-            name = stepsName,
-            currentSummary = stepsCurrent,
-            targetSummary = stepsTarget,
-            ageImpactYears = stepsImpact,
-            formattedImpact = text.formatYearsDelta(stepsImpact),
-            scoreNormalized = stepsNorm,
-            tip = text.pillarStepsTip()
-        )
+        // 4. Average Daily Steps (exclude unworn 0-step days so missing watch days don't distort!)
+        val wornSteps = last30Clean.map { it.steps.toDouble() }.filter { it > 0.0 }
+        if (wornSteps.isNotEmpty()) {
+            val avgSteps = wornSteps.average()
+            val stepsImpact = round1(((7500.0 - avgSteps) / 2100.0).coerceIn(-1.8, 1.8))
+            val stepsNorm = ((avgSteps - 3000.0) / 8000.0).toFloat().coerceIn(0f, 1f)
+            val stepsFormatted = formatThousands(avgSteps.roundToInt())
+            val (stepsName, stepsCurrent, stepsTarget) = text.pillarSteps(stepsFormatted)
+            pillars += FitnessPillar(
+                id = "steps",
+                name = stepsName,
+                currentSummary = stepsCurrent,
+                targetSummary = stepsTarget,
+                ageImpactYears = stepsImpact,
+                formattedImpact = text.formatYearsDelta(stepsImpact),
+                scoreNormalized = stepsNorm,
+                tip = text.pillarStepsTip()
+            )
+        }
 
-        // 5. Weekly Intensity Minutes
-        val weeklyIntensity = (last30Clean.map { it.totalIntensityMinutes.toDouble() }.average()) * 7.0
-        val intensityImpact = round1(((150.0 - weeklyIntensity) / 95.0).coerceIn(-1.8, 1.8))
-        val intensityNorm = (weeklyIntensity / 240.0).toFloat().coerceIn(0f, 1f)
-        val (intName, intCurrent, intTarget) = text.pillarIntensity(weeklyIntensity.roundToInt())
-        pillars += FitnessPillar(
-            id = "intensity",
-            name = intName,
-            currentSummary = intCurrent,
-            targetSummary = intTarget,
-            ageImpactYears = intensityImpact,
-            formattedImpact = text.formatYearsDelta(intensityImpact),
-            scoreNormalized = intensityNorm,
-            tip = text.pillarIntensityTip()
-        )
+        // 5. Weekly Intensity Minutes (only include if user has any tracked intensity or worn days)
+        if (wornSteps.isNotEmpty() || last30Clean.any { it.totalIntensityMinutes > 0 }) {
+            val weeklyIntensity = (last30Clean.map { it.totalIntensityMinutes.toDouble() }.average()) * 7.0
+            val intensityImpact = round1(((150.0 - weeklyIntensity) / 95.0).coerceIn(-1.8, 1.8))
+            val intensityNorm = (weeklyIntensity / 240.0).toFloat().coerceIn(0f, 1f)
+            val (intName, intCurrent, intTarget) = text.pillarIntensity(weeklyIntensity.roundToInt())
+            pillars += FitnessPillar(
+                id = "intensity",
+                name = intName,
+                currentSummary = intCurrent,
+                targetSummary = intTarget,
+                ageImpactYears = intensityImpact,
+                formattedImpact = text.formatYearsDelta(intensityImpact),
+                scoreNormalized = intensityNorm,
+                tip = text.pillarIntensityTip()
+            )
+        }
 
         // API-First Priority: use official Garmin Fitness Age when present in synced metrics;
         // otherwise fall back to Garnew's 5-pillar local calculation.

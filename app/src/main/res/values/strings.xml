@@ -1052,7 +1052,7 @@
     <string name="no_data_short">No data</string>
     <string name="activity_no_exact_gps">No exact GPS track</string>
     <string name="origin_garmin_api">Garmin API</string>
-    <string name="origin_calculated">Calculated</string>
+    <string name="origin_calculated">Calculated from API</string>
     <string name="fitness_age_achievable_format">Achievable: %1$s yrs</string>
 
     <!-- v1.5.0: On-Device Local AI & ML Suite -->
@@ -1142,4 +1142,28 @@
     <string name="ai_param_max_tokens">Max response tokens: %1$d</string>
     <string name="ai_param_thinking_title">Show reasoning (&lt;think&gt;)</string>
     <string name="ai_param_thinking_sub">Enable Qwen3 deep step-by-step thinking (slower, more thorough).</string>
+
+    <!-- Full Garmin API Coverage, Immediate API Alert Banner & New Expressive Tiles -->
+    <string name="api_banner_title">Garmin Personal API Unavailable</string>
+    <string name="api_banner_missing_key_body">No Garmin Personal API key configured. Garnew requires a working API connection for real health &amp; sport data.</string>
+    <string name="api_banner_failed_body">Garmin API check failed (%1$s). Check your token or internet connection — missing data will not be guessed.</string>
+    <string name="api_banner_error_toast">Garmin API error: %1$s</string>
+    <string name="api_banner_fix_btn">Configure API</string>
+    <string name="api_banner_retry_btn">Retry check</string>
+    <string name="api_tile_intraday_hr_title">Intraday Heart Rate</string>
+    <string name="api_hr_min">Min</string>
+    <string name="api_hr_max">Max</string>
+    <string name="api_tile_bb_curve_title">Body Battery Curve (24h)</string>
+    <string name="api_bb_now">Now</string>
+    <string name="api_bb_peak">Peak</string>
+    <string name="api_bb_low">Low</string>
+    <string name="api_tile_nutrition_title">Garmin Nutrition</string>
+    <string name="api_macro_protein">Protein</string>
+    <string name="api_macro_carbs">Carbs</string>
+    <string name="api_macro_fat">Fat</string>
+    <string name="api_tile_spo2_title">SpO₂ &amp; Altitude Acclimation</string>
+    <string name="api_spo2_avg">Average</string>
+    <string name="api_spo2_low">Lowest</string>
+    <string name="api_altitude_acc">Altitude</string>
+    <string name="api_weight_goal_pill">Goal %1$.1f kg</string>
 </resources>

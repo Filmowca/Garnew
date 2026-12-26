@@ -130,7 +130,7 @@ class V13FeaturesTest {
             ActivityRecord("a2", today.minusDays(5), "Tempo", CanonicalTags.ACT_TYPE_RUNNING, 40, 8000.0, 166, 520, 105, aerobicEffect = 3.8, anaerobicEffect = 1.4),
             ActivityRecord("a3", today.minusDays(8), "Intervals", CanonicalTags.ACT_TYPE_RUNNING, 35, 6500.0, 174, 460, 110, aerobicEffect = 3.2, anaerobicEffect = 3.0)
         )
-        val lf = loadEngine.computeLoadFocus(acts, restingHr = 54, maxHr = 190, today = today)
+        val lf = loadEngine.computeLoadFocus(acts, restingHr = 54, maxHr = 190, today = today)!!
         assertTrue("Low aerobic load > 0", lf.lowAerobicLoad28d > 0)
         assertTrue("High aerobic load > 0", lf.highAerobicLoad28d > 0)
         assertTrue("Anaerobic load > 0", lf.anaerobicLoad28d > 0)

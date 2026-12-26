@@ -76,6 +76,80 @@ data class GarminHydrationDto(
     val valueMl: Int = 0
 )
 
+data class GarminHrZonesDto(
+    val maxHr: Int? = null,
+    val restingHr: Int? = null,
+    val lthr: Int? = null,
+    val upperBounds: List<Int> = emptyList()
+)
+
+data class GarminStepGoalDto(
+    val calendarDate: String = "",
+    val totalSteps: Int = 0,
+    val stepGoal: Int? = null
+)
+
+data class GarminStressStatDto(
+    val calendarDate: String = "",
+    val overallStressLevel: Int? = null
+)
+
+data class GarminSpo2AcclimationDto(
+    val calendarDate: String = "",
+    val avgSpo2: Double? = null,
+    val lowestSpo2: Double? = null,
+    val altitudeAcclimationPct: Int? = null
+)
+
+data class GarminWeightGoalDto(
+    val targetWeightKg: Double? = null
+)
+
+data class GarminDailyHrSample(
+    val minuteOfDay: Int,
+    val bpm: Int
+)
+
+data class GarminDailyHeartRateDto(
+    val calendarDate: String = "",
+    val minHr: Int? = null,
+    val maxHr: Int? = null,
+    val restingHr: Int? = null,
+    val samples: List<GarminDailyHrSample> = emptyList()
+)
+
+data class GarminBodyBatteryPointDto(
+    val minuteOfDay: Int,
+    val level: Int
+)
+
+data class GarminBodyBatteryEventDto(
+    val eventType: String,
+    val impactDelta: Int,
+    val durationMin: Int = 0
+)
+
+data class GarminBodyBatteryReportDto(
+    val calendarDate: String = "",
+    val charged: Int? = null,
+    val drained: Int? = null,
+    val points: List<GarminBodyBatteryPointDto> = emptyList(),
+    val events: List<GarminBodyBatteryEventDto> = emptyList()
+)
+
+data class GarminNutritionDto(
+    val calendarDate: String = "",
+    val calories: Int = 0,
+    val proteinGrams: Double = 0.0,
+    val carbsGrams: Double = 0.0,
+    val fatGrams: Double = 0.0
+)
+
+data class GarminCycleSummaryDto(
+    val periodStartDates: List<String> = emptyList(),
+    val typicalCycleLengthDays: Int? = null
+)
+
 @Serializable
 data class GarminActivityDto(
     @SerialName("activityId") val activityId: String = "",
@@ -87,6 +161,8 @@ data class GarminActivityDto(
     @SerialName("averageHeartRateInBeatsPerMinute") val averageHeartRate: Int = 0,
     val maxHeartRate: Int = 0,
     val elevationGainMeters: Double = 0.0,
+    val avgCadence: Int = 0,
+    val avgPowerWatts: Int = 0,
     val aerobicEffect: Double = 0.0,
     val anaerobicEffect: Double = 0.0,
     val vo2MaxEstimate: Double? = null,

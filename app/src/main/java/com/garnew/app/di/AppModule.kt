@@ -68,7 +68,8 @@ object AppModule {
                 GarnewDatabase.MIGRATION_4_5,
                 GarnewDatabase.MIGRATION_5_6,
                 GarnewDatabase.MIGRATION_6_7,
-                GarnewDatabase.MIGRATION_7_8
+                GarnewDatabase.MIGRATION_7_8,
+                GarnewDatabase.MIGRATION_8_9
             )
             .fallbackToDestructiveMigration()
             .build()

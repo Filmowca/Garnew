@@ -58,7 +58,7 @@ import com.garnew.app.data.local.entity.SupplementIntakeEntity
         AiReviewEntity::class,
         AiChatMessageEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class GarnewDatabase : RoomDatabase() {
@@ -281,6 +281,27 @@ abstract class GarnewDatabase : RoomDatabase() {
                     )
                     """.trimIndent()
                 )
+            }
+        }
+
+        /**
+         * Adds nullable columns for official Garmin Personal API stepGoal, SpO2 acclimation,
+         * intraday HR curve, intraday Body Battery curve/events, and nutrition food logs (v1.5.0).
+         */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `garminStepGoal` INTEGER")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `spo2Lowest` REAL")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `altitudeAcclimationPct` INTEGER")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `dailyMinHr` INTEGER")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `dailyMaxHr` INTEGER")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `intradayHrJson` TEXT")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `intradayBodyBatteryJson` TEXT")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `bodyBatteryEventsJson` TEXT")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `nutritionCalories` INTEGER")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `nutritionProteinG` REAL")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `nutritionCarbsG` REAL")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `nutritionFatG` REAL")
             }
         }
     }

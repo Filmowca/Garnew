@@ -23,6 +23,7 @@ import com.garnew.app.domain.model.ActivitySplit
 import com.garnew.app.domain.model.AiChatMessage
 import com.garnew.app.domain.model.AiReviewKind
 import com.garnew.app.domain.model.AiReviewRecord
+import com.garnew.app.domain.model.ApiBodyBatteryEvent
 import com.garnew.app.domain.model.BodyMetric
 import com.garnew.app.domain.model.BodyRegion
 import com.garnew.app.domain.model.CaffeineLog
@@ -34,6 +35,8 @@ import com.garnew.app.domain.model.GearItem
 import com.garnew.app.domain.model.GpsPoint
 import com.garnew.app.domain.model.HydrationLog
 import com.garnew.app.domain.model.IllnessEpisode
+import com.garnew.app.domain.model.IntradayBbPoint
+import com.garnew.app.domain.model.IntradayHrPoint
 import com.garnew.app.domain.model.JournalEntry
 import com.garnew.app.domain.model.MuscleGroup
 import com.garnew.app.domain.model.NapLog
@@ -78,6 +81,24 @@ fun encodeSeries(series: List<ActivitySeriesPoint>): String =
 fun decodeSeries(raw: String): List<ActivitySeriesPoint> =
     if (raw.isBlank()) emptyList() else runCatching { compactJson.decodeFromString<List<ActivitySeriesPoint>>(raw) }.getOrDefault(emptyList())
 
+fun encodeIntradayHr(points: List<IntradayHrPoint>): String? =
+    if (points.isEmpty()) null else runCatching { compactJson.encodeToString(points) }.getOrNull()
+
+fun decodeIntradayHr(raw: String?): List<IntradayHrPoint> =
+    if (raw.isNullOrBlank()) emptyList() else runCatching { compactJson.decodeFromString<List<IntradayHrPoint>>(raw) }.getOrDefault(emptyList())
+
+fun encodeIntradayBb(points: List<IntradayBbPoint>): String? =
+    if (points.isEmpty()) null else runCatching { compactJson.encodeToString(points) }.getOrNull()
+
+fun decodeIntradayBb(raw: String?): List<IntradayBbPoint> =
+    if (raw.isNullOrBlank()) emptyList() else runCatching { compactJson.decodeFromString<List<IntradayBbPoint>>(raw) }.getOrDefault(emptyList())
+
+fun encodeBbEvents(events: List<ApiBodyBatteryEvent>): String? =
+    if (events.isEmpty()) null else runCatching { compactJson.encodeToString(events) }.getOrNull()
+
+fun decodeBbEvents(raw: String?): List<ApiBodyBatteryEvent> =
+    if (raw.isNullOrBlank()) emptyList() else runCatching { compactJson.decodeFromString<List<ApiBodyBatteryEvent>>(raw) }.getOrDefault(emptyList())
+
 fun DailyMetricEntity.toDomain(): DailyMetric = DailyMetric(
     date = LocalDate.parse(dateIso),
     steps = steps,
@@ -109,7 +130,19 @@ fun DailyMetricEntity.toDomain(): DailyMetric = DailyMetric(
     garminVo2Max = garminVo2Max,
     garminHrvStatus = garminHrvStatus,
     garminHrvBalancedLow = garminHrvBalancedLow,
-    garminHrvBalancedHigh = garminHrvBalancedHigh
+    garminHrvBalancedHigh = garminHrvBalancedHigh,
+    garminStepGoal = garminStepGoal,
+    spo2Lowest = spo2Lowest,
+    altitudeAcclimationPct = altitudeAcclimationPct,
+    dailyMinHr = dailyMinHr,
+    dailyMaxHr = dailyMaxHr,
+    intradayHrSamples = decodeIntradayHr(intradayHrJson),
+    intradayBodyBattery = decodeIntradayBb(intradayBodyBatteryJson),
+    bodyBatteryApiEvents = decodeBbEvents(bodyBatteryEventsJson),
+    nutritionCalories = nutritionCalories,
+    nutritionProteinG = nutritionProteinG,
+    nutritionCarbsG = nutritionCarbsG,
+    nutritionFatG = nutritionFatG
 )
 
 fun DailyMetric.toEntity(): DailyMetricEntity = DailyMetricEntity(
@@ -143,7 +176,19 @@ fun DailyMetric.toEntity(): DailyMetricEntity = DailyMetricEntity(
     garminVo2Max = garminVo2Max,
     garminHrvStatus = garminHrvStatus,
     garminHrvBalancedLow = garminHrvBalancedLow,
-    garminHrvBalancedHigh = garminHrvBalancedHigh
+    garminHrvBalancedHigh = garminHrvBalancedHigh,
+    garminStepGoal = garminStepGoal,
+    spo2Lowest = spo2Lowest,
+    altitudeAcclimationPct = altitudeAcclimationPct,
+    dailyMinHr = dailyMinHr,
+    dailyMaxHr = dailyMaxHr,
+    intradayHrJson = encodeIntradayHr(intradayHrSamples),
+    intradayBodyBatteryJson = encodeIntradayBb(intradayBodyBattery),
+    bodyBatteryEventsJson = encodeBbEvents(bodyBatteryApiEvents),
+    nutritionCalories = nutritionCalories,
+    nutritionProteinG = nutritionProteinG,
+    nutritionCarbsG = nutritionCarbsG,
+    nutritionFatG = nutritionFatG
 )
 
 fun ActivityEntity.toDomain(): ActivityRecord = ActivityRecord(
