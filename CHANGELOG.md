@@ -2,6 +2,14 @@
 
 All notable changes to **Garnew** are documented in this file.
 
+## [1.3.1] - 2026-12-26
+
+### Added
+- **Algorithms & Formulas Lab (Geek Mode):** New *Settings → Algorithms & Formulas* screen displaying exact mathematical formulas with today's live plugged-in values, quick presets (*Balanced, HRV-First, Sleep-First, Athlete*), clipboard trace export, and live sliders to customize Readiness weights, Z-score sensitivity, Baseline window, Health Radar thresholds, Sleep Score weights, Strain scale, Recovery multiplier, Muscle recovery τ, Caffeine half-life, and Workout sweat rate (persisted in DataStore & JSON Backup).
+
+### Fixed
+- **Clean Data Wipe When Selecting Garmin Personal API:** Fixed an issue where Demo Mode data (metrics, activities, gear, supplements) was eagerly seeded before onboarding finished and persisted after switching to Garmin Personal API. Demo data is now only seeded after Demo Mode is chosen, switching to Garmin Personal API automatically wipes all previous test data, *Today* displays a clean empty sync prompt until real data arrives, and *Settings → Data Source* includes a 1-tap **Clear local data** button.
+
 ## [1.3.0] - 2026-12-25
 
 ### Added
@@ -12,11 +20,7 @@ All notable changes to **Garnew** are documented in this file.
 - **In-App Morning Report:** Optional 3-second daily briefing modal shown once per morning (toggleable in *Settings → Notifications* and replayable anytime from *Today*).
 - **90D & 1Y Health Trends + Monthly Calendar History:** Expanded *Health* Trends to `7D | 30D | 90D | 1Y` (with automatic weekly/biweekly aggregation) and added a Monthly Calendar sheet to inspect any historical day's complete wellness & workout snapshot.
 - **Strength Builder Lite & 8-Muscle Recovery Map (`Bevel`-inspired):** Full local strength logger (`StrengthBuilderScreen` + `StrengthAndMuscleEngine`) tracking weekly tonnage, estimated 1RM (Epley) PRs, and exponential recovery freshness (0–100%) across 8 muscle groups.
-- **Algorithms & Formulas Lab (Geek Mode):** New *Settings → Algorithms & Formulas* screen displaying exact mathematical formulas with today's live plugged-in values, quick presets (*Balanced, HRV-First, Sleep-First, Athlete*), clipboard trace export, and live sliders to customize Readiness weights, Z-score sensitivity, Baseline window, Health Radar thresholds, Sleep Score weights, Strain scale, Recovery multiplier, Muscle recovery τ, Caffeine half-life, and Workout sweat rate (persisted in DataStore & JSON Backup).
 - **Room v4 (`MIGRATION_3_4`) & Backup `schemaVersion = 3`:** Preserves all existing data cleanly while adding `nap_logs` and `strength_sets` (backward compatible with v1/v2 JSON backups).
-
-### Fixed
-- **Clean Data Wipe When Selecting Garmin Personal API:** Fixed an issue where Demo Mode data (metrics, activities, gear, supplements) was eagerly seeded before onboarding finished and persisted after switching to Garmin Personal API. Demo data is now only seeded after Demo Mode is chosen, switching to Garmin Personal API automatically wipes all previous test data, *Today* displays a clean empty sync prompt until real data arrives, and *Settings → Data Source* includes a 1-tap **Clear local data** button.
 
 ## [1.2.1] - 2026-12-25
 
