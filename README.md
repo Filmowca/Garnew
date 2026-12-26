@@ -5,8 +5,8 @@
 <h1 align="center">Garnew</h1>
 
 <p align="center">
-  <strong>A calm, 100% local-first Material 3 Expressive wellness &amp; sport hub for Garmin users on Android.</strong><br/>
-  Readiness · ACWR &amp; Sport Hub · Fitness Age · Health Radar · Habit Correlations · Zero cloud servers · Zero ads.
+  <strong>A calm, 100% local-first Material 3 Expressive wellness, sport &amp; on-device AI hub for Garmin users on Android.</strong><br/>
+  Garmin Personal API · Local AI (llama.cpp GGUF &amp; On-Device ML) · Zero Guesswork · Strength &amp; Sport Hub · Zero Cloud · Zero Ads.
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 
 ---
 
-**Garnew** is a native Android companion built with **Kotlin + Jetpack Compose (Material 3 / Material You)** designed as a friendly, everyday alternative to the standard Garmin Connect dashboard. Inspired by the clarity of **WHOOP** (Readiness, Fitness Age, Health Radar / Recovery Mode, and Habit Journal correlations), Garnew runs **100% deterministic statistical engines locally on your phone** — no paid subscriptions, no AI APIs, no ads, and no tracking.
+**Garnew** is a native Android companion built with **Kotlin + Jetpack Compose (Material 3 Expressive / Material You)** — designed as a clean, privacy-first alternative to the everyday Garmin Connect dashboard. It pulls **all official Garmin Connect Personal API v1.0.0 data directly to your phone**, enforces a strict **zero-guesswork rule** (*Garmin API* first → *Calculated from API* second → missing metrics hidden), and combines **deterministic sports-science engines** with a **100% offline On-Device AI & ML suite** (`llama.cpp` GGUF + local Mahalanobis/Ridge/Holt ML) — with zero cloud AI, zero subscriptions, zero ads, and zero tracking.
 
 > **Informational Notice:** Garnew is an independent wellness project not affiliated with Garmin Ltd. or WHOOP, Inc. Metrics and insights are for general informational wellness only and do not constitute medical advice or diagnosis.
 
@@ -58,22 +58,20 @@ Visual showcase frames live in [`docs/screenshots/framed/`](docs/screenshots/fra
 
 ## Features
 
+- **Full Official Garmin Personal API v1.0.0 Coverage & Zero-Guesswork Rule:** Connects directly to `personal.connectapi.garmin.com` (`ApiKey → 24h JWT`) pulling Daily Summaries, Sleep, HRV Status & Balanced Band, official **Fitness Age v2**, **VO₂ Max (MaxMet)**, **HR Zones v2** (auto-synced Z1–Z5/HRmax/LTHR), original **`.FIT` activity files** (100% real GPS tracks, per-second HR/pace/elevation/cadence/power & km splits), **24h Body Battery curves & events**, **Intraday Heart Rate curve**, **SpO₂ & Altitude Acclimation**, **Steps & Dynamic Step Goal**, **Weight & Weight Goal**, **Hydration**, **Nutrition**, and opt-in **Menstrual Cycle**. Every metric carries a `Garmin API` or `Calculated from API` badge, missing biometrics are hidden instead of guessed, and an immediate API health alert warns if your API connection fails.
+- **100% Local On-Device AI & ML (`llama.cpp` GGUF + Pure-Kotlin ML):**
+  - **On-Device ML (0 MB, <20 ms):** Shrinkage Mahalanobis multivariate anomaly risk, 5-day Holt trend forecasts (`HRV`, `RHR`, `Sleep`), and L2-regularized Ridge Regression personalized Readiness weights (1-tap apply to Algorithm Lab).
+  - **Local GGUF LLM Coach & Reviews:** 1-tap verified open-weights downloads (**Qwen3 4B**, **Bielik 4.5B v3**, **Qwen3 8B**, **Qwen3 1.7B**) OR **BYOM** (import any custom `.gguf` file via SAF), streaming offline Q&A, and **Morning/Night/Day/Trend AI Reviews** saved to longitudinal local Room history and optionally delivered as phone & Garmin watch notifications.
 - **Material 3 Expressive & Glanceable-First UI:** Spatial/effects spring animations, organic Soft Scallop & Clover hero shapes, animated wavy progress bars, touch-scrubbable Canvas charts with haptics, and max 3–6 word micro-captions on cards (full context opens in a BottomSheet on tap).
-- **1-Tap Privacy Mode (👁️):** Instantly blurs sensitive metrics (exact age, HRV/RHR, journal notes) and trims the start & end (~15%) of GPS tracks around your home — ideal for screenshots and sharing.
-- **Today Hub:** Hero **Readiness (0–100%)** ring, Bento **Movement** (wavy progress + adaptive goal) & **Sleep** (stages strip + 7-day Sleep Debt), **“What today?”** visual sport suggestion, pulsing **Health Radar** + Bedtime, **Streaks with Illness Shield 🛡️**, instant Quick Check-in pills, and **Fitness Age** mini-hero.
-- **Full Sport Hub (`Sport`):** **ACWR (7d vs 28d)** semicircle gauge & **Training Status** (*Productive, Maintaining, Recovery, Overreaching, Detraining*), dynamic **Recovery Time** adjusted by sleep & HRV, **VO2 Max** trend with **5K/10K/HM race predictions** & **Personal Records (PR)**, **Hidden Fatigue** detector (low HR + high RPE), 12-week GitHub-style **Activity Heatmap**, **Then vs Now Form Comparator** (Aerobic Efficiency), **Gear Tracker** (shoes/bikes km limits + alerts), and **Local `.FIT` & `.GPX` Importer** (SAF, zero storage permissions).
-- **Workout Detail & Share Cards:** GPS route Canvas colored by Pace or HR Zone, bouncy **RPE 1–10** + feeling slider, configurable 5-zone HR distribution (**%HRmax / HRR Karvonen / %LTHR**), Aerobic/Anaerobic Training Effect, km Splits bars, touch-scrubbable telemetry (`HR / Pace / Elev / Cadence`), and **Share Card Generator** (Material You card or Transparent PNG overlay — also available for Fitness Age).
-- **Fitness Age, Health Radar & Embedded Trends (`Health`):** Organic Scallop Fitness Age Hero + Share Card, 5-pillar diverging Tornado chart, 5 overnight biomarker norm sliders (**HRV, RHR, Respiration, Overnight Stress, SpO2**), **Recovery Mode (Illness)** with **Illness Shield 🛡️** & 48h check-in, plus embedded `7D`/`30D` interactive Sleep, HRV/RHR norm band, and Stress/Body Battery charts.
-- **5-Second Habit Journal & Local Correlations (`Journal`):** 7-day dot strip, shape-morphing habit & symptom chips, concrete next-morning correlation cards (`+11% Readiness`, `-15% HRV`, `+18 min deep sleep`), wavy progress bars for pending tags, and early symptom precursor detection.
-- **Material You + 6 Pastels + Monochrome + AMOLED True Black:** Dynamic Color on Android 12+, plus **Sage, Lavender, Peach, Sky, Sand, Blush, Monochrome**, Light/Dark/System modes, and **AMOLED True Black** (`#000000` canvas, `#121212` cards).
-- **Garmin Watch-Friendly Notifications & Glance Widget:** Morning Brief (with “What today?”), interactive Health Radar alerts, interactive Post-Workout RPE quick actions (*Easy / Moderate / Hard*), Gear wear alerts, and wallpaper-adaptive Jetpack Glance widget.
-- **45-Day Demo Mode + Official Garmin Personal API + JSON SAF Backup:** Explore immediately with 45 days of coherent demo data (~20 GPS workouts + 2 gear items), connect your own Garmin Personal API token (AES-256-GCM **Android Keystore**), or export/import full JSON backups (API key never exported).
-- **Full Bilingual Support (EN / PL):** English default + polished Polish, switchable per-app via **System / English / Polski**.
-- **Android Health Connect (Opt-In, Read-Only):** Optional local read-only sync for weight, body fat, blood pressure, sleep, RHR, HRV, steps, hydration & third-party workouts merged cleanly with Garmin watch telemetry.
-- **Weight Trend, Hydration & Caffeine Decay:** Happy Scale–style 7-day EMA weight trend (blurred in Privacy Mode), adaptive workout-adjusted water goal (`+250 ml` 1-tap), and pharmacokinetic caffeine decay curve ($t_{1/2}$ configurable 4–6 h) linked to `HabitCorrelationEngine`.
-- **Chronotype, Social Jetlag & 24h Energy Window:** Weekday vs weekend mid-sleep chronotype, Social Jetlag pill, and 24-hour Focus Peak / Dip / Wind-down gradient bar.
-- **Optional 100% Offline Cycle Tracking:** Disabled by default; stored exclusively on-device, covered by Privacy Mode, and adjusts `HealthRadarEngine` luteal tolerances to prevent false illness alerts.
-- **Garnew Wrapped, Visual Breathing, PDF Export & Body Pain Map:** 5-slide animated Weekly/Monthly Stories recap, 2-minute haptic Breathing Exercise (`4-4-4-4`, `4-7-8`, `4-6`), native 1-page A4 **Health Summary PDF** (`PdfDocument`), Supplements check-off with watch actions, interactive Front/Back **Body Pain Map** with recurring-pain alerts, **3 Quick Settings Tiles** (`+250 ml`, `Breathe`, `Privacy`), and **3 Jetpack Glance Widgets** (`4×2`, `2×2`, `4×1`).
+- **1-Tap Privacy Mode (👁️):** Instantly blurs sensitive metrics (exact age, HRV/RHR, weight, intraday HR, journal notes) and trims the start & end (~15%) of GPS tracks around your home — ideal for screenshots and sharing.
+- **Compact High-Density Today Hub:** Horizontal **Readiness (0–100%)** Hero with **“What today?”** & **Daily Strain (0–21)**, core vitals Bento (**Body Battery**, **Sleep Quality Score**, **Heart/ANS**, **Movement & WHO 150m**), Expressive API tiles (**Intraday HR**, **24h Body Battery Curve**, **Garmin Nutrition**, **Local AI Review**), **Hydration (+250 ml)** & **Caffeine decay**, **Morning Report**, **Streaks with Illness Shield 🛡️**, and instant Quick Check-in pills.
+- **Full Sport Hub & Strength Builder Lite (`Sport`):** **EWMA ACWR** & **Training Status**, **28-day Load Focus** (Low/High Aerobic & Anaerobic), sex-specific **Banister TRIMP**, dynamic **Recovery Time**, **VO₂ Max** with exact **Jack Daniels VDOT** 5K/10K/HM race predictions & **PRs**, **Hidden Fatigue** detector, 12-week **Activity Heatmap**, **Strength Builder Lite** (weekly tonnage, 1RM & 8-muscle recovery freshness map), **Then vs Now Form Comparator**, **Gear Tracker**, and local `.FIT`/`.GPX` SAF importer.
+- **Workout Detail & Share Cards:** Real GPS route Canvas colored by Pace or HR Zone (or clean straight line when no exact GPS exists), bouncy **RPE 1–10**, auto-synced 5-zone HR distribution (**%HRmax / HRR Karvonen / %LTHR**), Training Effect, km Splits, touch-scrubbable telemetry, and **Share Card Generator** (Material You or Transparent PNG).
+- **Health Hub (`Health`):** **Health Radar** (log-normal `ln(RMSSD)` HRV, clinical SpO₂ & respiration guardrails, Recovery Mode with 48h check-in), **HRV Status (7d vs baseline band)**, **Fitness Age Hero** & 5-pillar Tornado chart, **SpO₂ & Altitude Acclimation**, **Chronotype (`MSFsc`) / Social Jetlag / 24h Energy Window**, **Weight Trend** (time-aware EMA + Garmin Weight Goal), optional 100% offline **Cycle Tracking**, **90D/1Y Trends** & **Monthly Calendar History**.
+- **Algorithms & Formulas Lab (Geek Mode):** Inspect exact deterministic formulas with today's live plugged-in numbers and tune Readiness weights, baseline window, Z-score thresholds, Sleep weights, Strain scale, muscle recovery τ, and caffeine half-life in real time.
+- **5-Second Habit Journal & Local Correlations (`Journal`):** Shape-morphing habit/symptom chips, Supplements check-off, zero-pollution & Welch t-stat filtered next-morning correlations, and early symptom precursor detection.
+- **Material You + 6 Pastels + Monochrome + AMOLED True Black & Bilingual EN/PL:** Dynamic Color + **Sage, Lavender, Peach, Sky, Sand, Blush, Monochrome**, **AMOLED True Black**, Per-App Language (**System / English / Polski**).
+- **Android Health Connect (Opt-In, Read-Only), Wrapped, Breathing, PDF, QS Tiles & 3 Glance Widgets:** Local read-only Health Connect sync, 5-slide **Garnew Wrapped**, 2-minute haptic **Breathing Exercise**, 1-page A4 **Health Summary PDF** (`PdfDocument`), **Body Pain Map**, **3 Quick Settings Tiles** (`+250 ml`, `Breathe`, `Privacy`), **3 Glance Widgets** (`4×2`, `2×2`, `4×1`), and versioned JSON SAF backups (never exporting API keys or `.gguf` binaries).
 
 ---
 
@@ -83,7 +81,7 @@ Garnew runs **100% locally on your device**. Android cloud auto-backup is disabl
 
 | Permission | Editions | Purpose on Device |
 | :--- | :--- | :--- |
-| `INTERNET` | GitHub & Galaxy | Direct HTTPS calls from your phone to official Garmin Connect Personal API (`apis.garmin.com`) when you opt in; in the GitHub edition, also checks GitHub Releases when you tap *Check for updates*. |
+| `INTERNET` | GitHub & Galaxy | Direct HTTPS calls from your phone to official Garmin Connect Personal API (`personal.connectapi.garmin.com`), optional one-time download of open-weights `.gguf` models from HuggingFace when you tap *Download GGUF*, and (GitHub edition only) checking GitHub Releases when you tap *Check for updates*. |
 | `ACCESS_NETWORK_STATE` | GitHub & Galaxy | Checks connectivity cleanly before background WorkManager syncs to preserve battery. |
 | `POST_NOTIFICATIONS` | GitHub & Galaxy | Optional Morning Summary, Health Radar alerts (with watch quick actions), and 48h Recovery Mode check-in. |
 | `RECEIVE_BOOT_COMPLETED` | GitHub & Galaxy | Allows Android WorkManager to reschedule your periodic background sync and morning brief after a device reboot. |
@@ -108,8 +106,8 @@ You can freely inspect the entire source code to verify privacy, security, and f
 2. Open `connect.garmin.com/app/settings/personalApiToken` and generate a personal token.
 3. In Garnew, open **Settings → Data Source**, switch to **Garmin API**, paste the token (encrypted via Android Keystore), and tap **Test & sync now**.
 
-**Is any of my health data collected or sent to AI?**
-No. Zero health data leaves your device. All analytics run deterministically in local Kotlin code.
+**Is any of my health data collected or sent to cloud AI?**
+No. Zero health data leaves your device. All analytics, On-Device ML (Mahalanobis/Ridge/Holt), and local GGUF LLM inference (`llama.cpp`) run 100% offline directly on your phone.
 
 **Is Garnew affiliated with Garmin or a medical device?**
 No. Garnew is an independent personal project and is strictly for general wellness awareness — never medical advice or diagnosis.
@@ -141,8 +139,8 @@ Licensed under **Source-Available — Free for Personal Use (All Rights Reserved
 
 ## Build & Tech
 
-- **Stack:** Kotlin `2.0.21`, Jetpack Compose (Material 3), Clean Architecture + MVVM, Room, DataStore + Android Keystore, Hilt, WorkManager, Jetpack Glance, Retrofit + Kotlinx Serialization.
-- **SDK:** `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`, JDK 17, Gradle `8.11.1`.
+- **Stack:** Kotlin `2.2.21`, Jetpack Compose (Material 3 Expressive), Clean Architecture + MVVM, Room v9, DataStore + Android Keystore, Hilt, WorkManager, Jetpack Glance, Health Connect, `llama.cpp` (`com.llamatik:library-android`), Retrofit + Kotlinx Serialization.
+- **SDK:** `minSdk = 26`, `targetSdk = 35`, `compileSdk = 36`, JDK 17, Gradle `8.11.1`, AGP `8.9.1`.
 
 ```bash
 # Run unit tests (domain engines, DTO mapper, updater asset selection)

@@ -2,14 +2,9 @@
 
 All notable changes to **Garnew** are documented in this file.
 
-## [1.5.0] - 2026-12-26
+## [1.5.1] - 2026-12-26
 
 ### Added
-- **100% On-Device Local AI & ML Suite (Zero Cloud, Zero Telemetry):**
-  - **Pure-Kotlin On-Device ML Engine (`LocalMlAnalyticsEngine`):** Runs locally in <20 ms with zero downloads — computes Shrinkage Mahalanobis multivariate anomaly risk across `[HRV, RHR, Resp, NightStress, SpO2, Sleep]`, 5-day Holt double exponential smoothing forecasts (`HRV`, `RHR`, `Sleep`), and L2-regularized Ridge Regression personalized Readiness weights with 1-tap apply to Algorithm Lab.
-  - **Local GGUF LLM Runtime (`llama.cpp` via `com.llamatik:library-android:1.10.1`):** Run open-weights LLMs completely offline on your phone with live token streaming, RAM unload, and Geek parameter tuning (`threads`, `contextLength`, `temperature`, `maxTokens`, `Thinking mode`).
-  - **4 Curated 1-Tap GGUF Presets + BYOM (Bring Your Own Model):** Download **Qwen3 4B (Q4_K_M)**, **Bielik 4.5B v3 (Q4_K_M)**, **Qwen3 8B (Q4_K_M)**, or **Qwen3 1.7B (Q4_K_M)** directly into private app storage, or import any custom `.gguf` model via Android SAF with GGUF magic header verification.
-  - **AI Day / Night Reviews, Notifications & Longitudinal Local History (Room v8 `MIGRATION_7_8`):** Generate Morning/Night Reviews, Evening Day Summaries, or 7–30d Trend Checks (works immediately via On-Device ML or with your loaded GGUF LLM), automatically save them to local Room history (`ai_reviews`), feed prior reviews back into `AiContextBuilder` for longitudinal trend tracking, and optionally deliver each review as a notification to your phone and Garmin watch!
 - **Full Official Garmin Personal API v1.0.0 Coverage & Zero-Guesswork Global Rules (Room v9 `MIGRATION_8_9`):**
   - Added official Personal API endpoints: `biometric-service/heartRateZones/v2` (auto-synced HRmax/LTHR/Z1–Z5), `download-service/files/activity/{id}` (original `.FIT`/`.ZIP` for 100% real GPS tracks, per-second HR/pace/elevation/cadence/power series & km splits), `wellness/bodyBattery/reports/daily` (24h Body Battery curve & official events), `wellness/dailyHeartRate` (intraday HR curve + min/max HR), `wellness/daily/spo2acclimation/{date}`, `usersummary/stats/steps/daily` (official dynamic step goal), `usersummary/stats/stress/daily`, `goal-service/goal/user/effective/weightgoal`, `nutrition-service/food/logs/{date}`, and opt-in `periodichealth-service/menstrualcycle/summary/{date}`.
   - Added immediate startup Garmin API health check & prominent Expressive **API Connection Alert Banner** when API is missing or failing.
@@ -21,6 +16,15 @@ All notable changes to **Garnew** are documented in this file.
   - `DailyPulseEngine`: Fixed workout triple-counting in Strain, AASM/NSF sleep architecture curves, no double-adding naps on live API Body Battery.
   - `TrainingLoadEngine`: Sex-specific Banister TRIMP, Williams EWMA ACWR, Tanaka HRmax fallback, exact Jack Daniels VDOT quadratic 5K/10K/HM predictions, zero-guesswork VO₂ Max/Load Focus hiding.
   - `FitnessAgeEngine`, `CircadianEngine` (Roenneberg `MSFsc`), `CycleEngine` (no fake late-period wraparound), `StrengthAndMuscleEngine` (exact 1RM at 1 rep), `HydrationAndCaffeineEngine` (post-midnight Night Owl bedtime fix), `WeightTrendEngine` (time-aware EMA).
+
+## [1.5.0] - 2026-12-26
+
+### Added
+- **100% On-Device Local AI & ML Suite (Zero Cloud, Zero Telemetry):**
+  - **Pure-Kotlin On-Device ML Engine (`LocalMlAnalyticsEngine`):** Runs locally in <20 ms with zero downloads — computes Shrinkage Mahalanobis multivariate anomaly risk across `[HRV, RHR, Resp, NightStress, SpO2, Sleep]`, 5-day Holt double exponential smoothing forecasts (`HRV`, `RHR`, `Sleep`), and L2-regularized Ridge Regression personalized Readiness weights with 1-tap apply to Algorithm Lab.
+  - **Local GGUF LLM Runtime (`llama.cpp` via `com.llamatik:library-android:1.10.1`):** Run open-weights LLMs completely offline on your phone with live token streaming, RAM unload, and Geek parameter tuning (`threads`, `contextLength`, `temperature`, `maxTokens`, `Thinking mode`).
+  - **4 Curated 1-Tap GGUF Presets + BYOM (Bring Your Own Model):** Download **Qwen3 4B (Q4_K_M)**, **Bielik 4.5B v3 (Q4_K_M)**, **Qwen3 8B (Q4_K_M)**, or **Qwen3 1.7B (Q4_K_M)** directly into private app storage, or import any custom `.gguf` model via Android SAF with GGUF magic header verification.
+  - **AI Day / Night Reviews, Notifications & Longitudinal Local History (Room v8 `MIGRATION_7_8`):** Generate Morning/Night Reviews, Evening Day Summaries, or 7–30d Trend Checks (works immediately via On-Device ML or with your loaded GGUF LLM), automatically save them to local Room history (`ai_reviews`), feed prior reviews back into `AiContextBuilder` for longitudinal trend tracking, and optionally deliver each review as a notification to your phone and Garmin watch!
 
 ## [1.4.1] - 2026-12-26
 

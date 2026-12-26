@@ -14,7 +14,8 @@
 
 ### 2. Garmin Connect Personal API Token
 - If you choose to connect your Garmin account, your **Garmin Connect Personal API token** is encrypted locally using **AES-256-GCM** backed by **Android Keystore**.
-- The token is transmitted **only** directly from your device over HTTPS to official Garmin servers (`https://apis.garmin.com/`) to fetch your own wellness summaries and activities.
+- The token is transmitted **only** directly from your device over HTTPS to official Garmin Personal API servers (`https://personal.connectapi.garmin.com/`) to fetch your own wellness summaries, FIT activities, and biometrics.
+- **On-Device Local AI & ML (`llama.cpp`):** Optional open-weights `.gguf` models are downloaded only when you explicitly tap *Download GGUF* (from HuggingFace) or import your own `.gguf` via SAF, stored privately in app storage, and executed **100% offline** — zero prompts, health numbers, or AI reviews ever leave your phone.
 - The token is **never** sent to the developer or any third party, and is **never** included in plain-text JSON backups exported via Android Storage Access Framework (SAF).
 
 ### 3. Manual Backups, Health Connect, Local `.FIT`/`.GPX`, PDF & Updates
@@ -42,7 +43,8 @@ Garnew (including Readiness, Fitness Age, Aging Pace, Health Radar, Recovery Mod
 
 ### 2. Klucz Garmin Connect Personal API
 - Jeśli połączysz swoje konto Garmin, Twój **token Garmin Connect Personal API** jest szyfrowany lokalnie algorytmem **AES-256-GCM** z kluczem przechowywanym w **Android Keystore**.
-- Token jest wysyłany **wyłącznie bezpośrednio z Twojego telefonu** po szyfrowanym połączeniu HTTPS na oficjalne serwery Garmina (`https://apis.garmin.com/`), aby pobrać Twoje własne dane.
+- Token jest wysyłany **wyłącznie bezpośrednio z Twojego telefonu** po szyfrowanym połączeniu HTTPS na oficjalne serwery Garmin Personal API (`https://personal.connectapi.garmin.com/`), aby pobrać Twoje własne dane, pliki `.FIT` i biometrię.
+- **Lokalne AI i ML na urządzeniu (`llama.cpp`):** Opcjonalne modele `.gguf` są pobierane wyłącznie na wyraźne kliknięcie użytkownika (z HuggingFace) lub wgrywane lokalnie z pamięci telefonu (SAF), przechowywane w prywatnej pamięci aplikacji i uruchamiane **w 100% offline** — żadne pytania, liczby zdrowotne ani raporty AI nie opuszczają telefonu.
 - Token **nigdy** nie trafia do twórcy aplikacji ani osób trzecich i **nigdy** nie jest zapisywany w jawnym tekście w plikach kopii zapasowej JSON (SAF).
 
 ### 3. Ręczne kopie zapasowe, Health Connect, `.FIT`/`.GPX`, PDF i aktualizacje
