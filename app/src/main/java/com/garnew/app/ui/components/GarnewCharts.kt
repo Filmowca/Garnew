@@ -46,7 +46,9 @@ import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Functions
 import androidx.compose.material.icons.rounded.LocalBar
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Medication
@@ -102,6 +104,7 @@ import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.HrvStatusCategory
 import com.garnew.app.domain.model.HrvStatusResult
 import com.garnew.app.domain.model.LoadFocusResult
+import com.garnew.app.domain.model.MetricOrigin
 import com.garnew.app.domain.model.MetricStatus
 import com.garnew.app.domain.model.MuscleGroup
 import com.garnew.app.domain.model.MuscleRecoveryStatus
@@ -129,6 +132,46 @@ object GarnewTokens {
     val TileRadius = 22.dp
     val CardPadding = PaddingValues(18.dp)
     val CompactTilePadding = PaddingValues(horizontal = 15.dp, vertical = 14.dp)
+}
+
+/**
+ * Compact transparency badge shown inside expanded detail sheets / accordions
+ * indicating whether a value comes directly from Garmin Personal API or local calculation.
+ */
+@Composable
+fun DataOriginBadge(
+    origin: MetricOrigin,
+    modifier: Modifier = Modifier
+) {
+    val sem = GarnewThemeExtras.semantic
+    val isApi = origin == MetricOrigin.GARMIN_API
+    val bg = if (isApi) sem.goodContainer.copy(alpha = 0.72f) else MaterialTheme.colorScheme.surfaceContainerHighest
+    val fg = if (isApi) sem.onGoodContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = bg
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = if (isApi) Icons.Rounded.CloudDone else Icons.Rounded.Functions,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(13.dp)
+            )
+            Text(
+                text = stringResource(if (isApi) R.string.origin_garmin_api else R.string.origin_calculated),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = fg,
+                maxLines = 1
+            )
+        }
+    }
 }
 
 @Composable

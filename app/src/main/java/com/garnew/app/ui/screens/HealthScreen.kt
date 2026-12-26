@@ -84,12 +84,14 @@ import com.garnew.app.domain.model.CyclePhase
 import com.garnew.app.domain.model.FitnessPillar
 import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.HrvStatusCategory
+import com.garnew.app.domain.model.MetricOrigin
 import com.garnew.app.domain.model.RadarParameterCheck
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.text.CanonicalTags
 import com.garnew.app.ui.components.AgingPaceSlider
 import com.garnew.app.ui.components.CompactNormSlider
 import com.garnew.app.ui.components.CyclePhaseRing
+import com.garnew.app.ui.components.DataOriginBadge
 import com.garnew.app.ui.components.DetailsPill
 import com.garnew.app.ui.components.DivergingPillarRow
 import com.garnew.app.ui.components.EnergyWindowBar
@@ -432,6 +434,8 @@ fun HealthScreen(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         HrvStatusBandChart(hrvStatus = hrvStat, privacyModeEnabled = privacy)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        DataOriginBadge(origin = hrvStat.origin)
                     }
                 }
             }
@@ -722,11 +726,28 @@ fun HealthScreen(
                         }
 
                         Spacer(modifier = Modifier.height(14.dp))
-                        StatusPill(
-                            text = fitnessAge.agingPaceLabel,
-                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            StatusPill(
+                                text = fitnessAge.agingPaceLabel,
+                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                            DataOriginBadge(origin = fitnessAge.origin)
+                        }
+                        fitnessAge.achievableFitnessAge?.let { ach ->
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(
+                                    R.string.fitness_age_achievable_format,
+                                    String.format(locale, "%.1f", ach)
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Spacer(modifier = Modifier.height(10.dp))
                         AgingPaceSlider(pace = fitnessAge.agingPace)
                     }
@@ -1083,11 +1104,18 @@ fun HealthScreen(
                 onDialogOpenChange(false)
             }
         ) {
-            StatusPill(
-                text = "${pillar.currentSummary} • ${pillar.formattedImpact}",
-                containerColor = if (pillar.ageImpactYears <= 0.0) sem.goodContainer else sem.alertContainer,
-                contentColor = if (pillar.ageImpactYears <= 0.0) sem.onGoodContainer else sem.onAlertContainer
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatusPill(
+                    text = "${pillar.currentSummary} • ${pillar.formattedImpact}",
+                    containerColor = if (pillar.ageImpactYears <= 0.0) sem.goodContainer else sem.alertContainer,
+                    contentColor = if (pillar.ageImpactYears <= 0.0) sem.onGoodContainer else sem.onAlertContainer
+                )
+                DataOriginBadge(origin = MetricOrigin.CALCULATED)
+            }
             Text(
                 text = pillar.targetSummary,
                 style = MaterialTheme.typography.titleSmall,
@@ -1111,11 +1139,20 @@ fun HealthScreen(
                 onDialogOpenChange(false)
             }
         ) {
-            StatusPill(
-                text = m.formattedDelta,
-                containerColor = if (check.isSevere) sem.alertContainer else if (check.isFlagged) sem.cautionContainer else sem.goodContainer,
-                contentColor = if (check.isSevere) sem.onAlertContainer else if (check.isFlagged) sem.onCautionContainer else sem.onGoodContainer
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatusPill(
+                    text = m.formattedDelta,
+                    containerColor = if (check.isSevere) sem.alertContainer else if (check.isFlagged) sem.cautionContainer else sem.goodContainer,
+                    contentColor = if (check.isSevere) sem.onAlertContainer else if (check.isFlagged) sem.onCautionContainer else sem.onGoodContainer
+                )
+                DataOriginBadge(
+                    origin = if (m.currentValue > 0.0) MetricOrigin.GARMIN_API else MetricOrigin.CALCULATED
+                )
+            }
             Text(
                 text = check.humanNote,
                 style = MaterialTheme.typography.bodyLarge,
@@ -1281,6 +1318,7 @@ fun HealthScreen(
             title = stringResource(R.string.circadian_title),
             onDismiss = { showCircadianSheet = false }
         ) {
+            DataOriginBadge(origin = MetricOrigin.CALCULATED)
             Text(
                 text = stringResource(
                     R.string.circadian_detail_body,

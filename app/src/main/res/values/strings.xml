@@ -1051,4 +1051,7 @@
     <string name="algo_chip_recovery">Recovery</string>
     <string name="no_data_short">No data</string>
     <string name="activity_no_exact_gps">No exact GPS track</string>
+    <string name="origin_garmin_api">Garmin API</string>
+    <string name="origin_calculated">Calculated</string>
+    <string name="fitness_age_achievable_format">Achievable: %1$s yrs</string>
 </resources>

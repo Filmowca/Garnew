@@ -97,7 +97,14 @@ fun DailyMetricEntity.toDomain(): DailyMetric = DailyMetric(
     bodyBatteryCurrent = bodyBatteryCurrent,
     bodyBatteryCharged = bodyBatteryCharged,
     bodyBatteryDrained = bodyBatteryDrained,
-    garminSleepScore = garminSleepScore
+    garminSleepScore = garminSleepScore,
+    garminFitnessAge = garminFitnessAge,
+    garminChronologicalAge = garminChronologicalAge,
+    garminAchievableFitnessAge = garminAchievableFitnessAge,
+    garminVo2Max = garminVo2Max,
+    garminHrvStatus = garminHrvStatus,
+    garminHrvBalancedLow = garminHrvBalancedLow,
+    garminHrvBalancedHigh = garminHrvBalancedHigh
 )
 
 fun DailyMetric.toEntity(): DailyMetricEntity = DailyMetricEntity(
@@ -124,7 +131,14 @@ fun DailyMetric.toEntity(): DailyMetricEntity = DailyMetricEntity(
     bodyBatteryCurrent = bodyBatteryCurrent,
     bodyBatteryCharged = bodyBatteryCharged,
     bodyBatteryDrained = bodyBatteryDrained,
-    garminSleepScore = garminSleepScore
+    garminSleepScore = garminSleepScore,
+    garminFitnessAge = garminFitnessAge,
+    garminChronologicalAge = garminChronologicalAge,
+    garminAchievableFitnessAge = garminAchievableFitnessAge,
+    garminVo2Max = garminVo2Max,
+    garminHrvStatus = garminHrvStatus,
+    garminHrvBalancedLow = garminHrvBalancedLow,
+    garminHrvBalancedHigh = garminHrvBalancedHigh
 )
 
 fun ActivityEntity.toDomain(): ActivityRecord = ActivityRecord(

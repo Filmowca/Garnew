@@ -4,6 +4,7 @@ import com.garnew.app.domain.model.DailyMetric
 import com.garnew.app.domain.model.FitnessAgeResult
 import com.garnew.app.domain.model.FitnessPillar
 import com.garnew.app.domain.model.Gender
+import com.garnew.app.domain.model.MetricOrigin
 import com.garnew.app.domain.model.UserProfile
 import com.garnew.app.domain.text.GarnewTextProvider
 import java.time.LocalDate
@@ -161,8 +162,23 @@ class FitnessAgeEngine @Inject constructor(
             tip = text.pillarIntensityTip()
         )
 
-        val totalDelta = round1(pillars.sumOf { it.ageImpactYears }.coerceIn(-9.0, 9.0))
-        val fitnessAge = round1((chronologicalAge + totalDelta).coerceIn(16.0, 99.0))
+        // API-First Priority: use official Garmin Fitness Age when present in synced metrics;
+        // otherwise fall back to Garnew's 5-pillar local calculation.
+        val apiFitnessDay = sorted.lastOrNull { (it.garminFitnessAge ?: 0.0) > 0.0 }
+        val hasApiFitnessAge = apiFitnessDay?.garminFitnessAge != null
+
+        val effectiveChrono = round1(
+            (apiFitnessDay?.garminChronologicalAge ?: chronologicalAge).coerceIn(16.0, 99.0)
+        )
+        val calculatedDelta = round1(pillars.sumOf { it.ageImpactYears }.coerceIn(-9.0, 9.0))
+        val fitnessAge = if (hasApiFitnessAge) {
+            round1(apiFitnessDay!!.garminFitnessAge!!.coerceIn(16.0, 99.0))
+        } else {
+            round1((effectiveChrono + calculatedDelta).coerceIn(16.0, 99.0))
+        }
+        val totalDelta = round1(fitnessAge - effectiveChrono)
+        val origin = if (hasApiFitnessAge) MetricOrigin.GARMIN_API else MetricOrigin.CALCULATED
+        val achievable = apiFitnessDay?.garminAchievableFitnessAge?.let(::round1)
 
         val agingPace = (((1.0 + totalDelta * 0.06).coerceIn(0.65, 1.45)) * 100.0).roundToInt() / 100.0
         val paceFormatted = String.format(locale, "%.2fx", agingPace)
@@ -171,17 +187,19 @@ class FitnessAgeEngine @Inject constructor(
             .sortedByDescending { it.ageImpactYears }
             .take(2)
             .filter { it.ageImpactYears > -0.3 || it.scoreNormalized < 0.75 }
-            .ifEmpty { listOf(pillars.minBy { it.scoreNormalized }) }
+            .ifEmpty { if (pillars.isNotEmpty()) listOf(pillars.minBy { it.scoreNormalized }) else emptyList() }
 
         return FitnessAgeResult(
-            chronologicalAge = round1(chronologicalAge),
+            chronologicalAge = effectiveChrono,
             fitnessAge = fitnessAge,
             deltaYears = totalDelta,
             formattedDelta = text.formatYearsDelta(totalDelta),
             agingPace = agingPace,
             agingPaceLabel = text.agingPaceLabel(agingPace, paceFormatted),
             pillars = pillars,
-            topLevers = topLevers
+            topLevers = topLevers,
+            origin = origin,
+            achievableFitnessAge = achievable
         )
     }
 

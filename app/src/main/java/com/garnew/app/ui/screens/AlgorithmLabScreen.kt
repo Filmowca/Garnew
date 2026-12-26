@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import com.garnew.app.R
 import com.garnew.app.domain.model.AlgorithmConfig
 import com.garnew.app.domain.model.AlgorithmPreset
+import com.garnew.app.domain.model.MetricOrigin
+import com.garnew.app.ui.components.DataOriginBadge
 import com.garnew.app.ui.components.GarnewCard
 import com.garnew.app.ui.components.StatusPill
 import com.garnew.app.ui.viewmodel.GarnewUiState
@@ -271,6 +273,7 @@ fun AlgorithmLabScreen(
             AlgoAccordionCard(
                 title = stringResource(R.string.algo_card_readiness),
                 badge = state.readiness?.let { "${it.score}%" } ?: "0–100%",
+                origin = state.readiness?.origin ?: MetricOrigin.CALCULATED,
                 expanded = readinessOpen,
                 onToggle = { readinessOpen = !readinessOpen }
             ) {
@@ -336,6 +339,7 @@ fun AlgorithmLabScreen(
             AlgoAccordionCard(
                 title = stringResource(R.string.algo_card_radar),
                 badge = state.radar?.let { "${it.level.badgeEmoji} ${5 - it.flaggedCount}/5" } ?: "${cfg.baselineWindowDays}d",
+                origin = MetricOrigin.CALCULATED,
                 expanded = radarOpen,
                 onToggle = { radarOpen = !radarOpen }
             ) {
@@ -391,6 +395,7 @@ fun AlgorithmLabScreen(
             AlgoAccordionCard(
                 title = stringResource(R.string.algo_card_sleep),
                 badge = state.dailyPulse?.let { "${it.sleepQuality.score}/100" } ?: "0–100",
+                origin = state.dailyPulse?.sleepQuality?.origin ?: MetricOrigin.CALCULATED,
                 expanded = sleepOpen,
                 onToggle = { sleepOpen = !sleepOpen }
             ) {
@@ -443,6 +448,7 @@ fun AlgorithmLabScreen(
             AlgoAccordionCard(
                 title = stringResource(R.string.algo_card_strain),
                 badge = state.dailyPulse?.let { String.format(locale, "%.1f/21", it.strain.score) } ?: "0–21",
+                origin = MetricOrigin.CALCULATED,
                 expanded = strainOpen,
                 onToggle = { strainOpen = !strainOpen }
             ) {
@@ -483,6 +489,7 @@ fun AlgorithmLabScreen(
             AlgoAccordionCard(
                 title = stringResource(R.string.algo_card_strength),
                 badge = "τ=${cfg.muscleRecoveryBaseHours}h",
+                origin = MetricOrigin.CALCULATED,
                 expanded = strengthOpen,
                 onToggle = { strengthOpen = !strengthOpen }
             ) {
@@ -514,6 +521,7 @@ fun AlgorithmLabScreen(
             AlgoAccordionCard(
                 title = stringResource(R.string.algo_card_pharm),
                 badge = "t½=${String.format(locale, "%.1f", halfLife)}h",
+                origin = MetricOrigin.CALCULATED,
                 expanded = pharmOpen,
                 onToggle = { pharmOpen = !pharmOpen }
             ) {
@@ -586,6 +594,7 @@ private fun LiveMetricChip(
 private fun AlgoAccordionCard(
     title: String,
     badge: String,
+    origin: MetricOrigin = MetricOrigin.CALCULATED,
     expanded: Boolean,
     onToggle: () -> Unit,
     content: @Composable () -> Unit
@@ -629,6 +638,7 @@ private fun AlgoAccordionCard(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                DataOriginBadge(origin = origin)
                 content()
             }
         }

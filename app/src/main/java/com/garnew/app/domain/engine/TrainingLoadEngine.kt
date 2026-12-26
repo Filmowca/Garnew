@@ -11,6 +11,7 @@ import com.garnew.app.domain.model.HeatmapDay
 import com.garnew.app.domain.model.HrZoneConfig
 import com.garnew.app.domain.model.LoadFocusHint
 import com.garnew.app.domain.model.LoadFocusResult
+import com.garnew.app.domain.model.MetricOrigin
 import com.garnew.app.domain.model.PainLog
 import com.garnew.app.domain.model.PersonalRecord
 import com.garnew.app.domain.model.RacePredictions
@@ -100,11 +101,20 @@ class TrainingLoadEngine @Inject constructor(
             0.0
         }
 
-        val vo2Samples = activities
+        // API-First Priority for VO2 Max:
+        // 1. Official Garmin MaxMet daily VO2 Max (`garminVo2Max`)
+        // 2. Official Garmin activity VO2 Max (`vo2MaxEstimate`)
+        // 3. Local physiological fallback (marked CALCULATED)
+        val dailyApiVo2 = dailyMetrics
             .sortedBy { it.date }
-            .mapNotNull { it.vo2MaxEstimate }
-        val vo2Trend = if (vo2Samples.isNotEmpty()) {
-            vo2Samples.takeLast(8)
+            .mapNotNull { it.garminVo2Max?.takeIf { v -> v in 15.0..95.0 } }
+        val activityApiVo2 = activities
+            .sortedBy { it.date }
+            .mapNotNull { it.vo2MaxEstimate?.takeIf { v -> v in 15.0..95.0 } }
+        val apiVo2Samples = if (dailyApiVo2.isNotEmpty()) dailyApiVo2 else activityApiVo2
+        val vo2MaxOrigin = if (apiVo2Samples.isNotEmpty()) MetricOrigin.GARMIN_API else MetricOrigin.CALCULATED
+        val vo2Trend = if (apiVo2Samples.isNotEmpty()) {
+            apiVo2Samples.takeLast(8)
         } else {
             val est = estimateVo2MaxFallback(rhr, maxHr)
             listOf(est)
@@ -205,6 +215,7 @@ class TrainingLoadEngine @Inject constructor(
             recoveryHoursRemaining = recoveryHours,
             vo2Max = currentVo2,
             vo2MaxTrend = vo2Trend,
+            vo2MaxOrigin = vo2MaxOrigin,
             racePredictions = predictions,
             personalRecords = prs,
             whatToday = whatToday,

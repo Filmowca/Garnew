@@ -68,6 +68,37 @@ interface GarminPersonalApiService {
         @Query("maxPolySize") maxPolySize: Int = 300
     ): Response<ResponseBody>
 
+    @GET("fitnessage-service/fitnessage/v2/{calendarDate}")
+    suspend fun getFitnessAge(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Path("calendarDate") calendarDate: String
+    ): Response<ResponseBody>
+
+    @GET("metrics-service/metrics/maxmet/daily/{startDate}/{endDate}")
+    suspend fun getMaxMetRange(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Path("startDate") startDate: String,
+        @Path("endDate") endDate: String
+    ): Response<ResponseBody>
+
+    @GET("weight-service/weight/range/{startDate}/{endDate}")
+    suspend fun getWeightRange(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Path("startDate") startDate: String,
+        @Path("endDate") endDate: String
+    ): Response<ResponseBody>
+
+    @GET("usersummary-service/stats/hydration/daily/{startDate}/{endDate}")
+    suspend fun getHydrationDailyRange(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Path("startDate") startDate: String,
+        @Path("endDate") endDate: String
+    ): Response<ResponseBody>
+
     companion object {
         const val BASE_URL = "https://personal.connectapi.garmin.com/"
         const val TOKEN_ENDPOINT_PATH = "personalapitoken-service/personal-api/personal-api-key/token"

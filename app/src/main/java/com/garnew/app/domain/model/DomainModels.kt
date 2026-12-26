@@ -12,6 +12,12 @@ enum class AppLanguage(val tag: String) {
     POLISH("pl")
 }
 
+/** Indicates whether a displayed metric comes directly from Garmin Personal API or local calculation. */
+enum class MetricOrigin {
+    GARMIN_API,
+    CALCULATED
+}
+
 enum class ThemeMode {
     SYSTEM,
     LIGHT,
@@ -87,7 +93,14 @@ data class DailyMetric(
     val bodyBatteryCurrent: Int? = null,
     val bodyBatteryCharged: Int? = null,
     val bodyBatteryDrained: Int? = null,
-    val garminSleepScore: Int? = null
+    val garminSleepScore: Int? = null,
+    val garminFitnessAge: Double? = null,
+    val garminChronologicalAge: Double? = null,
+    val garminAchievableFitnessAge: Double? = null,
+    val garminVo2Max: Double? = null,
+    val garminHrvStatus: String? = null,
+    val garminHrvBalancedLow: Double? = null,
+    val garminHrvBalancedHigh: Double? = null
 ) {
     val totalIntensityMinutes: Int
         get() = intensityMinutesModerate + intensityMinutesVigorous * 2
@@ -244,6 +257,7 @@ data class TrainingLoadResult(
     val recoveryHoursRemaining: Int,
     val vo2Max: Double,
     val vo2MaxTrend: List<Double>,
+    val vo2MaxOrigin: MetricOrigin = MetricOrigin.CALCULATED,
     val racePredictions: RacePredictions,
     val personalRecords: List<PersonalRecord>,
     val whatToday: WhatTodaySuggestion,
@@ -353,7 +367,8 @@ data class ReadinessResult(
     val bodyBatteryContribution: Int,
     val movementGoal: MovementGoal,
     val sleepDebt: SleepDebtInfo,
-    val sleepProgressFraction: Float
+    val sleepProgressFraction: Float,
+    val origin: MetricOrigin = MetricOrigin.CALCULATED
 )
 
 data class FitnessPillar(
@@ -375,7 +390,9 @@ data class FitnessAgeResult(
     val agingPace: Double,
     val agingPaceLabel: String,
     val pillars: List<FitnessPillar>,
-    val topLevers: List<FitnessPillar>
+    val topLevers: List<FitnessPillar>,
+    val origin: MetricOrigin = MetricOrigin.CALCULATED,
+    val achievableFitnessAge: Double? = null
 )
 
 data class RadarParameterCheck(
@@ -694,7 +711,8 @@ data class SleepQualityResult(
     val efficiencyPct: Int,
     val deepPct: Int,
     val remPct: Int,
-    val sparkline7d: List<Float>
+    val sparkline7d: List<Float>,
+    val origin: MetricOrigin = MetricOrigin.CALCULATED
 )
 
 data class BodyBatterySummary(
@@ -705,7 +723,8 @@ data class BodyBatterySummary(
     val todayDrain: Int,
     val avgStress: Int,
     val stressLevel: HealthRadarLevel,
-    val sparkline7d: List<Float>
+    val sparkline7d: List<Float>,
+    val origin: MetricOrigin = MetricOrigin.CALCULATED
 )
 
 enum class AnsBalanceState {
@@ -766,7 +785,8 @@ data class HrvStatusResult(
     val baselineHighMs: Double,
     val status: HrvStatusCategory,
     val rollingSeries14d: List<Double>,
-    val dateLabels14d: List<String>
+    val dateLabels14d: List<String>,
+    val origin: MetricOrigin = MetricOrigin.CALCULATED
 )
 
 data class BodyBatteryFactor(

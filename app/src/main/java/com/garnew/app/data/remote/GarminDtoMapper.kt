@@ -203,11 +203,84 @@ object GarminDtoMapper {
         val items = extractObjectArray(rawJson, listOf("hrvSummaries", "data", "summaries", "items"))
         return items.mapNotNull { obj ->
             val date = obj.str("calendarDate") ?: obj.str("date") ?: return@mapNotNull null
+            val baselineObj = obj.obj("baseline")
             GarminHrvSummaryDto(
                 calendarDate = date.take(10),
                 lastNightAvg = obj.dbl("lastNightAvg") ?: obj.dbl("lastNightAverage"),
-                weeklyAvg = obj.dbl("weeklyAvg") ?: obj.dbl("weeklyAverage")
+                weeklyAvg = obj.dbl("weeklyAvg") ?: obj.dbl("weeklyAverage"),
+                status = obj.str("status"),
+                balancedLow = baselineObj?.dbl("balancedLow") ?: baselineObj?.dbl("lowBalanced"),
+                balancedUpper = baselineObj?.dbl("balancedUpper") ?: baselineObj?.dbl("upperBalanced")
             )
+        }
+    }
+
+    /**
+     * Parses Garmin official Fitness Age (`GET /fitnessage-service/fitnessage/v2/{date}`).
+     * Supports flat root, `data`, and `fitnessAgeService.data` JSON wrappers.
+     */
+    fun parseFitnessAgeJson(rawJson: String, fallbackDateIso: String): GarminFitnessAgeDto? {
+        if (rawJson.isBlank()) return null
+        val root = runCatching { lenientJson.parseToJsonElement(rawJson) as? JsonObject }.getOrNull() ?: return null
+        val obj = root.obj("fitnessAgeService")?.obj("data")
+            ?: root.obj("data")
+            ?: root
+        val fAge = obj.dbl("fitnessAge") ?: return null
+        if (fAge !in 14.0..110.0) return null
+        val date = (obj.str("calendarDate") ?: obj.str("lastUpdated") ?: fallbackDateIso).take(10)
+        return GarminFitnessAgeDto(
+            calendarDate = date,
+            fitnessAge = fAge,
+            chronologicalAge = obj.dbl("chronologicalAge")?.takeIf { it in 14.0..110.0 },
+            achievableFitnessAge = (obj.dbl("achievableFitnessAge") ?: obj.dbl("potentialFitnessAge"))
+                ?.takeIf { it in 14.0..110.0 }
+        )
+    }
+
+    /** Parses Garmin Max MET / VO2 Max (`GET /metrics-service/metrics/maxmet/daily/{start}/{end}`). */
+    fun parseMaxMetJson(rawJson: String): List<GarminVo2MaxDto> {
+        val items = extractObjectArray(rawJson, listOf("data", "items", "maxMetMetrics"))
+        return items.mapNotNull { obj ->
+            val generic = obj.obj("generic") ?: obj.obj("cycling") ?: obj
+            val date = (generic.str("calendarDate") ?: obj.str("calendarDate") ?: obj.str("date"))
+                ?.take(10) ?: return@mapNotNull null
+            val vo2 = generic.dbl("vo2MaxPreciseValue")
+                ?: generic.dbl("vo2MaxValue")
+                ?: obj.dbl("vo2MaxPreciseValue")
+                ?: obj.dbl("vo2MaxValue")
+                ?: obj.dbl("maxMetValue")
+                ?: return@mapNotNull null
+            if (vo2 !in 15.0..95.0) return@mapNotNull null
+            GarminVo2MaxDto(calendarDate = date, vo2Max = vo2)
+        }
+    }
+
+    /** Parses Garmin Weight Range (`GET /weight-service/weight/range/{start}/{end}`), converting grams -> kg. */
+    fun parseWeightRangeJson(rawJson: String): List<GarminWeightDto> {
+        val items = extractObjectArray(rawJson, listOf("dailyWeightSummaries", "dateWeightList", "data", "items"))
+        return items.mapNotNull { raw ->
+            val obj = raw.obj("latestWeight") ?: raw
+            val date = (obj.str("calendarDate") ?: raw.str("summaryDate") ?: raw.str("calendarDate"))
+                ?.take(10) ?: return@mapNotNull null
+            val rawWeight = obj.dbl("weight") ?: return@mapNotNull null
+            val weightKg = if (rawWeight > 500.0) rawWeight / 1000.0 else rawWeight
+            if (weightKg !in 25.0..300.0) return@mapNotNull null
+            val fat = (obj.dbl("bodyFat") ?: obj.dbl("bodyFatPercentage"))?.takeIf { it in 2.0..70.0 }
+            val rawMuscle = obj.dbl("muscleMass")
+            val muscleKg = rawMuscle?.let { if (it > 500.0) it / 1000.0 else it }?.takeIf { it in 10.0..150.0 }
+            GarminWeightDto(calendarDate = date, weightKg = weightKg, bodyFatPct = fat, muscleMassKg = muscleKg)
+        }
+    }
+
+    /** Parses Garmin Daily Hydration (`GET /usersummary-service/stats/hydration/daily/{start}/{end}`). */
+    fun parseHydrationDailyJson(rawJson: String): List<GarminHydrationDto> {
+        val items = extractObjectArray(rawJson, listOf("data", "hydrationSummaries", "items"))
+        return items.mapNotNull { obj ->
+            val date = (obj.str("calendarDate") ?: obj.str("date"))?.take(10) ?: return@mapNotNull null
+            val ml = (obj.dbl("valueInML") ?: obj.dbl("value") ?: obj.dbl("intakeInML"))?.roundToInt()
+                ?: return@mapNotNull null
+            if (ml <= 0) return@mapNotNull null
+            GarminHydrationDto(calendarDate = date, valueMl = ml.coerceIn(50, 15000))
         }
     }
 
@@ -276,11 +349,15 @@ object GarminDtoMapper {
     fun mergeToDailyEntities(
         dailies: List<GarminDailySummaryDto>,
         sleeps: List<GarminSleepSummaryDto>,
-        hrvs: List<GarminHrvSummaryDto>
+        hrvs: List<GarminHrvSummaryDto>,
+        fitnessAges: List<GarminFitnessAgeDto> = emptyList(),
+        vo2MaxList: List<GarminVo2MaxDto> = emptyList()
     ): List<DailyMetricEntity> {
         val dailyByDate = dailies.filter { it.calendarDate.isNotBlank() }.associateBy { it.calendarDate }
         val sleepByDate = sleeps.filter { it.calendarDate.isNotBlank() }.associateBy { it.calendarDate }
         val hrvByDate = hrvs.filter { it.calendarDate.isNotBlank() }.associateBy { it.calendarDate }
+        val fitAgeByDate = fitnessAges.filter { it.calendarDate.isNotBlank() }.associateBy { it.calendarDate }
+        val vo2ByDate = vo2MaxList.filter { it.calendarDate.isNotBlank() }.associateBy { it.calendarDate }
 
         val allDates = (dailyByDate.keys + sleepByDate.keys + hrvByDate.keys).sorted()
 
@@ -290,6 +367,8 @@ object GarminDtoMapper {
             val daily = dailyByDate[dateIso]
             val sleep = sleepByDate[dateIso]
             val hrv = hrvByDate[dateIso]
+            val fitAge = fitAgeByDate[dateIso]
+            val vo2 = vo2ByDate[dateIso]
 
             val sleepDurationMin = ((sleep?.durationInSeconds ?: 0) / 60).coerceAtLeast(0)
             val deepMin = ((sleep?.deepSleepSeconds ?: 0) / 60).coerceAtLeast(0)
@@ -332,7 +411,14 @@ object GarminDtoMapper {
                 bodyBatteryCurrent = bbCurrent,
                 bodyBatteryCharged = bbCharged,
                 bodyBatteryDrained = bbDrained,
-                garminSleepScore = sleep?.sleepScoreOverall?.takeIf { it in 1..100 }
+                garminSleepScore = sleep?.sleepScoreOverall?.takeIf { it in 1..100 },
+                garminFitnessAge = fitAge?.fitnessAge,
+                garminChronologicalAge = fitAge?.chronologicalAge,
+                garminAchievableFitnessAge = fitAge?.achievableFitnessAge,
+                garminVo2Max = vo2?.vo2Max,
+                garminHrvStatus = hrv?.status?.uppercase()?.takeIf { it in setOf("BALANCED", "UNBALANCED", "LOW", "POOR") },
+                garminHrvBalancedLow = hrv?.balancedLow?.takeIf { it > 0.0 },
+                garminHrvBalancedHigh = hrv?.balancedUpper?.takeIf { it > 0.0 }
             )
         }
     }

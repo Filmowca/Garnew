@@ -68,12 +68,14 @@ import com.garnew.app.R
 import com.garnew.app.domain.engine.ReadinessEngine
 import com.garnew.app.domain.model.AnsBalanceState
 import com.garnew.app.domain.model.HealthRadarLevel
+import com.garnew.app.domain.model.MetricOrigin
 import com.garnew.app.domain.model.SleepQualityGrade
 import com.garnew.app.domain.model.TagCategory
 import com.garnew.app.domain.text.CanonicalTags
 import com.garnew.app.ui.components.BodyBatteryGauge
 import com.garnew.app.ui.components.CaffeineDecayCurveChart
 import com.garnew.app.ui.components.CompactReadinessRing
+import com.garnew.app.ui.components.DataOriginBadge
 import com.garnew.app.ui.components.DetailsPill
 import com.garnew.app.ui.components.ExpressiveFilterChip
 import com.garnew.app.ui.components.GarnewCard
@@ -1446,6 +1448,7 @@ fun TodayScreen(
                 setSheetOpen(false)
             }
         ) {
+            DataOriginBadge(origin = readiness.origin)
             insights.summarySentences.forEach { sentence ->
                 Text(
                     text = sentence,
@@ -1492,6 +1495,7 @@ fun TodayScreen(
                 setSheetOpen(false)
             }
         ) {
+            DataOriginBadge(origin = bb.origin)
             BodyBatteryGauge(
                 currentLevel = bb.currentLevel,
                 morningPeak = bb.morningPeak,
@@ -1559,11 +1563,18 @@ fun TodayScreen(
                 setSheetOpen(false)
             }
         ) {
-            Text(
-                text = stringResource(R.string.sleep_detail_stats_format, sq.deepPct, sq.remPct, sq.efficiencyPct),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.sleep_detail_stats_format, sq.deepPct, sq.remPct, sq.efficiencyPct),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                DataOriginBadge(origin = sq.origin)
+            }
             SleepScoreFactorRow(stringResource(R.string.sleep_factor_duration), sq.durationScore, sem.sleepAccent)
             SleepScoreFactorRow(stringResource(R.string.sleep_factor_stages), sq.architectureScore, sem.sleepRem)
             SleepScoreFactorRow(stringResource(R.string.sleep_factor_efficiency), sq.efficiencyScore, sem.good)
@@ -1642,11 +1653,18 @@ fun TodayScreen(
                 setSheetOpen(false)
             }
         ) {
-            StatusPill(
-                text = "$ansText (${if (h.ansBalanceScore >= 0) "+" else ""}${h.ansBalanceScore})",
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatusPill(
+                    text = "$ansText (${if (h.ansBalanceScore >= 0) "+" else ""}${h.ansBalanceScore})",
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                DataOriginBadge(origin = MetricOrigin.CALCULATED)
+            }
             Text(
                 text = stringResource(
                     R.string.heart_ans_detail_body,

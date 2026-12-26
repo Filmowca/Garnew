@@ -2,6 +2,15 @@
 
 All notable changes to **Garnew** are documented in this file.
 
+## [1.4.1] - 2026-12-26
+
+### Added
+- **API-First Priority & Data Origin Badges (`Garmin API` vs `Calculated`):**
+  - Integrated official Garmin Connect Personal API endpoints for **Fitness Age** (`GET /fitnessage-service/fitnessage/v2/{date}` including chronological & achievable fitness age), **VO2 Max / Max MET** (`GET /metrics-service/metrics/maxmet/daily/{start}/{end}`), **HRV Status & Balanced Band** (`status` + `baseline.balancedLow/Upper`), **Body Weight** (`GET /weight-service/weight/range/{start}/{end}`), and **Hydration** (`GET /usersummary-service/stats/hydration/daily/{start}/{end}`).
+  - Engines strictly prioritize official Garmin API values first and fall back to local calculations only when Garmin does not provide the metric.
+  - Added compact **`DataOriginBadge`** (`Garmin API` vs `Calculated` / `Wyliczone`) inside expanded detail sheets and Algorithm Lab accordions across *Today*, *Health*, *Sport*, and *Algorithms & Formulas*.
+  - Room v7 non-destructive `MIGRATION_6_7` preserving all existing local data.
+
 ## [1.4.0] - 2026-12-26
 
 ### Changed

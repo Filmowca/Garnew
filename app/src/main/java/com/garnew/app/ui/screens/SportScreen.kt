@@ -53,12 +53,14 @@ import com.garnew.app.domain.model.ActivityRecord
 import com.garnew.app.domain.model.FormComparisonResult
 import com.garnew.app.domain.model.GearStatus
 import com.garnew.app.domain.model.LoadFocusHint
+import com.garnew.app.domain.model.MetricOrigin
 import com.garnew.app.domain.model.RecurringPainWarning
 import com.garnew.app.domain.model.StrengthSummaryResult
 import com.garnew.app.domain.model.TrainingLoadResult
 import com.garnew.app.domain.model.TrainingStatus
 import com.garnew.app.ui.components.ActivityHeatmapCalendar
 import com.garnew.app.ui.components.AcwrSemicircleGauge
+import com.garnew.app.ui.components.DataOriginBadge
 import com.garnew.app.ui.components.DetailsPill
 import com.garnew.app.ui.components.GarnewCard
 import com.garnew.app.ui.components.GarnewCardHeader
@@ -693,11 +695,18 @@ fun SportScreen(
             title = stringResource(R.string.sport_acwr_detail_title),
             onDismiss = { showAcwrSheet = false }
         ) {
-            StatusPill(
-                text = "ACWR ${String.format(locale, "%.2f", trainingLoad.acwr)}",
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatusPill(
+                    text = "ACWR ${String.format(locale, "%.2f", trainingLoad.acwr)}",
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                DataOriginBadge(origin = MetricOrigin.CALCULATED)
+            }
             Text(
                 text = stringResource(R.string.sport_acwr_detail_body),
                 style = MaterialTheme.typography.bodyLarge,
@@ -712,11 +721,18 @@ fun SportScreen(
             title = stringResource(R.string.sport_vo2_label),
             onDismiss = { showVo2Sheet = false }
         ) {
-            StatusPill(
-                text = String.format(locale, "%.1f ml/kg/min", trainingLoad.vo2Max),
-                containerColor = semantic.goodContainer,
-                contentColor = semantic.onGoodContainer
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatusPill(
+                    text = String.format(locale, "%.1f ml/kg/min", trainingLoad.vo2Max),
+                    containerColor = semantic.goodContainer,
+                    contentColor = semantic.onGoodContainer
+                )
+                DataOriginBadge(origin = trainingLoad.vo2MaxOrigin)
+            }
 
             Text(
                 text = stringResource(R.string.sport_predictions_title),

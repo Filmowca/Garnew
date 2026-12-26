@@ -2,15 +2,23 @@ package com.garnew.app.data.source
 
 import com.garnew.app.R
 import com.garnew.app.data.local.dao.ActivityDao
+import com.garnew.app.data.local.dao.BodyMetricDao
 import com.garnew.app.data.local.dao.DailyMetricDao
+import com.garnew.app.data.local.dao.HydrationDao
+import com.garnew.app.data.local.entity.BodyMetricEntity
+import com.garnew.app.data.local.entity.HydrationLogEntity
 import com.garnew.app.data.preferences.ApiTokenSanitizer
 import com.garnew.app.data.preferences.UserPreferencesRepository
 import com.garnew.app.data.remote.GarminActivityDto
 import com.garnew.app.data.remote.GarminDailySummaryDto
 import com.garnew.app.data.remote.GarminDtoMapper
+import com.garnew.app.data.remote.GarminFitnessAgeDto
 import com.garnew.app.data.remote.GarminHrvSummaryDto
+import com.garnew.app.data.remote.GarminHydrationDto
 import com.garnew.app.data.remote.GarminPersonalApiService
 import com.garnew.app.data.remote.GarminSleepSummaryDto
+import com.garnew.app.data.remote.GarminVo2MaxDto
+import com.garnew.app.data.remote.GarminWeightDto
 import com.garnew.app.data.text.AndroidGarnewTextProvider
 import com.garnew.app.domain.model.ConnectionTestResult
 import com.garnew.app.domain.model.SyncResult
@@ -69,6 +77,8 @@ class GarminPersonalApiDataSource @Inject constructor(
     private val preferencesRepository: UserPreferencesRepository,
     private val dailyMetricDao: DailyMetricDao,
     private val activityDao: ActivityDao,
+    private val bodyMetricDao: BodyMetricDao,
+    private val hydrationDao: HydrationDao,
     private val text: AndroidGarnewTextProvider
 ) : GarminDataSource {
 
@@ -210,6 +220,9 @@ class GarminPersonalApiDataSource @Inject constructor(
             val allDailies = mutableListOf<GarminDailySummaryDto>()
             val allSleeps = mutableListOf<GarminSleepSummaryDto>()
             val allHrvs = mutableListOf<GarminHrvSummaryDto>()
+            val allVo2Max = mutableListOf<GarminVo2MaxDto>()
+            val allWeights = mutableListOf<GarminWeightDto>()
+            val allHydration = mutableListOf<GarminHydrationDto>()
 
             var lastUrl = ""
             var lastCode = 200
@@ -277,7 +290,52 @@ class GarminPersonalApiDataSource @Inject constructor(
                     allHrvs += GarminDtoMapper.parseHrvSummariesJson(hrvResp.body()?.string().orEmpty())
                 }
 
+                runCatching {
+                    val vo2Resp = apiService.getMaxMetRange(bearerToken = bearer, startDate = sStr, endDate = eStr)
+                    stepsLog += "GET maxmet ($sStr..$eStr) -> HTTP ${vo2Resp.code()}"
+                    if (vo2Resp.isSuccessful) {
+                        allVo2Max += GarminDtoMapper.parseMaxMetJson(vo2Resp.body()?.string().orEmpty())
+                    }
+                }
+
+                runCatching {
+                    val weightResp = apiService.getWeightRange(bearerToken = bearer, startDate = sStr, endDate = eStr)
+                    stepsLog += "GET weight ($sStr..$eStr) -> HTTP ${weightResp.code()}"
+                    if (weightResp.isSuccessful) {
+                        allWeights += GarminDtoMapper.parseWeightRangeJson(weightResp.body()?.string().orEmpty())
+                    }
+                }
+
+                runCatching {
+                    val hydroResp = apiService.getHydrationDailyRange(bearerToken = bearer, startDate = sStr, endDate = eStr)
+                    stepsLog += "GET hydration ($sStr..$eStr) -> HTTP ${hydroResp.code()}"
+                    if (hydroResp.isSuccessful) {
+                        allHydration += GarminDtoMapper.parseHydrationDailyJson(hydroResp.body()?.string().orEmpty())
+                    }
+                }
+
                 cursorStart = cursorEnd.plusDays(1)
+            }
+
+            // Official Garmin Fitness Age (today, falling back to yesterday if today isn't published yet)
+            val fitnessAges = mutableListOf<GarminFitnessAgeDto>()
+            runCatching {
+                val faResp = apiService.getFitnessAge(bearerToken = bearer, calendarDate = endDate.toString())
+                stepsLog += "GET fitnessage/v2 ($endDate) -> HTTP ${faResp.code()}"
+                val parsedToday = if (faResp.isSuccessful) {
+                    GarminDtoMapper.parseFitnessAgeJson(faResp.body()?.string().orEmpty(), endDate.toString())
+                } else null
+                if (parsedToday != null) {
+                    fitnessAges += parsedToday
+                } else {
+                    val yest = endDate.minusDays(1)
+                    val yResp = apiService.getFitnessAge(bearerToken = bearer, calendarDate = yest.toString())
+                    stepsLog += "GET fitnessage/v2 ($yest) -> HTTP ${yResp.code()}"
+                    if (yResp.isSuccessful) {
+                        GarminDtoMapper.parseFitnessAgeJson(yResp.body()?.string().orEmpty(), yest.toString())
+                            ?.let { fitnessAges += it }
+                    }
+                }
             }
 
             val allActivities = mutableListOf<GarminActivityDto>()
@@ -312,10 +370,49 @@ class GarminPersonalApiDataSource @Inject constructor(
                 stepsLog += "GPS polylines loaded: $gpsFetchedCount/${minOf(allActivities.size, 10)}"
             }
 
-            val mappedDailies = GarminDtoMapper.mergeToDailyEntities(allDailies, allSleeps, allHrvs)
+            val mappedDailies = GarminDtoMapper.mergeToDailyEntities(
+                dailies = allDailies,
+                sleeps = allSleeps,
+                hrvs = allHrvs,
+                fitnessAges = fitnessAges,
+                vo2MaxList = allVo2Max
+            )
 
             if (mappedDailies.isNotEmpty()) dailyMetricDao.upsertAll(mappedDailies)
             if (mappedActivities.isNotEmpty()) activityDao.upsertAll(mappedActivities)
+
+            if (allWeights.isNotEmpty()) {
+                val weightEntities = allWeights.map { w ->
+                    BodyMetricEntity(
+                        dateIso = w.calendarDate,
+                        weightKg = w.weightKg,
+                        bodyFatPct = w.bodyFatPct,
+                        muscleMassKg = w.muscleMassKg,
+                        source = "GARMIN_API"
+                    )
+                }
+                bodyMetricDao.upsertAll(weightEntities)
+            }
+
+            if (allHydration.isNotEmpty()) {
+                val existingHydrationDates = hydrationDao.getAll()
+                    .filter { it.source == "GARMIN_API" }
+                    .map { it.dateIso }
+                    .toSet()
+                val newHydro = allHydration
+                    .filter { it.calendarDate !in existingHydrationDates }
+                    .mapNotNull { h ->
+                        val date = runCatching { LocalDate.parse(h.calendarDate) }.getOrNull() ?: return@mapNotNull null
+                        val ts = date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        HydrationLogEntity(
+                            dateIso = h.calendarDate,
+                            timestampEpochMs = ts,
+                            amountMl = h.valueMl,
+                            source = "GARMIN_API"
+                        )
+                    }
+                if (newHydro.isNotEmpty()) hydrationDao.insertAll(newHydro)
+            }
 
             _lastDiagnostics.value = GarminApiDiagnostics(
                 timestamp = nowStamp(),
@@ -325,7 +422,7 @@ class GarminPersonalApiDataSource @Inject constructor(
                 tokenStatusMasked = masked,
                 httpCode = lastCode,
                 wwwAuthenticateHeader = lastWwwAuth,
-                rawErrorOrBodyPreview = "Parsed dailies=${mappedDailies.size}, sleeps=${allSleeps.size}, hrvs=${allHrvs.size}, activities=${mappedActivities.size}",
+                rawErrorOrBodyPreview = "Parsed dailies=${mappedDailies.size}, sleeps=${allSleeps.size}, hrvs=${allHrvs.size}, fitAge=${fitnessAges.size}, vo2=${allVo2Max.size}, weight=${allWeights.size}, activities=${mappedActivities.size}",
                 stepSummary = stepsLog.toList()
             )
 

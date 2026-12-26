@@ -13,6 +13,7 @@ import com.garnew.app.domain.model.HealthRadarLevel
 import com.garnew.app.domain.model.HeartAndAnsSummary
 import com.garnew.app.domain.model.HrvStatusCategory
 import com.garnew.app.domain.model.HrvStatusResult
+import com.garnew.app.domain.model.MetricOrigin
 import com.garnew.app.domain.model.NapLog
 import com.garnew.app.domain.model.ReadinessResult
 import com.garnew.app.domain.model.SleepCoachResult
@@ -131,7 +132,8 @@ class DailyPulseEngine @Inject constructor() {
                 efficiencyPct = 0,
                 deepPct = 0,
                 remPct = 0,
-                sparkline7d = emptyList()
+                sparkline7d = emptyList(),
+                origin = if (apiScore > 0) MetricOrigin.GARMIN_API else MetricOrigin.CALCULATED
             )
         }
 
@@ -172,12 +174,9 @@ class DailyPulseEngine @Inject constructor() {
                 ).roundToInt().coerceIn(10, 100)
         }
 
-        // Prefer Garmin's official Sleep Score when provided by API and default formula is active
-        val composite = if (metric.garminSleepScore != null && metric.garminSleepScore in 1..100 && config.isDefault) {
-            metric.garminSleepScore
-        } else {
-            computedComposite
-        }
+        // API-First Priority: use Garmin's official Sleep Score when provided by API (unless user customized sleep weights)
+        val useApiSleepScore = metric.garminSleepScore != null && metric.garminSleepScore in 1..100 && config.isDefault
+        val composite = if (useApiSleepScore) metric.garminSleepScore!! else computedComposite
 
         val grade = when {
             composite >= 85 -> SleepQualityGrade.EXCELLENT
@@ -196,7 +195,8 @@ class DailyPulseEngine @Inject constructor() {
             efficiencyPct = efficiencyPct,
             deepPct = deepPct,
             remPct = remPct,
-            sparkline7d = emptyList()
+            sparkline7d = emptyList(),
+            origin = if (useApiSleepScore) MetricOrigin.GARMIN_API else MetricOrigin.CALCULATED
         )
     }
 
@@ -216,8 +216,20 @@ class DailyPulseEngine @Inject constructor() {
             val variance = hrvWindow.map { (it - mean) * (it - mean) }.average()
             sqrt(variance).coerceAtLeast(3.5)
         }
-        val bandLow = ((mean - 0.75 * sd) * 10.0).roundToInt() / 10.0
-        val bandHigh = ((mean + 0.75 * sd) * 10.0).roundToInt() / 10.0
+        val latestMetric = validMetrics.last()
+        val apiLow = latestMetric.garminHrvBalancedLow?.takeIf { it > 0.0 }
+        val apiHigh = latestMetric.garminHrvBalancedHigh?.takeIf { it > 0.0 && (apiLow == null || it > apiLow) }
+        val apiStatusEnum = when (latestMetric.garminHrvStatus?.uppercase()) {
+            "BALANCED" -> HrvStatusCategory.BALANCED
+            "UNBALANCED" -> HrvStatusCategory.UNBALANCED
+            "LOW" -> HrvStatusCategory.LOW
+            "POOR" -> HrvStatusCategory.POOR
+            else -> null
+        }
+
+        val useApiHrvStatus = apiStatusEnum != null && apiLow != null && apiHigh != null
+        val bandLow = if (useApiHrvStatus) apiLow!! else ((mean - 0.75 * sd) * 10.0).roundToInt() / 10.0
+        val bandHigh = if (useApiHrvStatus) apiHigh!! else ((mean + 0.75 * sd) * 10.0).roundToInt() / 10.0
 
         val recent14 = validMetrics.takeLast(14)
         val rollingSeries = recent14.mapIndexed { idx, _ ->
@@ -228,12 +240,16 @@ class DailyPulseEngine @Inject constructor() {
         }
         val latestRolling = rollingSeries.last()
 
-        val status = when {
-            latestRolling in bandLow..bandHigh -> HrvStatusCategory.BALANCED
-            latestRolling > bandHigh -> HrvStatusCategory.UNBALANCED
-            latestRolling >= bandLow - 0.7 * sd -> HrvStatusCategory.UNBALANCED
-            latestRolling >= bandLow - 1.4 * sd -> HrvStatusCategory.LOW
-            else -> HrvStatusCategory.POOR
+        val status = if (useApiHrvStatus) {
+            apiStatusEnum!!
+        } else {
+            when {
+                latestRolling in bandLow..bandHigh -> HrvStatusCategory.BALANCED
+                latestRolling > bandHigh -> HrvStatusCategory.UNBALANCED
+                latestRolling >= bandLow - 0.7 * sd -> HrvStatusCategory.UNBALANCED
+                latestRolling >= bandLow - 1.4 * sd -> HrvStatusCategory.LOW
+                else -> HrvStatusCategory.POOR
+            }
         }
 
         return HrvStatusResult(
@@ -242,7 +258,8 @@ class DailyPulseEngine @Inject constructor() {
             baselineHighMs = bandHigh,
             status = status,
             rollingSeries14d = rollingSeries,
-            dateLabels14d = recent14.map { it.date.format(shortFmt) }
+            dateLabels14d = recent14.map { it.date.format(shortFmt) },
+            origin = if (useApiHrvStatus) MetricOrigin.GARMIN_API else MetricOrigin.CALCULATED
         )
     }
 
@@ -360,7 +377,8 @@ class DailyPulseEngine @Inject constructor() {
                 todayDrain = drain,
                 avgStress = latest.avgStress,
                 stressLevel = stressLevel,
-                sparkline7d = spark
+                sparkline7d = spark,
+                origin = MetricOrigin.GARMIN_API
             )
         }
 

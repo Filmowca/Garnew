@@ -1051,4 +1051,7 @@
     <string name="algo_chip_recovery">Regen.</string>
     <string name="no_data_short">Brak danych</string>
     <string name="activity_no_exact_gps">Brak dokładnego śladu GPS</string>
+    <string name="origin_garmin_api">Garmin API</string>
+    <string name="origin_calculated">Wyliczone</string>
+    <string name="fitness_age_achievable_format">Osiągalny: %1$s lat</string>
 </resources>

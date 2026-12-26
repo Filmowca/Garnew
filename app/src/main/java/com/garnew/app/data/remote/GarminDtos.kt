@@ -46,7 +46,34 @@ data class GarminSleepSummaryDto(
 data class GarminHrvSummaryDto(
     @SerialName("calendarDate") val calendarDate: String = "",
     @SerialName("lastNightAvg") val lastNightAvg: Double? = null,
-    @SerialName("weeklyAvg") val weeklyAvg: Double? = null
+    @SerialName("weeklyAvg") val weeklyAvg: Double? = null,
+    val status: String? = null,
+    val balancedLow: Double? = null,
+    val balancedUpper: Double? = null
+)
+
+data class GarminFitnessAgeDto(
+    val calendarDate: String = "",
+    val fitnessAge: Double? = null,
+    val chronologicalAge: Double? = null,
+    val achievableFitnessAge: Double? = null
+)
+
+data class GarminVo2MaxDto(
+    val calendarDate: String = "",
+    val vo2Max: Double? = null
+)
+
+data class GarminWeightDto(
+    val calendarDate: String = "",
+    val weightKg: Double = 0.0,
+    val bodyFatPct: Double? = null,
+    val muscleMassKg: Double? = null
+)
+
+data class GarminHydrationDto(
+    val calendarDate: String = "",
+    val valueMl: Int = 0
 )
 
 @Serializable

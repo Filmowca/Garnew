@@ -52,7 +52,7 @@ import com.garnew.app.data.local.entity.SupplementIntakeEntity
         NapLogEntity::class,
         StrengthSetEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class GarnewDatabase : RoomDatabase() {
@@ -220,6 +220,21 @@ abstract class GarnewDatabase : RoomDatabase() {
                 db.execSQL("DELETE FROM `illness_episodes` WHERE `note` LIKE '@demo_%'")
                 db.execSQL("DELETE FROM `journal_entries` WHERE `note` LIKE '@demo_%'")
                 db.execSQL("DELETE FROM `pain_logs` WHERE `gearId` LIKE 'gear_demo_%'")
+            }
+        }
+
+        /**
+         * Adds nullable columns for official Garmin Personal API Fitness Age, VO2 Max, and HRV Status.
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `garminFitnessAge` REAL")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `garminChronologicalAge` REAL")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `garminAchievableFitnessAge` REAL")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `garminVo2Max` REAL")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `garminHrvStatus` TEXT")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `garminHrvBalancedLow` REAL")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `garminHrvBalancedHigh` REAL")
             }
         }
     }

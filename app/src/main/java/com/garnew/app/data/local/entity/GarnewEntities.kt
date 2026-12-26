@@ -28,7 +28,14 @@ data class DailyMetricEntity(
     val bodyBatteryCurrent: Int? = null,
     val bodyBatteryCharged: Int? = null,
     val bodyBatteryDrained: Int? = null,
-    val garminSleepScore: Int? = null
+    val garminSleepScore: Int? = null,
+    val garminFitnessAge: Double? = null,
+    val garminChronologicalAge: Double? = null,
+    val garminAchievableFitnessAge: Double? = null,
+    val garminVo2Max: Double? = null,
+    val garminHrvStatus: String? = null,
+    val garminHrvBalancedLow: Double? = null,
+    val garminHrvBalancedHigh: Double? = null
 )
 
 @Entity(tableName = "activities")
