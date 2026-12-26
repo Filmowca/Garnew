@@ -535,9 +535,11 @@ fun TodayScreen(
                 ) {
                     // TILE 1: BODY BATTERY & DAY STRESS
                     val bb = pulse?.bodyBattery
-                    val bbLevel = bb?.currentLevel ?: todayMetric.bodyBatteryMorning
+                    val bbLevel = bb?.currentLevel ?: (todayMetric.bodyBatteryCurrent ?: todayMetric.bodyBatteryMorning)
                     val bbPeak = bb?.morningPeak ?: todayMetric.bodyBatteryMax
+                    val hasBb = bbLevel > 0
                     val bbColor = when {
+                        !hasBb -> MaterialTheme.colorScheme.onSurfaceVariant
                         bbLevel >= 65 -> sem.good
                         bbLevel >= 35 -> sem.caution
                         else -> sem.alert
@@ -573,7 +575,7 @@ fun TodayScreen(
                                     maxLines = 1
                                 )
                             }
-                            if (bb != null) {
+                            if (bb != null && bb.avgStress > 0) {
                                 Text(
                                     text = stringResource(R.string.bb_stress_short, bb.avgStress),
                                     style = MaterialTheme.typography.labelSmall,
@@ -586,41 +588,57 @@ fun TodayScreen(
 
                         Spacer(modifier = Modifier.height(4.dp))
 
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            AnimatedIntCounter(
-                                targetValue = bbLevel,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            if (bb != null) {
-                                Text(
-                                    text = stringResource(R.string.bb_charge_drain_format, bb.overnightCharge, bb.todayDrain),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 4.dp),
-                                    maxLines = 1
+                        if (hasBb) {
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                AnimatedIntCounter(
+                                    targetValue = bbLevel,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
+                                if (bb != null && (bb.overnightCharge > 0 || bb.todayDrain > 0)) {
+                                    Text(
+                                        text = stringResource(R.string.bb_charge_drain_format, bb.overnightCharge, bb.todayDrain),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(bottom = 4.dp),
+                                        maxLines = 1
+                                    )
+                                }
                             }
-                        }
 
-                        Spacer(modifier = Modifier.height(6.dp))
-                        BodyBatteryGauge(
-                            currentLevel = bbLevel,
-                            morningPeak = bbPeak,
-                            accentColor = bbColor
-                        )
-                        if (bb != null && bb.sparkline7d.size >= 2) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            BodyBatteryGauge(
+                                currentLevel = bbLevel,
+                                morningPeak = bbPeak.coerceAtLeast(bbLevel),
+                                accentColor = bbColor
+                            )
+                            if (bb != null && bb.sparkline7d.size >= 2) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                MiniSparkline(values = bb.sparkline7d, color = bbColor, height = 18.dp)
+                            }
+                        } else {
+                            Text(
+                                text = "—",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Spacer(modifier = Modifier.height(4.dp))
-                            MiniSparkline(values = bb.sparkline7d, color = bbColor, height = 18.dp)
+                            Text(
+                                text = stringResource(R.string.no_data_short),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
 
                     // TILE 2: SLEEP QUALITY SCORE (0–100) + DURATION + STAGES + BEDTIME
                     val sq = pulse?.sleepQuality
-                    val sleepScore = sq?.score ?: readiness.sleepContribution
+                    val hasSleep = todayMetric.sleepDurationMin > 0 || (sq?.score ?: 0) > 0
+                    val sleepScore = sq?.score ?: 0
                     val sleepGradeRes = when (sq?.grade) {
                         SleepQualityGrade.EXCELLENT -> R.string.sleep_grade_excellent
                         SleepQualityGrade.GOOD -> R.string.sleep_grade_good
@@ -664,7 +682,11 @@ fun TodayScreen(
                                 )
                             }
                             Text(
-                                text = ReadinessEngine.formatDuration(todayMetric.sleepDurationMin),
+                                text = if (todayMetric.sleepDurationMin > 0) {
+                                    ReadinessEngine.formatDuration(todayMetric.sleepDurationMin)
+                                } else {
+                                    "—"
+                                },
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -673,33 +695,57 @@ fun TodayScreen(
 
                         Spacer(modifier = Modifier.height(4.dp))
 
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            AnimatedIntCounter(
-                                targetValue = sleepScore,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                        if (hasSleep) {
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (sleepScore > 0) {
+                                    AnimatedIntCounter(
+                                        targetValue = sleepScore,
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(sleepGradeRes),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = sleepTint,
+                                        modifier = Modifier.padding(bottom = 4.dp),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                } else {
+                                    Text(
+                                        text = "—",
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+                            MiniSleepStagesStrip(
+                                deepMin = todayMetric.deepSleepMin,
+                                remMin = todayMetric.remSleepMin,
+                                lightMin = todayMetric.lightSleepMin,
+                                awakeMin = todayMetric.awakeMin
                             )
+                        } else {
                             Text(
-                                text = stringResource(sleepGradeRes),
+                                text = "—",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.no_data_short),
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = sleepTint,
-                                modifier = Modifier.padding(bottom = 4.dp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-                        MiniSleepStagesStrip(
-                            deepMin = todayMetric.deepSleepMin,
-                            remMin = todayMetric.remSleepMin,
-                            lightMin = todayMetric.lightSleepMin,
-                            awakeMin = todayMetric.awakeMin
-                        )
                         Spacer(modifier = Modifier.height(6.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -773,11 +819,12 @@ fun TodayScreen(
                                     maxLines = 1
                                 )
                             }
+                            val hasHeartData = todayMetric.rhr > 0 || todayMetric.hrv > 0.0
                             Text(
-                                text = stringResource(ansLabelRes),
+                                text = if (hasHeartData) stringResource(ansLabelRes) else stringResource(R.string.no_data_short),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = ansTint,
+                                color = if (hasHeartData) ansTint else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -797,23 +844,25 @@ fun TodayScreen(
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Text(
-                                    text = "${todayMetric.rhr}",
+                                    text = if (todayMetric.rhr > 0) "${todayMetric.rhr}" else "—",
                                     style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = if (todayMetric.rhr > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Text(
-                                    text = "bpm",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 4.dp)
-                                )
+                                if (todayMetric.rhr > 0) {
+                                    Text(
+                                        text = "bpm",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(bottom = 4.dp)
+                                    )
+                                }
                             }
                             Text(
-                                text = "HRV ${todayMetric.hrv.toInt()}",
+                                text = if (todayMetric.hrv > 0.0) "HRV ${todayMetric.hrv.toInt()}" else "HRV —",
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.Bold,
-                                color = ansTint,
+                                color = if (todayMetric.hrv > 0.0) ansTint else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(bottom = 3.dp)
                             )
                         }

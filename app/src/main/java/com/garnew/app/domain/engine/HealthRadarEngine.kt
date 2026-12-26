@@ -76,6 +76,14 @@ class HealthRadarEngine @Inject constructor(
         warnThresholdZ: Double,
         severeThresholdZ: Double
     ): RadarParameterCheck {
+        if (metric.currentValue <= 0.0 || metric.sampleSize == 0) {
+            return RadarParameterCheck(
+                metric = metric,
+                isFlagged = false,
+                isSevere = false,
+                humanNote = "—"
+            )
+        }
         val isSevere = metric.zScore <= severeThresholdZ
         val isFlagged = metric.zScore <= warnThresholdZ
         return RadarParameterCheck(
@@ -91,6 +99,14 @@ class HealthRadarEngine @Inject constructor(
         warnThresholdZ: Double,
         severeThresholdZ: Double
     ): RadarParameterCheck {
+        if (metric.currentValue <= 0.0 || metric.sampleSize == 0) {
+            return RadarParameterCheck(
+                metric = metric,
+                isFlagged = false,
+                isSevere = false,
+                humanNote = "—"
+            )
+        }
         val isSevere = metric.zScore >= severeThresholdZ
         val isFlagged = metric.zScore >= warnThresholdZ
         return RadarParameterCheck(

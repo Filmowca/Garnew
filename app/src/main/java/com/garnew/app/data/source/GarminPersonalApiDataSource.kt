@@ -255,12 +255,20 @@ class GarminPersonalApiDataSource @Inject constructor(
                     )
                     return SyncResult(false, 0, mapHttpError(lastCode))
                 }
-                allDailies += GarminDtoMapper.parseDailySummariesJson(dailyResp.body()?.string().orEmpty())
+                val dailyRaw = dailyResp.body()?.string().orEmpty()
+                allDailies += GarminDtoMapper.parseDailySummariesJson(dailyRaw)
+                if (allDailies.isNotEmpty() && stepsLog.none { it.startsWith("dailyKeys:") }) {
+                    stepsLog += "dailyKeys: ${GarminDtoMapper.summarizeTopKeys(dailyRaw, listOf("data", "dailySummaries", "summaries", "items"))}"
+                }
 
                 val sleepResp = apiService.getSleepSummariesByDate(bearerToken = bearer, startDate = sStr, endDate = eStr)
                 stepsLog += "GET dailySleepSummaries ($sStr..$eStr) -> HTTP ${sleepResp.code()}"
                 if (sleepResp.isSuccessful) {
-                    allSleeps += GarminDtoMapper.parseSleepSummariesJson(sleepResp.body()?.string().orEmpty())
+                    val sleepRaw = sleepResp.body()?.string().orEmpty()
+                    allSleeps += GarminDtoMapper.parseSleepSummariesJson(sleepRaw)
+                    if (allSleeps.isNotEmpty() && stepsLog.none { it.startsWith("sleepKeys:") }) {
+                        stepsLog += "sleepKeys: ${GarminDtoMapper.summarizeTopKeys(sleepRaw, listOf("dailySleepDto", "dailySleepSummaries", "sleepSummaries", "data", "items"))}"
+                    }
                 }
 
                 val hrvResp = apiService.getHrvSummariesRange(bearerToken = bearer, startDate = sStr, endDate = eStr)
@@ -285,8 +293,26 @@ class GarminPersonalApiDataSource @Inject constructor(
                 allActivities += GarminDtoMapper.parseActivitiesJson(actResp.body()?.string().orEmpty())
             }
 
+            // Optionally fetch exact GPS polylines for up to 10 recent distance activities (never invent fake tracks!)
+            var gpsFetchedCount = 0
+            val mappedActivities = allActivities.mapIndexed { idx, act ->
+                val gpsPoints = if (idx < 10 && act.activityId.isNotBlank() && act.distanceInMeters >= 200.0) {
+                    runCatching {
+                        val detResp = apiService.getActivityDetails(bearerToken = bearer, activityId = act.activityId)
+                        if (detResp.isSuccessful) {
+                            val pts = GarminDtoMapper.parseActivityGpsPolylineJson(detResp.body()?.string().orEmpty())
+                            if (pts.size >= 4) gpsFetchedCount++
+                            pts
+                        } else emptyList()
+                    }.getOrDefault(emptyList())
+                } else emptyList()
+                GarminDtoMapper.mapActivity(act, gpsPoints)
+            }
+            if (allActivities.isNotEmpty()) {
+                stepsLog += "GPS polylines loaded: $gpsFetchedCount/${minOf(allActivities.size, 10)}"
+            }
+
             val mappedDailies = GarminDtoMapper.mergeToDailyEntities(allDailies, allSleeps, allHrvs)
-            val mappedActivities = allActivities.map(GarminDtoMapper::mapActivity)
 
             if (mappedDailies.isNotEmpty()) dailyMetricDao.upsertAll(mappedDailies)
             if (mappedActivities.isNotEmpty()) activityDao.upsertAll(mappedActivities)

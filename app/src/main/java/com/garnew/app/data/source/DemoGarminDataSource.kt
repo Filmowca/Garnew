@@ -719,30 +719,8 @@ class DemoGarminDataSource @Inject constructor(
             ((durationMin * 60.0) / (distanceMeters / 1000.0)).roundToInt().coerceIn(140, 800)
         } else 0
 
-        // Synthetic smooth closed-loop GPS track (~40 points)
-        val gpsPoints = if (hasGps && distanceMeters > 200.0) {
-            val baseLat = 52.231 + (loopSeed % 5) * 0.002
-            val baseLon = 21.012 + (loopSeed % 4) * 0.003
-            val radiusLat = (distanceMeters / 1000.0) * 0.0014
-            val radiusLon = radiusLat * 1.45
-            val count = 42
-            (0 until count).map { idx ->
-                val theta = (idx.toDouble() / (count - 1)) * 2.0 * PI
-                val wobble = 1.0 + 0.22 * sin(theta * 3.0 + loopSeed) + 0.12 * cos(theta * 2.0)
-                val lat = baseLat + sin(theta) * radiusLat * wobble
-                val lon = baseLon + cos(theta) * radiusLon * wobble
-                val hrWave = (avgHr - 12 + (24 * sin(theta * 0.8 + 0.4)).roundToInt() + random.nextInt(-3, 4)).coerceIn(90, maxHr)
-                val paceWave = (basePaceSec + (18 * cos(theta * 2.0)).roundToInt()).coerceAtLeast(130)
-                val elev = 112.0 + elevGain * 0.45 * (1.0 - cos(theta * 1.5))
-                GpsPoint(
-                    lat = lat,
-                    lon = lon,
-                    hr = hrWave,
-                    paceSecPerKm = paceWave,
-                    elevationM = (elev * 10).roundToInt() / 10.0
-                )
-            }
-        } else emptyList()
+        // Never invent weird blob shapes when there is no exact GPS track; Demo activities use honest straight-line fallback.
+        val gpsPoints = emptyList<GpsPoint>()
 
         // Synthetic 1km splits
         val fullKm = (distanceMeters / 1000.0).toInt().coerceIn(0, 12)

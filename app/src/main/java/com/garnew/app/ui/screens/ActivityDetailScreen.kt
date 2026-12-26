@@ -58,6 +58,7 @@ import com.garnew.app.ui.components.GarnewTokens
 import com.garnew.app.ui.components.GpsRouteCanvas
 import com.garnew.app.ui.components.HrZoneBars
 import com.garnew.app.ui.components.InteractiveTelemetryChart
+import com.garnew.app.ui.components.NoGpsStraightRouteCanvas
 import com.garnew.app.ui.components.SplitsBarChart
 import com.garnew.app.ui.components.StatusPill
 import com.garnew.app.ui.components.WavyProgressBar
@@ -163,14 +164,14 @@ fun ActivityDetailScreen(
                     ) {
                         DetailStatTile(
                             stringResource(R.string.stat_avg_hr_short),
-                            "${activity.avgHr} bpm",
+                            if (activity.avgHr > 0) "${activity.avgHr} bpm" else "—",
                             Modifier
                                 .weight(1f)
                                 .privacyBlur(privacyModeEnabled)
                         )
                         DetailStatTile(
                             stringResource(R.string.stat_load_short),
-                            "${activity.trainingLoad}",
+                            if (activity.trainingLoad > 0) "${activity.trainingLoad}" else "—",
                             Modifier.weight(1f)
                         )
                     }
@@ -180,7 +181,7 @@ fun ActivityDetailScreen(
             // =================================================================
             // SECTION 1: ROUTE & TELEMETRY
             // =================================================================
-            if (activity.gpsPoints.size >= 4 || activity.splits.isNotEmpty() || activity.series.size >= 2) {
+            if (activity.gpsPoints.size >= 4 || activity.distanceMeters > 0.0 || activity.splits.isNotEmpty() || activity.series.size >= 2) {
                 item(key = "section_detail_perf") {
                     GarnewSectionHeader(
                         title = stringResource(R.string.section_detail_performance),
@@ -230,6 +231,21 @@ fun ActivityDetailScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(200.dp)
+                        )
+                    }
+                }
+            } else if (activity.distanceMeters > 0.0) {
+                item(key = "detail_gps_straight") {
+                    GarnewCard(entranceIndex = 1, cornerRadius = GarnewTokens.CardRadius) {
+                        Text(
+                            text = stringResource(R.string.activity_route_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        NoGpsStraightRouteCanvas(
+                            distanceLabel = String.format(locale, "%.2f km", activity.distanceKm),
+                            noGpsLabel = stringResource(R.string.activity_no_exact_gps)
                         )
                     }
                 }

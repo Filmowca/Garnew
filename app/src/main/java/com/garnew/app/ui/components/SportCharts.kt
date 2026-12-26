@@ -377,6 +377,73 @@ fun GpsRouteCanvas(
     }
 }
 
+/**
+ * Honest straight-line distance indicator when no exact GPS polyline track is available.
+ * Never invents synthetic curves or fake map shapes.
+ */
+@Composable
+fun NoGpsStraightRouteCanvas(
+    distanceLabel: String,
+    noGpsLabel: String,
+    modifier: Modifier = Modifier
+) {
+    val semantic = GarnewThemeExtras.semantic
+    val lineColor = MaterialTheme.colorScheme.primary
+    val trackBg = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+        ) {
+            val pad = 16.dp.toPx()
+            val y = size.height / 2f
+            val start = Offset(pad, y)
+            val end = Offset(size.width - pad, y)
+
+            drawLine(
+                color = trackBg,
+                start = start,
+                end = end,
+                strokeWidth = 6.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = lineColor,
+                start = start,
+                end = end,
+                strokeWidth = 3.5.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawCircle(Color.White, 6.dp.toPx(), start)
+            drawCircle(semantic.good, 4.dp.toPx(), start)
+            drawCircle(Color.White, 6.dp.toPx(), end)
+            drawCircle(semantic.alert, 4.dp.toPx(), end)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = noGpsLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = distanceLabel,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
 @Composable
 fun MiniGpsRouteThumbnail(
     points: List<GpsPoint>,

@@ -60,6 +60,14 @@ interface GarminPersonalApiService {
         @Query("endDate") endDate: String
     ): Response<ResponseBody>
 
+    @GET("activity-service/activity/{activityId}/details")
+    suspend fun getActivityDetails(
+        @Header("Authorization") bearerToken: String,
+        @Header("Accept") accept: String = "application/json",
+        @Path("activityId") activityId: String,
+        @Query("maxPolySize") maxPolySize: Int = 300
+    ): Response<ResponseBody>
+
     companion object {
         const val BASE_URL = "https://personal.connectapi.garmin.com/"
         const val TOKEN_ENDPOINT_PATH = "personalapitoken-service/personal-api/personal-api-key/token"

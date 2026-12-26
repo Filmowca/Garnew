@@ -52,7 +52,7 @@ import com.garnew.app.data.local.entity.SupplementIntakeEntity
         NapLogEntity::class,
         StrengthSetEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class GarnewDatabase : RoomDatabase() {
@@ -193,6 +193,15 @@ abstract class GarnewDatabase : RoomDatabase() {
                     )
                     """.trimIndent()
                 )
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `bodyBatteryCurrent` INTEGER")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `bodyBatteryCharged` INTEGER")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `bodyBatteryDrained` INTEGER")
+                db.execSQL("ALTER TABLE `daily_metrics` ADD COLUMN `garminSleepScore` INTEGER")
             }
         }
     }

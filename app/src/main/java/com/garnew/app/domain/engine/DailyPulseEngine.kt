@@ -114,6 +114,27 @@ class DailyPulseEngine @Inject constructor() {
         goalMinutes: Int,
         config: AlgorithmConfig = AlgorithmConfig()
     ): SleepQualityResult {
+        if (metric.sleepDurationMin <= 0) {
+            val apiScore = metric.garminSleepScore?.takeIf { it in 1..100 } ?: 0
+            return SleepQualityResult(
+                score = apiScore,
+                grade = when {
+                    apiScore >= 85 -> SleepQualityGrade.EXCELLENT
+                    apiScore >= 70 -> SleepQualityGrade.GOOD
+                    apiScore >= 55 -> SleepQualityGrade.FAIR
+                    else -> SleepQualityGrade.POOR
+                },
+                durationScore = 0,
+                architectureScore = 0,
+                efficiencyScore = 0,
+                nightRecoveryScore = 0,
+                efficiencyPct = 0,
+                deepPct = 0,
+                remPct = 0,
+                sparkline7d = emptyList()
+            )
+        }
+
         val weights = config.normalizedSleepWeights()
         val durMin = metric.sleepDurationMin.coerceAtLeast(1)
         val durationRatio = (durMin.toDouble() / goalMinutes.coerceAtLeast(300)).coerceIn(0.3, 1.05)
@@ -129,16 +150,34 @@ class DailyPulseEngine @Inject constructor() {
         val efficiencyPct = ((durMin.toDouble() / totalInBed) * 100.0).roundToInt().coerceIn(50, 100)
         val efficiencyScore = (((efficiencyPct - 70.0) / 26.0) * 100.0).roundToInt().coerceIn(15, 100)
 
-        val nightRecoveryScore = (100.0 - ((metric.nightStress - 14).coerceAtLeast(0) * 2.9))
-            .roundToInt()
-            .coerceIn(15, 100)
+        val nightRecoveryScore = if (metric.nightStress > 0) {
+            (100.0 - ((metric.nightStress - 14).coerceAtLeast(0) * 2.9)).roundToInt().coerceIn(15, 100)
+        } else {
+            0
+        }
 
-        val composite = (
-            durationScore * weights.duration +
-                architectureScore * weights.architecture +
-                efficiencyScore * weights.efficiency +
-                nightRecoveryScore * weights.nightRecovery
-            ).roundToInt().coerceIn(10, 100)
+        val computedComposite = if (nightRecoveryScore > 0) {
+            (
+                durationScore * weights.duration +
+                    architectureScore * weights.architecture +
+                    efficiencyScore * weights.efficiency +
+                    nightRecoveryScore * weights.nightRecovery
+                ).roundToInt().coerceIn(10, 100)
+        } else {
+            val wSum = (weights.duration + weights.architecture + weights.efficiency).coerceAtLeast(0.01)
+            (
+                (durationScore * weights.duration +
+                    architectureScore * weights.architecture +
+                    efficiencyScore * weights.efficiency) / wSum
+                ).roundToInt().coerceIn(10, 100)
+        }
+
+        // Prefer Garmin's official Sleep Score when provided by API and default formula is active
+        val composite = if (metric.garminSleepScore != null && metric.garminSleepScore in 1..100 && config.isDefault) {
+            metric.garminSleepScore
+        } else {
+            computedComposite
+        }
 
         val grade = when {
             composite >= 85 -> SleepQualityGrade.EXCELLENT
@@ -169,21 +208,22 @@ class DailyPulseEngine @Inject constructor() {
         sortedMetrics: List<DailyMetric>,
         baseline: BaselineSnapshot?
     ): HrvStatusResult? {
-        if (sortedMetrics.size < 3) return null
-        val hrvWindow = sortedMetrics.takeLast(30).map { it.hrv }
-        val mean = baseline?.hrv?.mean30d ?: hrvWindow.average()
-        val sd = baseline?.hrv?.sd30d?.coerceAtLeast(3.5) ?: run {
+        val validMetrics = sortedMetrics.filter { it.hrv > 0.0 }
+        if (validMetrics.size < 3) return null
+        val hrvWindow = validMetrics.takeLast(30).map { it.hrv }
+        val mean = baseline?.hrv?.takeIf { it.sampleSize > 0 && it.mean30d > 0.0 }?.mean30d ?: hrvWindow.average()
+        val sd = baseline?.hrv?.takeIf { it.sampleSize > 0 }?.sd30d?.coerceAtLeast(3.5) ?: run {
             val variance = hrvWindow.map { (it - mean) * (it - mean) }.average()
             sqrt(variance).coerceAtLeast(3.5)
         }
         val bandLow = ((mean - 0.75 * sd) * 10.0).roundToInt() / 10.0
         val bandHigh = ((mean + 0.75 * sd) * 10.0).roundToInt() / 10.0
 
-        val recent14 = sortedMetrics.takeLast(14)
+        val recent14 = validMetrics.takeLast(14)
         val rollingSeries = recent14.mapIndexed { idx, _ ->
-            val endPos = sortedMetrics.size - recent14.size + idx
+            val endPos = validMetrics.size - recent14.size + idx
             val startPos = (endPos - 6).coerceAtLeast(0)
-            val avg = sortedMetrics.subList(startPos, endPos + 1).map { it.hrv }.average()
+            val avg = validMetrics.subList(startPos, endPos + 1).map { it.hrv }.average()
             (avg * 10.0).roundToInt() / 10.0
         }
         val latestRolling = rollingSeries.last()
@@ -252,8 +292,9 @@ class DailyPulseEngine @Inject constructor() {
         val napCredit = (todayNapMin * 0.6).roundToInt().coerceIn(0, 50)
         val tonightNeed = (baseGoalMin + strainBonus + debtPayback - napCredit).coerceIn(360, 600)
 
-        val avgWakeMin = if (recent7.isNotEmpty()) {
-            recent7.map { it.wakeTimeMin }.average().roundToInt().coerceIn(300, 600)
+        val validWake = recent7.filter { it.sleepDurationMin > 0 && it.wakeTimeMin > 0 }
+        val avgWakeMin = if (validWake.isNotEmpty()) {
+            validWake.map { it.wakeTimeMin }.average().roundToInt().coerceIn(300, 600)
         } else 415
         val rawBed = (avgWakeMin - (tonightNeed + 15) + 1440) % 1440
         val roundedBed = (((rawBed + 2) / 5) * 5) % 1440
@@ -277,7 +318,10 @@ class DailyPulseEngine @Inject constructor() {
         config: AlgorithmConfig
     ): SleepQualityResult {
         val base = scoreSingleNightSleep(latest, goalMin, config)
-        val spark = recent7.map { scoreSingleNightSleep(it, goalMin, config).score.toFloat() }
+        val spark = recent7
+            .map { scoreSingleNightSleep(it, goalMin, config).score }
+            .filter { it > 0 }
+            .map { it.toFloat() }
         return base.copy(sparkline7d = spark)
     }
 
@@ -289,27 +333,67 @@ class DailyPulseEngine @Inject constructor() {
         napBbBoost: Int,
         nowTime: LocalTime
     ): BodyBatterySummary {
+        val stressLevel = when {
+            latest.avgStress <= 0 -> HealthRadarLevel.NORMAL
+            latest.avgStress >= 46 -> HealthRadarLevel.ALERT
+            latest.avgStress >= 31 -> HealthRadarLevel.CAUTION
+            else -> HealthRadarLevel.NORMAL
+        }
+        val spark = recent7.mapNotNull {
+            val v = it.bodyBatteryCurrent ?: it.bodyBatteryMorning.takeIf { m -> m > 0 } ?: it.bodyBatteryMax.takeIf { m -> m > 0 }
+            v?.toFloat()
+        }
+
+        // Case 1: Real Garmin API Body Battery (exact mostRecentValue / chargedValue / drainedValue — ZERO clock simulation!)
+        val apiCurrent = latest.bodyBatteryCurrent?.takeIf { it > 0 }
+        if (apiCurrent != null) {
+            val peak = latest.bodyBatteryMax.takeIf { it > 0 }?.coerceAtLeast(apiCurrent) ?: apiCurrent
+            val low = latest.bodyBatteryMin.takeIf { it > 0 }?.coerceAtMost(apiCurrent) ?: apiCurrent
+            val current = (apiCurrent + napBbBoost).coerceIn(1, 100)
+            val charge = latest.bodyBatteryCharged ?: (peak - (prevDay?.bodyBatteryMin?.takeIf { it > 0 } ?: low)).coerceAtLeast(0)
+            val drain = latest.bodyBatteryDrained ?: (peak - apiCurrent).coerceAtLeast(0)
+            return BodyBatterySummary(
+                currentLevel = current,
+                morningPeak = peak,
+                minToday = low,
+                overnightCharge = charge,
+                todayDrain = drain,
+                avgStress = latest.avgStress,
+                stressLevel = stressLevel,
+                sparkline7d = spark
+            )
+        }
+
+        // Case 2: No Body Battery data at all -> return 0 (UI shows "—" / No data)
+        if (latest.bodyBatteryMax <= 0 && latest.bodyBatteryMorning <= 0) {
+            return BodyBatterySummary(
+                currentLevel = 0,
+                morningPeak = 0,
+                minToday = 0,
+                overnightCharge = latest.bodyBatteryCharged ?: 0,
+                todayDrain = latest.bodyBatteryDrained ?: 0,
+                avgStress = latest.avgStress,
+                stressLevel = stressLevel,
+                sparkline7d = spark
+            )
+        }
+
+        // Case 3: Demo / historical peak+min estimate
         val peak = latest.bodyBatteryMax.coerceIn(latest.bodyBatteryMorning, 100)
         val low = latest.bodyBatteryMin.coerceIn(5, peak)
-        val prevLow = prevDay?.bodyBatteryMin ?: (latest.bodyBatteryMorning - 38).coerceAtLeast(12)
-        val overnightCharge = (peak - prevLow).coerceIn(5, 95)
+        val prevLow = prevDay?.bodyBatteryMin?.takeIf { it > 0 } ?: (latest.bodyBatteryMorning - 38).coerceAtLeast(12)
+        val overnightCharge = latest.bodyBatteryCharged ?: (peak - prevLow).coerceIn(5, 95)
 
         val hourDecimal = nowTime.hour + nowTime.minute / 60.0
         val dayProgress = ((hourDecimal - 7.0) / 15.0).coerceIn(0.0, 1.0)
         val workoutLoadToday = todayActs.sumOf { it.trainingLoad }
-        val stressFactor = (latest.avgStress / 45.0).coerceIn(0.5, 1.35)
+        val stressFactor = if (latest.avgStress > 0) (latest.avgStress / 45.0).coerceIn(0.5, 1.35) else 0.75
         val loadFactor = (workoutLoadToday / 140.0).coerceIn(0.0, 0.35)
         val effectiveDrainFrac = (dayProgress * 0.78 * stressFactor + loadFactor).coerceIn(0.0, 1.0)
 
         val baseCurrent = (peak - ((peak - low) * effectiveDrainFrac).roundToInt()).coerceIn(low, peak)
         val current = (baseCurrent + napBbBoost).coerceIn(low, 100)
-        val todayDrain = (peak - baseCurrent).coerceAtLeast(0)
-
-        val stressLevel = when {
-            latest.avgStress >= 46 -> HealthRadarLevel.ALERT
-            latest.avgStress >= 31 -> HealthRadarLevel.CAUTION
-            else -> HealthRadarLevel.NORMAL
-        }
+        val todayDrain = latest.bodyBatteryDrained ?: (peak - baseCurrent).coerceAtLeast(0)
 
         return BodyBatterySummary(
             currentLevel = current,
@@ -319,7 +403,7 @@ class DailyPulseEngine @Inject constructor() {
             todayDrain = todayDrain,
             avgStress = latest.avgStress,
             stressLevel = stressLevel,
-            sparkline7d = recent7.map { it.bodyBatteryMorning.toFloat() }
+            sparkline7d = spark
         )
     }
 
@@ -328,21 +412,30 @@ class DailyPulseEngine @Inject constructor() {
         recent7: List<DailyMetric>,
         baseline: BaselineSnapshot?
     ): HeartAndAnsSummary {
-        val rhrBase = baseline?.rhr?.mean30d?.roundToInt()
-            ?: recent7.map { it.rhr }.average().roundToInt().coerceAtLeast(40)
-        val hrvBase = baseline?.hrv?.mean30d
-            ?: recent7.map { it.hrv }.average().coerceAtLeast(15.0)
+        val validRhr7 = recent7.map { it.rhr }.filter { it > 0 }
+        val validHrv7 = recent7.map { it.hrv }.filter { it > 0.0 }
 
-        val rhrDelta = latest.rhr - rhrBase
-        val hrvDeltaPct = if (hrvBase > 1.0) {
+        val rhrBase = baseline?.rhr?.takeIf { it.sampleSize > 0 && it.mean30d > 0.0 }?.mean30d?.roundToInt()
+            ?: if (validRhr7.isNotEmpty()) validRhr7.average().roundToInt() else 0
+        val hrvBase = baseline?.hrv?.takeIf { it.sampleSize > 0 && it.mean30d > 0.0 }?.mean30d
+            ?: if (validHrv7.isNotEmpty()) validHrv7.average() else 0.0
+
+        val rhrDelta = if (latest.rhr > 0 && rhrBase > 0) latest.rhr - rhrBase else 0
+        val hrvDeltaPct = if (latest.hrv > 0.0 && hrvBase > 1.0) {
             (((latest.hrv - hrvBase) / hrvBase) * 100.0).roundToInt()
         } else 0
 
-        val hrvZ = baseline?.hrv?.zScore ?: ((latest.hrv - hrvBase) / 8.0)
-        val rhrZ = baseline?.rhr?.zScore ?: ((latest.rhr - rhrBase) / 3.0)
-        val stressZ = baseline?.nightStress?.zScore ?: ((latest.nightStress - 16.0) / 5.0)
+        val hrvZ = if (latest.hrv > 0.0) {
+            baseline?.hrv?.takeIf { it.sampleSize > 0 }?.zScore ?: if (hrvBase > 0.0) ((latest.hrv - hrvBase) / 8.0) else 0.0
+        } else 0.0
+        val rhrZ = if (latest.rhr > 0) {
+            baseline?.rhr?.takeIf { it.sampleSize > 0 }?.zScore ?: if (rhrBase > 0) ((latest.rhr - rhrBase) / 3.0) else 0.0
+        } else 0.0
+        val stressZ = if (latest.nightStress > 0) {
+            baseline?.nightStress?.takeIf { it.sampleSize > 0 }?.zScore ?: ((latest.nightStress - 16.0) / 5.0)
+        } else 0.0
         val rawAns = ((hrvZ * 0.50) - (rhrZ * 0.35) - (stressZ * 0.15)) * 42.0
-        val ansScore = rawAns.roundToInt().coerceIn(-100, 100)
+        val ansScore = if (latest.rhr > 0 || latest.hrv > 0.0) rawAns.roundToInt().coerceIn(-100, 100) else 0
 
         val ansState = when {
             ansScore >= 18 -> AnsBalanceState.RESTORATIVE
@@ -359,8 +452,8 @@ class DailyPulseEngine @Inject constructor() {
             hrvDeltaPct = hrvDeltaPct,
             ansBalanceScore = ansScore,
             ansState = ansState,
-            rhrSparkline7d = recent7.map { it.rhr.toFloat() },
-            hrvSparkline7d = recent7.map { it.hrv.toFloat() }
+            rhrSparkline7d = validRhr7.map { it.toFloat() },
+            hrvSparkline7d = validHrv7.map { it.toFloat() }
         )
     }
 

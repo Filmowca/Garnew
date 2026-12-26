@@ -1073,4 +1073,6 @@
     <string name="algo_chip_sleep">Sen</string>
     <string name="algo_chip_strain">Wysiłek</string>
     <string name="algo_chip_recovery">Regen.</string>
+    <string name="no_data_short">Brak danych</string>
+    <string name="activity_no_exact_gps">Brak dokładnego śladu GPS</string>
 </resources>

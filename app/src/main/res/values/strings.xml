@@ -1073,4 +1073,6 @@
     <string name="algo_chip_sleep">Sleep</string>
     <string name="algo_chip_strain">Strain</string>
     <string name="algo_chip_recovery">Recovery</string>
+    <string name="no_data_short">No data</string>
+    <string name="activity_no_exact_gps">No exact GPS track</string>
 </resources>

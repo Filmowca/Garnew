@@ -88,7 +88,11 @@ data class DailyMetric(
     val respirationRate: Double,
     val spo2: Double,
     val intensityMinutesModerate: Int,
-    val intensityMinutesVigorous: Int
+    val intensityMinutesVigorous: Int,
+    val bodyBatteryCurrent: Int? = null,
+    val bodyBatteryCharged: Int? = null,
+    val bodyBatteryDrained: Int? = null,
+    val garminSleepScore: Int? = null
 ) {
     val totalIntensityMinutes: Int
         get() = intensityMinutesModerate + intensityMinutesVigorous * 2

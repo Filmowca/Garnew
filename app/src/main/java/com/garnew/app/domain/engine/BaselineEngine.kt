@@ -116,15 +116,39 @@ class BaselineEngine @Inject constructor(
         higherIsBetter: Boolean,
         formatAsPercent: Boolean
     ): BaselineMetric {
-        val mean = if (values.isNotEmpty()) values.average() else current
-        val variance = if (values.size > 1) {
-            values.sumOf { (it - mean) * (it - mean) } / (values.size - 1)
+        val unit = text.metricUnit(key)
+        val isPhysiological = key != "steps"
+        val validValues = if (isPhysiological) values.filter { it > 0.0 } else values.filter { it >= 0.0 }
+        val hasCurrent = if (isPhysiological) current > 0.0 else current >= 0.0
+
+        if (!hasCurrent) {
+            val mean = if (validValues.isNotEmpty()) validValues.average() else 0.0
+            return BaselineMetric(
+                key = key,
+                label = text.metricLabel(key),
+                unit = unit,
+                currentValue = 0.0,
+                mean30d = mean,
+                sd30d = minFloorSd,
+                zScore = 0.0,
+                status = MetricStatus.NORMAL,
+                formattedDelta = "—",
+                normalLow = (mean - minFloorSd).coerceAtLeast(0.0),
+                normalHigh = mean + minFloorSd,
+                higherIsBetter = higherIsBetter,
+                sampleSize = 0
+            )
+        }
+
+        val mean = if (validValues.isNotEmpty()) validValues.average() else current
+        val variance = if (validValues.size > 1) {
+            validValues.sumOf { (it - mean) * (it - mean) } / (validValues.size - 1)
         } else {
             0.0
         }
         val rawSd = sqrt(variance)
         val effectiveSd = max(rawSd, minFloorSd)
-        val zScore = (current - mean) / effectiveSd
+        val zScore = if (validValues.isNotEmpty()) (current - mean) / effectiveSd else 0.0
 
         val status = when {
             zScore < -1.0 -> MetricStatus.BELOW_NORMAL
@@ -132,9 +156,12 @@ class BaselineEngine @Inject constructor(
             else -> MetricStatus.NORMAL
         }
 
-        val unit = text.metricUnit(key)
         val diff = current - mean
-        val formattedDelta = formatDelta(key, diff, mean, unit, formatAsPercent)
+        val formattedDelta = if (validValues.isNotEmpty()) {
+            formatDelta(key, diff, mean, unit, formatAsPercent)
+        } else {
+            "—"
+        }
 
         return BaselineMetric(
             key = key,
@@ -149,7 +176,7 @@ class BaselineEngine @Inject constructor(
             normalLow = mean - effectiveSd,
             normalHigh = mean + effectiveSd,
             higherIsBetter = higherIsBetter,
-            sampleSize = values.size
+            sampleSize = validValues.size
         )
     }
 

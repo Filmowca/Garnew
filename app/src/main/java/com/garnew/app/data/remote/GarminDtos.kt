@@ -18,7 +18,10 @@ data class GarminDailySummaryDto(
     @SerialName("vigorousIntensityDurationInSeconds") val vigorousIntensitySeconds: Int = 0,
     @SerialName("bodyBatteryHighestValue") val bodyBatteryMax: Int? = null,
     @SerialName("bodyBatteryLowestValue") val bodyBatteryMin: Int? = null,
-    @SerialName("bodyBatteryChargedValue") val bodyBatteryMorning: Int? = null,
+    @SerialName("bodyBatteryMostRecentValue") val bodyBatteryCurrent: Int? = null,
+    @SerialName("bodyBatteryChargedValue") val bodyBatteryCharged: Int? = null,
+    @SerialName("bodyBatteryDrainedValue") val bodyBatteryDrained: Int? = null,
+    val bodyBatteryMorning: Int? = null,
     @SerialName("averageSpo2") val averageSpo2: Double? = null,
     @SerialName("averageRespirationValue") val averageRespiration: Double? = null
 )
@@ -35,7 +38,8 @@ data class GarminSleepSummaryDto(
     @SerialName("startTimeOffsetInSeconds") val startTimeOffsetSec: Int = 0,
     @SerialName("avgSleepStress") val avgSleepStress: Double? = null,
     @SerialName("averageRespirationValue") val avgRespiration: Double? = null,
-    @SerialName("averageSpO2Value") val avgSpo2: Double? = null
+    @SerialName("averageSpO2Value") val avgSpo2: Double? = null,
+    val sleepScoreOverall: Int? = null
 )
 
 @Serializable
@@ -48,12 +52,17 @@ data class GarminHrvSummaryDto(
 @Serializable
 data class GarminActivityDto(
     @SerialName("activityId") val activityId: String = "",
-    @SerialName("activityName") val activityName: String = "Aktywność",
+    @SerialName("activityName") val activityName: String = "Activity",
     @SerialName("activityType") val activityType: String = "OTHER",
     @SerialName("startTimeInSeconds") val startTimeEpochSec: Long = 0L,
     @SerialName("durationInSeconds") val durationInSeconds: Int = 0,
     @SerialName("distanceInMeters") val distanceInMeters: Double = 0.0,
     @SerialName("averageHeartRateInBeatsPerMinute") val averageHeartRate: Int = 0,
+    val maxHeartRate: Int = 0,
+    val elevationGainMeters: Double = 0.0,
+    val aerobicEffect: Double = 0.0,
+    val anaerobicEffect: Double = 0.0,
+    val vo2MaxEstimate: Double? = null,
     @SerialName("activeKilocalories") val calories: Int = 0,
     @SerialName("activityTrainingLoad") val trainingLoad: Double = 0.0
 )

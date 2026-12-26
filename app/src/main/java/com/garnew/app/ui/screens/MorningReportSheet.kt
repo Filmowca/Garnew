@@ -78,14 +78,14 @@ fun MorningReportSheet(
                 icon = Icons.Rounded.WbSunny,
                 tint = MaterialTheme.colorScheme.primary,
                 label = stringResource(R.string.ring_readiness),
-                value = "${readiness.score}%",
+                value = if (readiness.score > 0) "${readiness.score}%" else "—",
                 modifier = Modifier.weight(1f)
             )
             MorningMiniTile(
                 icon = Icons.Rounded.Bedtime,
                 tint = sem.sleepAccent,
                 label = stringResource(R.string.sleep_quality_title),
-                value = "${pulse.sleepQuality.score}/100",
+                value = if (pulse.sleepQuality.score > 0) "${pulse.sleepQuality.score}/100" else "—",
                 modifier = Modifier.weight(1f)
             )
         }
@@ -105,7 +105,7 @@ fun MorningReportSheet(
                 icon = Icons.Rounded.BatteryChargingFull,
                 tint = sem.caution,
                 label = stringResource(R.string.bb_title),
-                value = "${pulse.bodyBattery.morningPeak}",
+                value = if (pulse.bodyBattery.currentLevel > 0) "${pulse.bodyBattery.currentLevel}" else "—",
                 modifier = Modifier.weight(1f)
             )
         }

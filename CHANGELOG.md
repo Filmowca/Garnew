@@ -2,6 +2,13 @@
 
 All notable changes to **Garnew** are documented in this file.
 
+## [1.3.2] - 2026-12-26
+
+### Fixed
+- **Strict Zero-Fabrication API Sync ("No data" by default):** Removed all hardcoded fallback values (`58 bpm`, `55 ms`, `7h 00m`, `Body Battery 75`, `Stress 30`, `Resp 14.0`, `SpO2 96.5%`) in `GarminDtoMapper`. Missing measurements remain `0`/`null`, are ignored by Baseline/Radar/Readiness/FitnessAge/DailyPulse engines so they never distort averages or trigger false alerts, and render honestly as `—` / *No data*.
+- **Exact Garmin Body Battery & Sleep Score (Room v5 `MIGRATION_4_5`):** Stored and displayed Garmin's exact `mostRecentValue`, `chargedValue`, `drainedValue`, and `sleepScores.overall.value` directly instead of simulating Body Battery drain by clock hour or confusing `chargedValue` with morning peak.
+- **Honest GPS Route Rendering (No Synthetic Blobs):** Fetches real `geoPolylineDTO.polyline` coordinates from Garmin `activity-service/activity/{id}/details` when available, removes synthetic blob shapes, and displays a clean straight route line (*No exact GPS track*) whenever no exact GPS track exists.
+
 ## [1.3.1] - 2026-12-26
 
 ### Added

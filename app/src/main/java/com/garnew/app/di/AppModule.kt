@@ -60,7 +60,11 @@ object AppModule {
             GarnewDatabase::class.java,
             "garnew_wellness.db"
         )
-            .addMigrations(GarnewDatabase.MIGRATION_2_3, GarnewDatabase.MIGRATION_3_4)
+            .addMigrations(
+                GarnewDatabase.MIGRATION_2_3,
+                GarnewDatabase.MIGRATION_3_4,
+                GarnewDatabase.MIGRATION_4_5
+            )
             .fallbackToDestructiveMigration()
             .build()
 

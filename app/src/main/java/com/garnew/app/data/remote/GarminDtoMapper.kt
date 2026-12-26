@@ -1,7 +1,9 @@
 package com.garnew.app.data.remote
 
+import com.garnew.app.data.local.encodeGpsPoints
 import com.garnew.app.data.local.entity.ActivityEntity
 import com.garnew.app.data.local.entity.DailyMetricEntity
+import com.garnew.app.domain.model.GpsPoint
 import com.garnew.app.domain.text.CanonicalTags
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -89,10 +91,17 @@ object GarminDtoMapper {
             val bbMin = bb?.int("minValue")
                 ?: bb?.int("lowestValue")
                 ?: obj.int("bodyBatteryLowestValue")
-            val bbMorning = bb?.int("mostRecentValue")
-                ?: bb?.int("chargedValue")
-                ?: bbMax
+            val bbCurrent = bb?.int("mostRecentValue")
+                ?: bb?.int("latestValue")
+                ?: obj.int("bodyBatteryMostRecentValue")
+            val bbCharged = bb?.int("chargedValue")
                 ?: obj.int("bodyBatteryChargedValue")
+            val bbDrained = bb?.int("drainedValue")
+                ?: obj.int("bodyBatteryDrainedValue")
+            // Morning / peak reference is maxValue (never chargedValue, which is a delta "+X")
+            val bbMorning = bb?.int("atWakeTimeValue")
+                ?: bbMax
+                ?: bbCurrent
 
             val modSec = (intensity?.int("moderate") ?: obj.int("moderateIntensityMinutes"))?.times(60)
                 ?: obj.int("moderateIntensityDurationInSeconds")
@@ -109,6 +118,7 @@ object GarminDtoMapper {
             val avgResp = resp?.dbl("avgValue")
                 ?: resp?.dbl("average")
                 ?: obj.dbl("averageRespirationValue")
+                ?: obj.dbl("averageRespiration")
                 ?: obj.dbl("avgWakingRespirationValue")
 
             GarminDailySummaryDto(
@@ -120,6 +130,9 @@ object GarminDtoMapper {
                 vigorousIntensitySeconds = vigSec,
                 bodyBatteryMax = bbMax,
                 bodyBatteryMin = bbMin,
+                bodyBatteryCurrent = bbCurrent,
+                bodyBatteryCharged = bbCharged,
+                bodyBatteryDrained = bbDrained,
                 bodyBatteryMorning = bbMorning,
                 averageSpo2 = avgSpo2,
                 averageRespiration = avgResp
@@ -162,9 +175,12 @@ object GarminDtoMapper {
             val avgStress = obj.dbl("avgSleepStress")
             val avgResp = obj.obj("respirationEstimation")?.dbl("average")
                 ?: obj.dbl("averageRespirationValue")
+                ?: obj.dbl("averageRespiration")
             val avgSpo2 = obj.obj("spo2Estimation")?.dbl("average")
                 ?: obj.dbl("averageSpO2Value")
                 ?: obj.dbl("averageSpo2")
+            val sleepScoreOverall = obj.obj("sleepScores")?.obj("overall")?.int("value")
+                ?: obj.int("overallSleepScore")
 
             GarminSleepSummaryDto(
                 calendarDate = date.take(10),
@@ -177,7 +193,8 @@ object GarminDtoMapper {
                 startTimeOffsetSec = offsetSec,
                 avgSleepStress = avgStress,
                 avgRespiration = avgResp,
-                avgSpo2 = avgSpo2
+                avgSpo2 = avgSpo2,
+                sleepScoreOverall = sleepScoreOverall
             )
         }
     }
@@ -219,6 +236,15 @@ object GarminDtoMapper {
             val avgHr = obj.dbl("averageHR")?.roundToInt()
                 ?: obj.int("averageHeartRateInBeatsPerMinute")
                 ?: 0
+            val maxHr = obj.dbl("maxHR")?.roundToInt()
+                ?: obj.int("maxHeartRateInBeatsPerMinute")
+                ?: 0
+            val elevGain = obj.dbl("elevationGain")
+                ?: obj.dbl("totalElevationGainInMeters")
+                ?: 0.0
+            val aeroTe = obj.dbl("aerobicTrainingEffect") ?: 0.0
+            val anaeroTe = obj.dbl("anaerobicTrainingEffect") ?: 0.0
+            val vo2 = obj.dbl("vO2MaxValue") ?: obj.dbl("vo2Max")
             val calories = obj.dbl("calories")?.roundToInt()
                 ?: obj.int("activeKilocalories")
                 ?: 0
@@ -236,6 +262,11 @@ object GarminDtoMapper {
                 durationInSeconds = durationSec,
                 distanceInMeters = distanceM,
                 averageHeartRate = avgHr,
+                maxHeartRate = maxHr,
+                elevationGainMeters = elevGain,
+                aerobicEffect = aeroTe,
+                anaerobicEffect = anaeroTe,
+                vo2MaxEstimate = vo2,
                 calories = calories,
                 trainingLoad = trainingLoad
             )
@@ -268,16 +299,21 @@ object GarminDtoMapper {
 
             val (bedtimeOffsetMin, wakeTimeMin) = computeBedAndWakeMinutes(sleep)
 
-            val bbMax = (daily?.bodyBatteryMax ?: daily?.bodyBatteryMorning ?: 75).coerceIn(5, 100)
-            val bbMorning = (daily?.bodyBatteryMorning ?: bbMax).coerceIn(5, 100)
-            val bbMin = (daily?.bodyBatteryMin ?: (bbMorning - 45).coerceAtLeast(10)).coerceIn(5, 100)
+            // STRICT ZERO-FABRICATION: Never invent fake defaults (e.g. 58 bpm / 55 ms / 7h / BB 75).
+            // Missing values stay 0 / null so engines skip them and UI displays "—" / "No data".
+            val bbMax = (daily?.bodyBatteryMax ?: 0).coerceIn(0, 100)
+            val bbMin = (daily?.bodyBatteryMin ?: 0).coerceIn(0, 100)
+            val bbCurrent = daily?.bodyBatteryCurrent?.takeIf { it > 0 }?.coerceIn(1, 100)
+            val bbCharged = daily?.bodyBatteryCharged?.takeIf { it >= 0 }?.coerceIn(0, 100)
+            val bbDrained = daily?.bodyBatteryDrained?.takeIf { it >= 0 }?.coerceIn(0, 100)
+            val bbMorning = (daily?.bodyBatteryMorning ?: bbMax.takeIf { it > 0 } ?: bbCurrent ?: 0).coerceIn(0, 100)
 
             DailyMetricEntity(
                 dateIso = dateIso,
                 steps = (daily?.steps ?: 0).coerceAtLeast(0),
-                rhr = (daily?.restingHeartRate ?: 58).coerceIn(35, 130),
-                hrv = (hrv?.lastNightAvg ?: hrv?.weeklyAvg ?: 55.0).coerceIn(10.0, 200.0),
-                sleepDurationMin = if (sleepDurationMin > 0) sleepDurationMin else 420,
+                rhr = (daily?.restingHeartRate?.takeIf { it in 25..180 } ?: 0),
+                hrv = (hrv?.lastNightAvg ?: hrv?.weeklyAvg)?.takeIf { it in 5.0..250.0 } ?: 0.0,
+                sleepDurationMin = sleepDurationMin,
                 deepSleepMin = deepMin,
                 remSleepMin = remMin,
                 lightSleepMin = if (lightMin > 0) lightMin else (sleepDurationMin - deepMin - remMin).coerceAtLeast(0),
@@ -287,17 +323,21 @@ object GarminDtoMapper {
                 bodyBatteryMorning = bbMorning,
                 bodyBatteryMin = bbMin,
                 bodyBatteryMax = bbMax,
-                avgStress = (daily?.averageStressLevel ?: 30).coerceIn(1, 100),
-                nightStress = (sleep?.avgSleepStress?.roundToInt() ?: ((daily?.averageStressLevel ?: 28) / 2)).coerceIn(1, 100),
-                respirationRate = (sleep?.avgRespiration ?: daily?.averageRespiration ?: 14.0).coerceIn(8.0, 30.0),
-                spo2 = (sleep?.avgSpo2 ?: daily?.averageSpo2 ?: 96.5).coerceIn(80.0, 100.0),
+                avgStress = (daily?.averageStressLevel?.takeIf { it in 1..100 } ?: 0),
+                nightStress = (sleep?.avgSleepStress?.roundToInt()?.takeIf { it in 1..100 } ?: 0),
+                respirationRate = (sleep?.avgRespiration ?: daily?.averageRespiration)?.takeIf { it in 4.0..45.0 } ?: 0.0,
+                spo2 = (sleep?.avgSpo2 ?: daily?.averageSpo2)?.takeIf { it in 70.0..100.0 } ?: 0.0,
                 intensityMinutesModerate = ((daily?.moderateIntensitySeconds ?: 0) / 60).coerceAtLeast(0),
-                intensityMinutesVigorous = ((daily?.vigorousIntensitySeconds ?: 0) / 60).coerceAtLeast(0)
+                intensityMinutesVigorous = ((daily?.vigorousIntensitySeconds ?: 0) / 60).coerceAtLeast(0),
+                bodyBatteryCurrent = bbCurrent,
+                bodyBatteryCharged = bbCharged,
+                bodyBatteryDrained = bbDrained,
+                garminSleepScore = sleep?.sleepScoreOverall?.takeIf { it in 1..100 }
             )
         }
     }
 
-    fun mapActivity(dto: GarminActivityDto): ActivityEntity {
+    fun mapActivity(dto: GarminActivityDto, gpsPoints: List<GpsPoint> = emptyList()): ActivityEntity {
         val date = if (dto.startTimeEpochSec > 0L) {
             Instant.ofEpochSecond(dto.startTimeEpochSec)
                 .atZone(ZoneId.systemDefault())
@@ -325,18 +365,59 @@ object GarminDtoMapper {
             durationMin = (dto.durationInSeconds / 60).coerceAtLeast(1),
             distanceMeters = dto.distanceInMeters.coerceAtLeast(0.0),
             avgHr = dto.averageHeartRate.coerceIn(0, 230),
+            maxHr = dto.maxHeartRate.coerceIn(0, 240),
+            elevationGainMeters = dto.elevationGainMeters.coerceAtLeast(0.0),
+            aerobicEffect = dto.aerobicEffect.coerceIn(0.0, 5.0),
+            anaerobicEffect = dto.anaerobicEffect.coerceIn(0.0, 5.0),
+            vo2MaxEstimate = dto.vo2MaxEstimate?.takeIf { it in 15.0..95.0 },
             calories = dto.calories.coerceAtLeast(0),
-            trainingLoad = dto.trainingLoad.roundToInt().coerceAtLeast(0)
+            trainingLoad = dto.trainingLoad.roundToInt().coerceAtLeast(0),
+            gpsPointsJson = if (gpsPoints.size >= 4) encodeGpsPoints(gpsPoints) else "",
+            source = "GARMIN_API"
         )
     }
 
+    /**
+     * Parses real GPS polyline coordinates from Garmin `activity-service/activity/{id}/details`
+     * (`geoPolylineDTO.polyline[]`). Returns empty list if no exact GPS track exists.
+     */
+    fun parseActivityGpsPolylineJson(rawJson: String): List<GpsPoint> {
+        if (rawJson.isBlank()) return emptyList()
+        val root = runCatching { lenientJson.parseToJsonElement(rawJson) as? JsonObject }.getOrNull() ?: return emptyList()
+        val polyArr = root.obj("geoPolylineDTO")?.get("polyline") as? JsonArray
+            ?: root["polyline"] as? JsonArray
+            ?: return emptyList()
+        val parsed = polyArr.mapNotNull { el ->
+            val pt = el as? JsonObject ?: return@mapNotNull null
+            val lat = pt.dbl("lat") ?: pt.dbl("latitude") ?: return@mapNotNull null
+            val lon = pt.dbl("lon") ?: pt.dbl("longitude") ?: return@mapNotNull null
+            if (lat == 0.0 && lon == 0.0) return@mapNotNull null
+            GpsPoint(
+                lat = lat,
+                lon = lon,
+                elevationM = pt.dbl("altitude") ?: pt.dbl("elevation") ?: 0.0
+            )
+        }
+        if (parsed.size <= 240) return parsed
+        val step = (parsed.size.toDouble() / 240.0).coerceAtLeast(1.0)
+        return (0 until 240).map { i -> parsed[(i * step).toInt().coerceAtMost(parsed.lastIndex)] }
+    }
+
+    /** Safe key-only schema fingerprint for API Debug (contains zero personal metric values). */
+    fun summarizeTopKeys(rawJson: String, wrapperKeys: List<String>): String {
+        val items = extractObjectArray(rawJson, wrapperKeys)
+        val first = items.firstOrNull() ?: return "empty"
+        return first.keys.take(12).joinToString(",")
+    }
+
     private fun computeBedAndWakeMinutes(sleep: GarminSleepSummaryDto?): Pair<Int, Int> {
-        val startSec = sleep?.startTimeEpochSec ?: return (-45 to 415)
+        val startSec = sleep?.startTimeEpochSec ?: return (0 to 0)
+        if (sleep.durationInSeconds <= 0) return (0 to 0)
         val zoneOffset = ZoneOffset.ofTotalSeconds(sleep.startTimeOffsetSec.coerceIn(-18 * 3600, 18 * 3600))
         val startLocal = Instant.ofEpochSecond(startSec).atOffset(zoneOffset).toLocalTime()
         val rawMinutes = startLocal.hour * 60 + startLocal.minute
         val bedtimeOffset = if (rawMinutes >= 12 * 60) rawMinutes - 24 * 60 else rawMinutes
-        val durationMin = (sleep.durationInSeconds / 60).coerceAtLeast(180)
+        val durationMin = (sleep.durationInSeconds / 60).coerceAtLeast(1)
         val wakeTime = ((bedtimeOffset + durationMin + 24 * 60) % (24 * 60))
         return bedtimeOffset to wakeTime
     }

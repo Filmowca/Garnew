@@ -37,35 +37,50 @@ class ReadinessEngine @Inject constructor(
         val zSens = safeCfg.readinessZScoreSensitivity
         val weights = safeCfg.normalizedReadinessWeights()
 
-        val hrvScore = (75.0 + baseline.hrv.zScore * zSens).coerceIn(15.0, 100.0)
-        val rhrScore = (75.0 - baseline.rhr.zScore * zSens).coerceIn(15.0, 100.0)
+        val hasHrv = today.hrv > 0.0
+        val hasRhr = today.rhr > 0
+        val hasSleep = today.sleepDurationMin > 0
+        val bbVal = today.bodyBatteryCurrent?.takeIf { it > 0 }
+            ?: today.bodyBatteryMorning.takeIf { it > 0 }
+            ?: today.bodyBatteryMax.takeIf { it > 0 }
+            ?: 0
+        val hasBb = bbVal > 0
+
+        val hrvScore = if (hasHrv) (75.0 + baseline.hrv.zScore * zSens).coerceIn(15.0, 100.0) else 0.0
+        val rhrScore = if (hasRhr) (75.0 - baseline.rhr.zScore * zSens).coerceIn(15.0, 100.0) else 0.0
 
         val goalMinutes = (profile.sleepGoalHours * 60.0).roundToInt().coerceAtLeast(300)
-        val sleepRatio = (today.sleepDurationMin.toDouble() / goalMinutes).coerceIn(0.4, 1.15)
-        val restorativeRatio = if (today.sleepDurationMin > 0) {
-            (today.deepSleepMin + today.remSleepMin).toDouble() / today.sleepDurationMin
+        val sleepScore = if (hasSleep) {
+            val sleepRatio = (today.sleepDurationMin.toDouble() / goalMinutes).coerceIn(0.4, 1.15)
+            val restorativeRatio = (today.deepSleepMin + today.remSleepMin).toDouble() / today.sleepDurationMin
+            val qualityFactor = (restorativeRatio / 0.42).coerceIn(0.55, 1.1)
+            ((sleepRatio * 0.68 + qualityFactor * 0.32) * 92.0).coerceIn(15.0, 100.0)
+        } else 0.0
+        val bbScore = if (hasBb) bbVal.toDouble().coerceIn(10.0, 100.0) else 0.0
+
+        // Re-normalize across ONLY metrics actually reported by Garmin (zero fabrication!)
+        var weightedNum = 0.0
+        var activeWeight = 0.0
+        if (hasHrv) { weightedNum += hrvScore * weights.hrv; activeWeight += weights.hrv }
+        if (hasRhr) { weightedNum += rhrScore * weights.rhr; activeWeight += weights.rhr }
+        if (hasSleep) { weightedNum += sleepScore * weights.sleep; activeWeight += weights.sleep }
+        if (hasBb) { weightedNum += bbScore * weights.bodyBattery; activeWeight += weights.bodyBattery }
+
+        var weightedScore = if (activeWeight > 0.0) {
+            (weightedNum / activeWeight).roundToInt().coerceIn(5, 100)
         } else {
-            0.35
+            0
         }
-        val qualityFactor = (restorativeRatio / 0.42).coerceIn(0.55, 1.1)
-        val sleepScore = ((sleepRatio * 0.68 + qualityFactor * 0.32) * 92.0).coerceIn(15.0, 100.0)
-        val bbScore = today.bodyBatteryMorning.toDouble().coerceIn(10.0, 100.0)
 
-        var weightedScore = (
-            hrvScore * weights.hrv +
-                rhrScore * weights.rhr +
-                sleepScore * weights.sleep +
-                bbScore * weights.bodyBattery
-            ).roundToInt().coerceIn(5, 100)
-
-        if (radarLevel == HealthRadarLevel.ALERT) {
+        if (weightedScore > 0 && radarLevel == HealthRadarLevel.ALERT) {
             weightedScore = weightedScore.coerceAtMost(58)
         }
-        if (isRecoveryModeActive) {
+        if (weightedScore > 0 && isRecoveryModeActive) {
             weightedScore = weightedScore.coerceAtMost(50)
         }
 
         val statusLevel = when {
+            weightedScore <= 0 -> HealthRadarLevel.NORMAL
             isRecoveryModeActive || weightedScore < 50 -> HealthRadarLevel.ALERT
             weightedScore < 72 -> HealthRadarLevel.CAUTION
             else -> HealthRadarLevel.NORMAL
@@ -142,21 +157,27 @@ class ReadinessEngine @Inject constructor(
         recent7Days: List<DailyMetric>,
         goalMinutes: Int
     ): SleepDebtInfo {
-        if (recent7Days.isEmpty()) {
+        val validSleepDays = recent7Days.filter { it.sleepDurationMin > 0 }
+        if (validSleepDays.isEmpty()) {
             return SleepDebtInfo(
                 debtMinutes7d = 0,
-                avgSleepMin7d = goalMinutes,
+                avgSleepMin7d = 0,
                 goalMinutes = goalMinutes,
                 suggestedBedtime = LocalTime.of(22, 45),
                 explanation = text.sleepDebtDefault()
             )
         }
 
-        val totalDeficit = recent7Days.sumOf { goalMinutes - it.sleepDurationMin }
+        val totalDeficit = validSleepDays.sumOf { goalMinutes - it.sleepDurationMin }
         val debtMin = totalDeficit.coerceAtLeast(0)
-        val avgSleep = recent7Days.map { it.sleepDurationMin }.average().roundToInt()
+        val avgSleep = validSleepDays.map { it.sleepDurationMin }.average().roundToInt()
 
-        val avgWakeMin = recent7Days.map { it.wakeTimeMin }.average().roundToInt().coerceIn(300, 600)
+        val validWakeDays = validSleepDays.filter { it.wakeTimeMin > 0 }
+        val avgWakeMin = if (validWakeDays.isNotEmpty()) {
+            validWakeDays.map { it.wakeTimeMin }.average().roundToInt().coerceIn(300, 600)
+        } else {
+            420
+        }
         val recoveryBonusMin = (debtMin * 0.45).roundToInt().coerceIn(0, 60)
         val desiredSleepTonight = goalMinutes + recoveryBonusMin + 15
 

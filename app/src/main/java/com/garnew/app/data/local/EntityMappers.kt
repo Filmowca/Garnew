@@ -93,7 +93,11 @@ fun DailyMetricEntity.toDomain(): DailyMetric = DailyMetric(
     respirationRate = respirationRate,
     spo2 = spo2,
     intensityMinutesModerate = intensityMinutesModerate,
-    intensityMinutesVigorous = intensityMinutesVigorous
+    intensityMinutesVigorous = intensityMinutesVigorous,
+    bodyBatteryCurrent = bodyBatteryCurrent,
+    bodyBatteryCharged = bodyBatteryCharged,
+    bodyBatteryDrained = bodyBatteryDrained,
+    garminSleepScore = garminSleepScore
 )
 
 fun DailyMetric.toEntity(): DailyMetricEntity = DailyMetricEntity(
@@ -116,7 +120,11 @@ fun DailyMetric.toEntity(): DailyMetricEntity = DailyMetricEntity(
     respirationRate = respirationRate,
     spo2 = spo2,
     intensityMinutesModerate = intensityMinutesModerate,
-    intensityMinutesVigorous = intensityMinutesVigorous
+    intensityMinutesVigorous = intensityMinutesVigorous,
+    bodyBatteryCurrent = bodyBatteryCurrent,
+    bodyBatteryCharged = bodyBatteryCharged,
+    bodyBatteryDrained = bodyBatteryDrained,
+    garminSleepScore = garminSleepScore
 )
 
 fun ActivityEntity.toDomain(): ActivityRecord = ActivityRecord(

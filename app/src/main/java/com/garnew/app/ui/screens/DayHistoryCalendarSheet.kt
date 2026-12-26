@@ -186,16 +186,21 @@ fun DayHistoryCalendarSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
+                    val sleepStr = if (dayMetric.sleepDurationMin > 0) ReadinessEngine.formatDuration(dayMetric.sleepDurationMin) else "—"
+                    val bbVal = dayMetric.bodyBatteryCurrent ?: dayMetric.bodyBatteryMorning
+                    val bbStr = if (bbVal > 0) "BB: $bbVal (${dayMetric.bodyBatteryMin}–${dayMetric.bodyBatteryMax})" else "BB: —"
+                    val hrvStr = if (dayMetric.hrv > 0.0) "${dayMetric.hrv.toInt()} ms" else "—"
+                    val rhrStr = if (dayMetric.rhr > 0) "${dayMetric.rhr} bpm" else "—"
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "${stringResource(R.string.ring_sleep)}: ${ReadinessEngine.formatDuration(dayMetric.sleepDurationMin)}",
+                            text = "${stringResource(R.string.ring_sleep)}: $sleepStr",
                             style = MaterialTheme.typography.labelLarge
                         )
                         Text(
-                            text = "BB: ${dayMetric.bodyBatteryMorning} (${dayMetric.bodyBatteryMin}–${dayMetric.bodyBatteryMax})",
+                            text = bbStr,
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -206,7 +211,7 @@ fun DayHistoryCalendarSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "HRV ${dayMetric.hrv.toInt()} ms · RHR ${dayMetric.rhr} bpm",
+                            text = "HRV $hrvStr · RHR $rhrStr",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
